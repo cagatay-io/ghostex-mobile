@@ -2006,7 +2006,7 @@ export const LongTokenCopy = localized({
   title: 'Long-lasting token',
   state: (state: string) =>
     state === 'ready'
-      ? 'For computers without a screen'
+      ? 'Token'
       : state === 'waiting'
         ? 'Waiting for the approval'
         : state === 'ended'
@@ -2015,14 +2015,28 @@ export const LongTokenCopy = localized({
             ? 'No token made'
             : 'No token yet',
   detail: (
-    token: { state: string; madeAt: string; endsAt: string; detail: string; boxes: boolean },
+    token: { state: string; madeAt: string; addedAt: string; endsAt: string; detail: string; boxes: boolean },
     computer: string,
   ) =>
     token.state === 'ready'
-      ? `Made ${tokenDay(token.madeAt)}, ends ${tokenDay(token.endsAt)}.${token.boxes ? ' Cloud boxes use it too.' : ''} claude.ai connectors and Remote Control don't work with it.`
+      ? `${token.endsAt ? `Made ${tokenDay(token.madeAt)}, ends ${tokenDay(token.endsAt)}.` : `${token.addedAt ? `Added ${tokenDay(token.addedAt)}. ` : ''}Ghostex doesn't know its end day, so it can't remind you.`}${token.boxes ? ' Cloud boxes use it too.' : ''} claude.ai connectors and Remote Control don't work with it.`
       : token.state === 'waiting'
         ? `Approve it in the browser on ${computer}.`
-        : `${token.state === 'error' && token.detail ? `${token.detail} ` : ''}Make one on ${computer}, in Settings › Accounts on this account's page.`,
+        : `${token.state === 'error' && token.detail ? `${token.detail} ` : ''}Paste one you have, or make a new one on ${computer}, in Settings › Accounts on this account's page.`,
+  paste: 'Paste a token',
+  pasteAnother: 'Paste another',
+  pasteBody: "Claude doesn't say which account a token is for, so check that it's this one.",
+  pastePlaceholder: 'sk-ant-oat…',
+  madeDay: 'Day it was made (optional)',
+  madeOn: (day: Date) => `Made ${tokenDay(day.toISOString())}`,
+  madeDayTitle: 'Day it was made',
+  madeDayHint: 'It lasts a year from that day.',
+  save: 'Save',
+  checking: 'Checking…',
+  nightCover: 'Take over when the sign-in ends',
+  nightCoverDetail: 'When no other account can take its chats, they carry on with the token until you sign in again.',
+  coverSince: (at: string) =>
+    `On its long-lasting token since ${new Date(at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`,
   held: (from: string) => (from ? `Runs on a token from ${from}` : 'Runs on a token'),
   heldDetail: (endsAt: string) =>
     `${endsAt ? `Ends ${tokenDay(endsAt)}. ` : ''}claude.ai connectors and Remote Control don't work with it.`,
@@ -2484,7 +2498,11 @@ export const InboxCopy = localized({
       plural(count, 'item snoozed', 'items snoozed'),
       ...(stayed === 0
         ? []
-        : [stayed === 1 ? "1 can't be snoozed: only you can allow it." : `${stayed} can't be snoozed: only you can allow them.`]),
+        : [
+            stayed === 1
+              ? "1 can't be snoozed: only you can allow it."
+              : `${stayed} can't be snoozed: only you can allow them.`,
+          ]),
     ].join('. '),
   notSnoozed: (count: number) => (count === 1 ? '1 item was not snoozed' : `${count} items were not snoozed`),
   reply: 'Reply',
@@ -2558,6 +2576,8 @@ export const InboxCopy = localized({
   notReached: 'The computer couldn’t be reached.',
   /** On an item that is back because its answer did not go through: the answer, and why. */
   notSent: (answer: string, why: string) => `Not sent: “${answer}”. ${why}`,
+  /** On an item whose Sign in again this phone can't open (gx-chat-core `sign_in_there_line`). */
+  signInThere: (computer: string) => `Sign in on ${computer.trim() || 'that computer'}, in Settings > Accounts.`,
   /** On an item whose Live page is back with what was typed on it. */
   pageNotSent: (why: string) => `Your answers were not sent, and are kept on the page. ${why}`,
   changeNotSent: (why: string) => `Your request for a change was not sent, and is kept on the page. ${why}`,
@@ -2829,9 +2849,9 @@ export const NotificationChoicesCopy = localized({
 } as const);
 
 /**
- * Settings › Live Activity (approved mockup). The activity's own words (working,
- * waiting, has a question, finished, "+N more", "Updated <time>") are drawn by the widget extension
- * (modules/ghostex-live-activity/ios/Extension); the preview here repeats them.
+ * Settings › Notifications › Live Activity (approved mockup). The activity's own words (Needs you, has a question,
+ * failed, finished, waiting, working,"+N more", "Updated <time>") are drawn by the widget extension
+ * (modules/ghostex-live-activity/ios/Extension); the preview here repeats those of its samples.
  */
 export const LiveActivityCopy = localized({
   /** The page's row on the Settings home and its title (`src/screens/settings/pages.ts`). */
@@ -2858,14 +2878,13 @@ export const LiveActivityCopy = localized({
     `Ghostex on ${name} is too old for the Live Activity, so none starts until it is updated.`,
   previewTitle: 'Preview',
   previewLabel:
-    'Preview of the Live Activity: 1 working, 2 waiting, one more agent. Claude Code in ghostex-mobile has a question, Codex in homeserver is waiting, Codex in ghostex-mobile is working, omp in Ghostex finished.',
+    'Preview of the Live Activity: 1 has a question, 2 finished, 1 working. Claude Code has a question, omp in Ghostex finished, Codex in homeserver finished, Codex in ghostex-mobile is working.',
   /** The same preview while "Show session names" is on: each row's session, and the agent its mark shows. */
   previewLabelWithSessionNames:
-    'Preview of the Live Activity: 1 working, 2 waiting, one more agent. Widget refresh, Claude Code, in ghostex-mobile has a question. Backup script, Codex, in homeserver is waiting. Release notes, Codex, in ghostex-mobile is working. Sidebar search, omp, in Ghostex finished.',
-  more: (count: number) => `+${count} more`,
+    'Preview of the Live Activity: 1 has a question, 2 finished, 1 working. Widget refresh, Claude Code, has a question. Sidebar search, omp, in Ghostex finished. Backup script, Codex, in homeserver finished. Release notes, Codex, in ghostex-mobile is working.',
   /**
-   * Sample rows of the preview: agent, its artwork, session name, project, state and time, as the design's Lock
-   * Screen. A row leads with `session` and the agent's mark while "Show session names" is on, else with `agent`.
+   * Sample rows of the preview in the card's order: agent, its artwork, session name, project, state and time. A row
+   * leads with `session` while "Show session names" is on, else with `agent`.
    */
   previewRows: [
     {
@@ -2876,7 +2895,8 @@ export const LiveActivityCopy = localized({
       state: 'question',
       time: '4m',
     },
-    { agent: 'Codex', icon: 'codex', session: 'Backup script', project: 'homeserver', state: 'waiting', time: '1m' },
+    { agent: 'omp', icon: 'omp', session: 'Sidebar search', project: 'Ghostex', state: 'finished', time: '18m' },
+    { agent: 'Codex', icon: 'codex', session: 'Backup script', project: 'homeserver', state: 'finished', time: '1m' },
     {
       agent: 'Codex',
       icon: 'codex',
@@ -2885,7 +2905,6 @@ export const LiveActivityCopy = localized({
       state: 'working',
       time: '12m',
     },
-    { agent: 'omp', icon: 'omp', session: 'Sidebar search', project: 'Ghostex', state: 'finished', time: '18m' },
   ],
 } as const);
 

@@ -121,6 +121,7 @@ export function pageMenuRows(
     unread = false,
     referenceInChat = false,
     answer = null,
+    reload = false,
   }: {
     snooze: boolean;
     starred: boolean;
@@ -139,6 +140,8 @@ export function pageMenuRows(
     referenceInChat?: boolean;
     /** Where the reader's answer is, once given: "Take back answer" or "Put answer back" leads. */
     answer?: 'sent' | 'takenBack' | null;
+    /** Show Reload last under More: the page is open. */
+    reload?: boolean;
   },
 ): MenuRow[] {
   const id = /^[0-9a-f]{32}$/iu.test(pageId) ? pageId : pageIdOfUrl(url);
@@ -183,6 +186,8 @@ export function pageMenuRows(
         // The page's theme is switched here, not on the page (CDXC:SessionChat 2026-12-06 DECISION in
         // server/src/visual_pages/kit.rs; the desktop's page window menu has the same row).
         ...(theme !== null ? [pageThemeRow(theme)] : []),
+        // As the desktop's open page has it (gx-chat-core `extras/page_menu.rs` `more`).
+        ...(reload ? [{ label: 'Reload', iconPath: 'titlebar/reload.svg', command: { local: 'reloadPage' } }] : []),
       ],
     },
   ];
@@ -238,6 +243,7 @@ export function CardMoreMenu({
   onAskForChanges,
   onDismissed,
   onAnswerMoved,
+  onReload,
   size = 18,
   held,
   onHeldClose,
@@ -256,6 +262,8 @@ export function CardMoreMenu({
   onDismissed?: () => void;
   /** Take back answer or Put answer back was picked. */
   onAnswerMoved?: () => void;
+  /** Reload was picked. */
+  onReload?: () => void;
   size?: number;
   /** Opens the menu from outside its ⋯: the card was held. */
   held?: boolean;
@@ -320,6 +328,10 @@ export function CardMoreMenu({
           }
           if (command.local === 'pageTheme') {
             onTheme?.(command.theme === 'light' ? 'light' : 'dark');
+            return;
+          }
+          if (command.local === 'reloadPage') {
+            onReload?.();
             return;
           }
           if (command.local === 'askForChanges') {

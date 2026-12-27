@@ -36,6 +36,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { openAccountsOfThread } from '../../accounts/relayedSignIn';
 import { DocsCopy } from '../../copy';
 import { openAgentClisScreen, reportMissingAgentError } from '../../agents/missingAgent';
 import { openComputerFile, openComputerFileInBrowser, phoneOpensFile } from '../../docs/openComputerFile';
@@ -89,7 +90,7 @@ import { PageAnswersWaiting } from './cards/PageAnswersWaiting';
 import { ConnectionLostNotice, SpinnerNotice, useConnectionLostNoticeShown } from './cards/ConnectionLostNotice';
 import type { BoardFocus } from './cards/CoordinatorBoard';
 import { num, obj, str } from './cards/json';
-import { remoteWorkerNotice, remoteWorkerOfAction } from './cards/remoteWorker';
+import { remoteWorkerNotice, remoteWorkerOfAction, signInThereNotice } from './cards/remoteWorker';
 import { PILLS_IN_DOCK_BAR, PillsStrip, type PillsStripLinks } from './cards/PillsStrip';
 import { SwitchToNativeSheet, SwitchToTerminalSheet } from './cards/SwitchToNativeSheet';
 import { GbotDeskBar } from './cards/GbotDesk';
@@ -1551,6 +1552,12 @@ function useChatViewRequests(
             } else if (request.action === 'openAgentSession') {
               // An agent message card's Go to session, or a mention.
               openNamedSession(machine, request.params, show);
+            } else if (request.action === 'openAccountsSettings') {
+              // Sign in again on a worker's card: its computer's own Accounts screen, on the account that is
+              // signed out, when this phone is connected to it too.
+              if (openAccountsOfThread(machineId, request.params)) return;
+              const notice = signInThereNotice(str(request.params, 'computer'));
+              show(notice.message, false, notice.title);
             } else if (request.action === 'openProject') {
               if (showNamedProject(request.params)) navigation.navigate('Sessions');
               else show("It's on a computer this phone isn't connected to.", true, "Couldn't open that project");

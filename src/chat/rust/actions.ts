@@ -111,6 +111,8 @@ export type ActionFields = {
   composerCard: { card: string; do: string };
   /** One button of a thread's approval card relayed to its coordinator's chat (core `extras/relayed_approvals.rs`). */
   answerRelayedApproval: { key: string; choice: number };
+  /** Puts a thread's card away without answering it, or back with `dismissed: false` (core `extras/relayed_approvals.rs`). */
+  dismissThreadCard: { key: string; dismissed?: boolean };
   /** `messageId` opens Find on the match in that message; a core from before it starts at the first match. */
   searchOpen: { query?: string; messageId?: string };
   searchClose: {};

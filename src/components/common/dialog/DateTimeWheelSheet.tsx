@@ -56,6 +56,8 @@ export type DateTimeWheelSheetProps = {
   returns?: boolean;
   /** Only a time of day ("Daily at 09:00"): no day wheel and no quick picks, and `min` and `max` don't apply. */
   timeOnly?: boolean;
+  /** Only a day from `min` to `max` ("Sat 3 May 2026"), which may be past: no time wheels and no quick picks. */
+  dayOnly?: boolean;
   onShow?: () => void;
   onClosed?: () => void;
 };
@@ -131,13 +133,15 @@ export default function DateTimeWheelSheet({
   confirm = 'Set',
   returns = false,
   timeOnly = false,
+  dayOnly = false,
   onShow,
   onClosed,
 }: DateTimeWheelSheetProps) {
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
   const hour24 = useMemo(uses24HourClock, []);
-  const seed = (): Date => (timeOnly ? floorToStep(value) : clampToRange(ceilToStep(value), min, max));
+  const seed = (): Date =>
+    dayOnly ? startOfDay(value) : timeOnly ? floorToStep(value) : clampToRange(ceilToStep(value), min, max);
   const [draft, setDraft] = useState(seed);
   // Seeded from `value` each time the sheet opens.
   useEffect(() => {
@@ -145,21 +149,29 @@ export default function DateTimeWheelSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 
-  const today = startOfDay(min);
+  const today = startOfDay(dayOnly ? max : min);
   const days = useMemo(() => {
     const list: Date[] = [];
     // A day and a half on, then back to that day's start: steps one calendar day across a clock change.
-    for (let day = startOfDay(min); day.getTime() <= max.getTime(); day = startOfDay(new Date(day.getTime() + DAY_MS * 1.5))) {
+    for (
+      let day = startOfDay(min);
+      day.getTime() <= max.getTime();
+      day = startOfDay(new Date(day.getTime() + DAY_MS * 1.5))
+    ) {
       list.push(day);
     }
     return list;
   }, [min, max]);
-  const dayIndex = Math.max(0, days.findIndex((day) => day.getTime() === startOfDay(draft).getTime()));
+  const dayIndex = Math.max(
+    0,
+    days.findIndex((day) => day.getTime() === startOfDay(draft).getTime()),
+  );
   const hourIndex = draft.getHours();
   const minuteIndex = Math.floor(draft.getMinutes() / MINUTE_STEP);
 
   const pick = (day: Date, hour: number, minute: number): void => {
-    if (timeOnly) setDraft(new Date(draft.getFullYear(), draft.getMonth(), draft.getDate(), hour, minute));
+    if (dayOnly) setDraft(day);
+    else if (timeOnly) setDraft(new Date(draft.getFullYear(), draft.getMonth(), draft.getDate(), hour, minute));
     else setDraft(clampToRange(new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, minute), min, max));
   };
 
@@ -184,11 +196,13 @@ export default function DateTimeWheelSheet({
     return picks.filter((entry) => entry.at.getTime() <= max.getTime());
   }, [min, max, hour24]);
 
-  const summary = timeOnly
-    ? clockLabel(draft, hour24)
-    : returns
-      ? `Back ${returnLabel(draft, min, hour24)}`
-      : `${dayLabel(draft, today)} at ${clockLabel(draft, hour24)}, ${inLabel(draft, min)}`;
+  const summary = dayOnly
+    ? draft.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+    : timeOnly
+      ? clockLabel(draft, hour24)
+      : returns
+        ? `Back ${returnLabel(draft, min, hour24)}`
+        : `${dayLabel(draft, today)} at ${clockLabel(draft, hour24)}, ${inLabel(draft, min)}`;
   const hourLabels = useMemo(
     () =>
       Array.from({ length: 24 }, (_, hour) =>
@@ -212,7 +226,7 @@ export default function DateTimeWheelSheet({
     >
       <DialogTitle>{title}</DialogTitle>
       <DialogMessage>{summary}</DialogMessage>
-      {timeOnly ? null : (
+      {timeOnly || dayOnly ? null : (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -250,22 +264,26 @@ export default function DateTimeWheelSheet({
             styles={styles}
           />
         )}
-        <Wheel
-          label="Hour"
-          flex={1}
-          labels={hourLabels}
-          index={hourIndex}
-          onPick={(index) => pick(days[dayIndex] ?? days[0], index, minuteIndex * MINUTE_STEP)}
-          styles={styles}
-        />
-        <Wheel
-          label="Minute"
-          flex={1}
-          labels={minuteLabels}
-          index={minuteIndex}
-          onPick={(index) => pick(days[dayIndex] ?? days[0], hourIndex, index * MINUTE_STEP)}
-          styles={styles}
-        />
+        {dayOnly ? null : (
+          <>
+            <Wheel
+              label="Hour"
+              flex={1}
+              labels={hourLabels}
+              index={hourIndex}
+              onPick={(index) => pick(days[dayIndex] ?? days[0], index, minuteIndex * MINUTE_STEP)}
+              styles={styles}
+            />
+            <Wheel
+              label="Minute"
+              flex={1}
+              labels={minuteLabels}
+              index={minuteIndex}
+              onPick={(index) => pick(days[dayIndex] ?? days[0], hourIndex, index * MINUTE_STEP)}
+              styles={styles}
+            />
+          </>
+        )}
       </View>
       <DialogButtons>
         <DialogButton label={confirm} kind="primary" onPress={() => onSet(draft)} />

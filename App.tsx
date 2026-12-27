@@ -154,6 +154,7 @@ import {
   SettingsCopy,
   WebPreviewCopy,
 } from './src/copy';
+import { AchievementsCopy } from './src/copy/achievements';
 import { MeshCopy } from './src/copy/mesh';
 import { MachinesCopy, SshAccessCopy, TailscaleFormCopy, SshDetailsFormCopy } from './src/copy/machines';
 import { isSettingsRoute } from './src/screens/settings/columnRules';
@@ -538,6 +539,11 @@ function AppContent() {
                     name="AutomationEditor"
                     getComponent={() => require('./src/screens/AutomationEditorScreen').default}
                     options={{ title: '' }}
+                  />
+                  <Stack.Screen
+                    name="Achievements"
+                    getComponent={() => require('./src/screens/AchievementsScreen').default}
+                    options={{ title: AchievementsCopy.title }}
                   />
                   <Stack.Screen
                     name="MediaGen"

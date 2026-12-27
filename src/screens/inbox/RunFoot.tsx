@@ -109,7 +109,20 @@ export default function RunFoot({
       </>
     );
   }
-  if (only?.busy === true) return <RunSeats seats={{ next: { label: InboxCopy.sending } }} />;
+  // Its computer still sends an answer: only Later goes on from here.
+  if (only?.busy === true) {
+    return (
+      <>
+        {undo}
+        <RunSeats
+          seats={{
+            later: { label: InboxCopy.later, testID: 'inbox-run-later', onPress: onLater },
+            next: { label: InboxCopy.sending },
+          }}
+        />
+      </>
+    );
+  }
 
   const send = (extra: Record<string, unknown>): void =>
     onAnswer({

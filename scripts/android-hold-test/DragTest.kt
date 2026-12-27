@@ -21,12 +21,12 @@ class DragTest : Activity() {
   }
 
   private fun runCase(index: Int) {
-    if (index == 12) {
+    if (index == 15) {
       Log.i("DragTest", "failures=$failures")
       return
     }
-    val area = listOf("words", "beside", "padding")[index / 4]
-    val gesture = listOf("hold", "jitter", "slow", "scroll")[index % 4]
+    val area = listOf("words", "beside", "padding")[index / 5]
+    val gesture = listOf("hold", "jitter", "slow", "scroll", "taken")[index % 5]
     val scroll = ScrollView(this)
     val message = GhostexSelectionMenuView(this, AppContext(this))
     val text = TextView(this).apply {
@@ -53,6 +53,12 @@ class DragTest : Activity() {
       }
       menus = 0
       send(MotionEvent.ACTION_DOWN, 0f)
+      // How react-native-gesture-handler takes a touch over: each view's `onTouchEvent` gets the cancel, then nothing.
+      if (gesture == "taken") scroll.postDelayed({
+        val e = MotionEvent.obtain(start, SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, x, y, 0)
+        for (view in listOf(text, message)) view.onTouchEvent(e)
+        e.recycle()
+      }, delay / 4)
       for (i in 1..14) scroll.postDelayed({
         val offset = when (gesture) {
           "slow" -> i * slop * 0.06f

@@ -19,6 +19,8 @@ import { FrameInflater } from '../remote/inflate';
 import type { MachineConnectionTarget } from '../machines/credentials';
 import { pairingEpoch, samePairing } from '../machines/pairingEpoch';
 import { enabledMachines, useMachinesStore } from '../machines/store';
+import { gxserverPortFailed } from '../remote/gxserverPort';
+import { onSignInRefused } from '../remote/signInRefusal';
 import { isCloudBoxMachineId } from '../cloudBoxes/types';
 import { isDemoMachine } from '../demo/identity';
 import { foldListFrame, type ListState } from './summaryPatch';
@@ -277,6 +279,9 @@ export function closePushedList(machineId: string): void {
   if (stream !== undefined) close(machineId, stream);
 }
 
+// A list it already sent must not cover what the refusal shows.
+onSignInRefused(closePushedList);
+
 function ensureStream(machine: MachineConnectionTarget): void {
   if (!streamsAllowed || streams.has(machine.id) || isCloudBoxMachineId(machine.id) || isDemoMachine(machine)) return;
   if (Date.now() - (closedAt.get(machine.id) ?? 0) < REOPEN_AFTER_MS) return;
@@ -408,5 +413,8 @@ function open(machineId: string, stream: Stream, localPort: number, authToken: s
   socket.onerror = () => {
     // `onclose` follows.
   };
-  socket.onclose = () => close(machineId, stream);
+  socket.onclose = () => {
+    if (!stream.opened && !stream.closed) gxserverPortFailed(machineId, localPort);
+    close(machineId, stream);
+  };
 }

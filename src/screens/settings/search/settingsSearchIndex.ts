@@ -719,7 +719,15 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
       section: 'settings:agent:new-chats',
       title: label,
       anchor: null,
-      description: 'How it runs, and when its long chats are compacted.',
+      description: 'What its new chats start on, and how it runs.',
+    },
+    {
+      page: `agent-${family}`,
+      section: 'settings:agent:new-chats',
+      title: `Default model for ${label}`,
+      anchor: row('Default model'),
+      description: 'The model and effort its new chats start on.',
+      keywords: ['agentDefaultModels', 'effort', 'model'],
     },
     {
       page: `agent-${family}`,
@@ -1394,14 +1402,6 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   {
     page: 'coordinators',
     section: 'settings:coordinators:threads',
-    title: 'Use Coordinator v2',
-    description: 'New coordinators start on Coordinator v2; off, on v1. Coordinators you have keep their version.',
-    catalog: 'coordinatorUseV2',
-    keywords: ['v2', 'v1', 'version', 'upgrade', 'coordinator version'],
-  },
-  {
-    page: 'coordinators',
-    section: 'settings:coordinators:threads',
     title: 'Continue worker threads after Ghostex closes',
     description: 'Worker threads cut off when Ghostex closed continue by themselves; off, their coordinator asks first.',
     catalog: 'coordinatorContinueWorkersAfterRestart',
@@ -1802,6 +1802,14 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
       "Broadcast mode turns on while this phone records or mirrors its screen, or Ghostex shares a computer's screen. It turns off again when that stops.",
     catalog: 'broadcastAutoOn',
     keywords: ['broadcast', 'automatic', 'auto', 'record', 'recording', 'mirror', 'remote screen', 'privacy'],
+  },
+  {
+    page: 'broadcast',
+    section: 'settings:broadcast',
+    title: 'Agents hide private things in pictures',
+    description: 'On, agents blur or cover names, emails and keys in the pictures they show you. Off, pictures stay as they are, which saves tokens.',
+    catalog: 'agentsHideInPictures',
+    keywords: ['blur', 'cover', 'screenshots', 'privacy'],
   },
   {
     page: 'about',

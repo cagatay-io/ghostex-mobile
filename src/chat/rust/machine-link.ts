@@ -54,6 +54,13 @@ import { noteGxserverVersion, readGxserverVersion, routeLabel } from '../../remo
 import { protectOpeningHandshake } from '../../remote/stallWatch';
 import { earlyOutcomes } from '../../remote/earlyConnect';
 import { isChannelRefusal } from '../../remote/channelBudget';
+import {
+  aheadOfSsh,
+  gxserverPort,
+  gxserverPortFailed,
+  gxserverPortStands,
+  isDirectPort,
+} from '../../remote/gxserverPort';
 
 /** `GXSERVER_PROTOCOL_VERSION`: the only wire this client speaks. */
 const PROTOCOL_VERSION = 1;
@@ -402,6 +409,8 @@ class ChatMachineLink {
   /** When the app last came to the front: a silence counts toward `STUCK_AFTER_MS` only from then. */
   private frontSince = Date.now();
   private connectedAt: number | null = null;
+  /** Whether the socket was opened straight through the tunnel before the SSH connection was up. */
+  private besideSsh = false;
   private probing = false;
   /** Ends the heavy transfer of a snapshot the socket asked for, once its first frame arrives. */
   private owedSnapshot: ((delivered: boolean) => void) | null = null;
@@ -425,10 +434,15 @@ class ChatMachineLink {
       if (event.machineId !== this.machine.id) return;
       this.connectedAt = event.state === 'connected' && Platform.OS === 'ios' ? Date.now() : null;
       this.armStuck();
-      if (event.state !== 'connected') return;
-      // A new SSH connection means the old forward, and any socket riding it, is gone.
-      if (this.socket !== null) this.replaceSocket();
-      else this.reconnectNow();
+      if (event.state !== 'connected') {
+        if (event.state !== 'connecting') this.besideSsh = false;
+        return;
+      }
+      // A new SSH connection means the old forward, and any socket riding it, is gone. One that opened straight
+      // through the tunnel while this connection signed in stays.
+      if (this.socket === null) this.reconnectNow();
+      else if (!this.besideSsh) this.replaceSocket();
+      this.besideSsh = false;
       // CDXC:RemoteMachines 2026-12-21 WHY: #1924. The first endpoint read shares the iPhone's
       // two slots with the sessions list. A slow echo at 8 + 8 s could kill both before the
       // endpoint's own 20 s deadline. A confirmed closed socket still recovers immediately.
@@ -726,7 +740,9 @@ class ChatMachineLink {
       const localPort =
         endpoint.box !== undefined
           ? await boxForward(this.machine.id, endpoint.box)
-          : (await GhostexNative.startPortForward(this.machine.id, endpoint.port, GXSERVER_FORWARD_HOST)).localPort;
+          : endpoint.localPort !== undefined && isDirectPort(this.machine.id, endpoint.localPort)
+            ? endpoint.localPort
+            : (await GhostexNative.startPortForward(this.machine.id, endpoint.port, GXSERVER_FORWARD_HOST)).localPort;
       const response = await fetch(`http://127.0.0.1:${localPort}/api/health`, { signal: controller.signal });
       await response.text();
       return true;
@@ -794,7 +810,9 @@ class ChatMachineLink {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const forward = GhostexNative.startPortForward(this.machine.id, state.endpoint.port, GXSERVER_FORWARD_HOST)
       .then(({ localPort }) => {
-        if (this.state === state) state.endpoint.localPort = localPort;
+        if (this.state === state && !isDirectPort(this.machine.id, state.endpoint.localPort)) {
+          state.endpoint.localPort = localPort;
+        }
         return localPort;
       })
       .catch(() => null);
@@ -823,8 +841,6 @@ class ChatMachineLink {
       if (!samePairing(this.machine.id, epoch)) return { route: 'unavailable' };
       if (fast !== null) {
         const sendLedger = fast.capabilities.includes('sendRequestLedger');
-        const machine = this.machine;
-        setTimeout(() => handshakeListeners.forEach((listener) => listener(machine, fast.capabilities)), 0);
         const endpoint: Endpoint = {
           port: fast.port,
           localPort: fast.localPort,
@@ -845,17 +861,17 @@ class ChatMachineLink {
       if (answer.kind === 'failed') return { route: 'unavailable' };
       // A computer on another wire protocol keeps the exec path, whose CLI speaks its own daemon's.
       if (answer.protocolVersion !== PROTOCOL_VERSION) return { route: 'legacy' };
-      const forward = await GhostexNative.startPortForward(this.machine.id, answer.port, GXSERVER_FORWARD_HOST);
+      const localPort = await gxserverPort(this.machine, answer.port);
       const endpoint: Endpoint = {
         port: answer.port,
-        localPort: forward.localPort,
+        localPort,
         authToken: answer.authToken,
         sendLedger: answer.capabilities.includes('sendRequestLedger'),
         capabilities: answer.capabilities,
       };
       // Record the daemon's version & build identity (for logs, `noteServerVersion` and future cold-launch
       // fast-path verification).
-      void probeServerHealth(forward.localPort, answer.authToken).then((health) => {
+      void probeServerHealth(localPort, answer.authToken).then((health) => {
         // The entry means another computer by now, and this one's version is not to stand beside its capabilities.
         if (!samePairing(this.machine.id, epoch)) return;
         if (health !== null && health.status === 200 && health.version !== null) {
@@ -868,7 +884,7 @@ class ChatMachineLink {
             noteServerEndpointIdentity(this.machine.id, answer.port, health.version, health.buildIdentity ?? undefined);
           }
         } else {
-          void readGxserverVersion(this.machine.id, forward.localPort);
+          void readGxserverVersion(this.machine.id, localPort);
         }
       });
       return { route: 'socket', endpoint };
@@ -1001,7 +1017,10 @@ class ChatMachineLink {
       if (state.kind === 'socket') {
         this.state = { kind: 'unknown' };
         if (state.endpoint.box !== undefined) await closeBoxForward(this.machine.id, state.endpoint.box);
-        else await GhostexNative.stopPortForward(this.machine.id, state.endpoint.port).catch(() => undefined);
+        else {
+          gxserverPortFailed(this.machine.id, state.endpoint.localPort);
+          await GhostexNative.stopPortForward(this.machine.id, state.endpoint.port).catch(() => undefined);
+        }
       }
       if (!isCloudBoxMachineId(this.machine.id)) {
         await ensureConnected(this.machine, { verify: true, reason: 'the chat link repair' }).catch(() => undefined);
@@ -1041,9 +1060,8 @@ class ChatMachineLink {
         throw error;
       }
     }
-    await ensureConnected(this.machine);
     try {
-      const { localPort } = await GhostexNative.startPortForward(this.machine.id, endpoint.port, GXSERVER_FORWARD_HOST);
+      const localPort = await gxserverPort(this.machine, endpoint.port);
       endpoint.localPort = localPort;
       return localPort;
     } catch (error) {
@@ -1069,7 +1087,11 @@ class ChatMachineLink {
   async request(method: string, params: unknown, timeoutMs: number): Promise<LinkAnswer> {
     const endpoint = `/api/${method}`;
     // What the person wrote or changed goes only to a gxserver that confirmed it is the one paired with.
-    const waits = !onlyReads(method, params) || method === 'agentAccounts';
+    // While SSH has not checked the computer yet, only a chat is loaded (remote/gxserverPort.ts).
+    const waits =
+      !onlyReads(method, params) ||
+      method === 'agentAccounts' ||
+      (aheadOfSsh(this.machine.id) && !method.startsWith('readSession'));
     if (waits) await this.confirmed();
     const state = this.state;
     if (state.kind !== 'socket') return { kind: 'fallBack' };
@@ -1117,12 +1139,8 @@ class ChatMachineLink {
       return state === this.state && state.endpoint.localPort === localPort ? localPort : null;
     }
     if (!(await GhostexNative.isConnected(this.machine.id).catch(() => false))) return null;
-    const forwards = await GhostexNative.listPortForwards(this.machine.id).catch(() => []);
-    if (
-      state !== this.state ||
-      state.endpoint.localPort !== localPort ||
-      !forwards.some((f) => f.remotePort === port && f.localPort === localPort)
-    ) {
+    const stands = await gxserverPortStands(this.machine.id, port, localPort);
+    if (state !== this.state || state.endpoint.localPort !== localPort || !stands) {
       return null;
     }
     return localPort;
@@ -1152,12 +1170,8 @@ class ChatMachineLink {
       }
     } else {
       if (!(await GhostexNative.isConnected(this.machine.id).catch(() => false))) return { kind: 'fallBack' };
-      const forwards = await GhostexNative.listPortForwards(this.machine.id).catch(() => []);
-      if (
-        state !== this.state ||
-        state.endpoint.localPort !== localPort ||
-        !forwards.some((f) => f.remotePort === port && f.localPort === localPort)
-      ) {
+      const stands = await gxserverPortStands(this.machine.id, port, localPort);
+      if (state !== this.state || state.endpoint.localPort !== localPort || !stands) {
         return { kind: 'fallBack' };
       }
     }
@@ -1169,7 +1183,7 @@ class ChatMachineLink {
 
   /** Device checks observe the existing link. Never run request's repair or token recovery. */
   async deviceChecks(trial?: ConfirmedTrial): Promise<RpcAnswer | null> {
-    if (trial) await this.confirmed();
+    if (trial || aheadOfSsh(this.machine.id)) await this.confirmed();
     const state = this.state;
     if (state.kind !== 'socket' || state.endpoint.box) return null;
     // startPortForward can replace a listener. Only use the existing pair
@@ -1177,13 +1191,8 @@ class ChatMachineLink {
     const { port, localPort } = state.endpoint;
     if (!localPort) return null;
     const deadline = Date.now() + (trial ? 45_000 : 18_000);
-    const forwards = await GhostexNative.listPortForwards(this.machine.id);
-    if (
-      state !== this.state ||
-      state.endpoint.localPort !== localPort ||
-      !forwards.some((f) => f.remotePort === port && f.localPort === localPort)
-    )
-      return null;
+    const stands = await gxserverPortStands(this.machine.id, port, localPort);
+    if (state !== this.state || state.endpoint.localPort !== localPort || !stands) return null;
     const remaining = deadline - Date.now();
     if (remaining <= 0) return null;
     const result = await this.attemptOnce(
@@ -1498,6 +1507,7 @@ class ChatMachineLink {
     const inflater = deflate ? new FrameInflater() : null;
     if (deflate) socket.binaryType = 'arraybuffer';
     this.socket = socket;
+    this.besideSsh = isDirectPort(this.machine.id, localPort);
     socket.onopen = () => {
       if (generation !== this.socketGeneration) return;
       this.setSocketOpen(true);
@@ -1540,6 +1550,7 @@ class ChatMachineLink {
       this.settleOwedSnapshot(false);
       this.setSocketOpen(false);
       if (this.followers.size === 0) return;
+      if (!wasOpen) gxserverPortFailed(this.machine.id, localPort);
       if (wasOpen) this.scheduleReconnect();
       else this.openFailed();
     };

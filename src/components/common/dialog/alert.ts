@@ -39,6 +39,8 @@ export type DateTimeRequest = {
   readonly returns?: boolean;
   /** Only a time of day, without a day. */
   readonly timeOnly?: boolean;
+  /** Only a day from `min` to `max`, both past or today. */
+  readonly dayOnly?: boolean;
   readonly value: Date;
   readonly min: Date;
   readonly max: Date;
