@@ -180,9 +180,8 @@ export default function SpaceTabs({
       ref={scrollRef}
       onLayout={(event) => {
         rowWidth.current = event.nativeEvent.layout.width;
+        showSelected(false);
       }}
-      // The first draw has no frames yet when the effect above runs.
-      onContentSizeChange={() => showSelected(false)}
       onScroll={(event) => {
         scrollX.current = event.nativeEvent.contentOffset.x;
       }}
@@ -223,6 +222,8 @@ export default function SpaceTabs({
             onLayout={(event) => {
               const { x, width } = event.nativeEvent.layout;
               tileFrames.current.set(item.spaceId, { x, width });
+              // The row's first draw has no frames yet when the effect above runs.
+              if (selected) showSelected(false);
             }}
             style={({ pressed }) => [
               styles.tile,

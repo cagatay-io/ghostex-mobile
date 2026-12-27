@@ -4921,7 +4921,7 @@
  "Touch and hold for the Space's menu": "按住可打开空间菜单",
  "{count} chats": "{count} 个聊天",
  "{count} chats on {computer}": "{computer} 上有 {count} 个聊天",
- "{count} chats, most on {computer}": "{count} 个聊天，大多在 {computer} 上",
+ "{count} chats, most on {computer}": "{count} 个聊天，多在 {computer}",
  "{count} d ago": "{count} 天前",
  "{count} h ago": "{count} 小时前",
  "{count} min ago": "{count} 分钟前",

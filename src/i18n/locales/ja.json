@@ -4921,7 +4921,7 @@
  "Touch and hold for the Space's menu": "長押しでスペースのメニューを開きます",
  "{count} chats": "{count} 件のチャット",
  "{count} chats on {computer}": "{computer} に {count} 件のチャット",
- "{count} chats, most on {computer}": "{count} 件のチャット、多くは {computer}",
+ "{count} chats, most on {computer}": "{count} 件、主に {computer}",
  "{count} d ago": "{count} 日前",
  "{count} h ago": "{count} 時間前",
  "{count} min ago": "{count} 分前",

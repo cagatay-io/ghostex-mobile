@@ -31,7 +31,7 @@ export type ProjectListRow = Place &
     | { kind: 'heading'; item: SessionKindLabelItem }
     /** The hairline between the pinned chats and the rest, where their headings are left out. */
     | { kind: 'line' }
-    /** `usual`: the computer most of its project's chats run on (`usualComputer`). */
+    /** `usual`: the computer whose chats go without its name (`ProjectListOptions.usual`). */
     | { kind: 'chat'; item: SessionItem; usual: string | null }
     | { kind: 'tiles'; items: SessionItem[]; columns: number }
     | { kind: 'older'; item: Extract<DrawerItem, { type: 'COORDINATOR_OLDER' }> }
@@ -46,6 +46,8 @@ export type ProjectListOptions = {
   hideHeader: boolean;
   /** The session wall: sessions as tiles, this many side by side. */
   tileColumns: number | null;
+  /** The computer a chat need not name: a chat on any other one says where it runs. */
+  usual: string | null;
 };
 
 const sessionsOf = (card: ProjectCardBlock): SessionItem[] =>
@@ -60,6 +62,15 @@ export function usualComputer(items: readonly SessionItem[]): string | null {
   return usual;
 }
 
+/** The cards of every project in the list, those of a closed project group aside. */
+export const cardsShown = (blocks: readonly DrawerBlock[]): ProjectCardBlock[] =>
+  blocks.flatMap((block) =>
+    block.kind === 'project' ? [block.card] : block.kind === 'collection' ? block.projects : [],
+  );
+
+/** The chats of every open project, on whichever computer. */
+export const chatsShown = (blocks: readonly DrawerBlock[]): SessionItem[] => cardsShown(blocks).flatMap(sessionsOf);
+
 /**
  * The project the page's title stands for: the only one shown, with nothing to say in a header of its own (a missing
  * folder, more folders, Ghostex AI, chats without a project).
@@ -69,6 +80,8 @@ export function titleProject(blocks: readonly DrawerBlock[]): { machineId: strin
   if (only === undefined || only.kind !== 'project') return null;
   const { header } = only.card;
   const plain =
+    // Closed, only its header opens it again.
+    !header.collapsed &&
     header.folderProblem === undefined &&
     (header.extraFolders ?? []).length === 0 &&
     header.isHome !== true &&
@@ -89,7 +102,6 @@ function projectRows(
   if ((header.isHome === true && header.chief === null) || (header.extraFolders ?? []).length > 0) {
     out.push({ ...place(`u:${header.key}`), kind: 'underHeader', header });
   }
-  const usual = usualComputer(sessionsOf(card));
   let lineBefore = false;
   const add = (items: readonly DrawerItem[], inGroup: boolean): void => {
     const runs =
@@ -102,7 +114,7 @@ function projectRows(
         continue;
       }
       const { item } = run;
-      if (item.type === 'SESSION') out.push({ ...place(item.key, inGroup), kind: 'chat', item, usual });
+      if (item.type === 'SESSION') out.push({ ...place(item.key, inGroup), kind: 'chat', item, usual: options.usual });
       else if (item.type === 'COORDINATOR_OLDER') out.push({ ...place(item.key, inGroup), kind: 'older', item });
       else if (item.type === 'PROJECT_EMPTY') out.push({ ...place(item.key), kind: 'empty', header, text: item.text });
       else if (item.type === 'SESSION_KIND_LABEL') {

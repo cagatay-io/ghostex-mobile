@@ -34,7 +34,7 @@ import { isIndefinite } from '../../contract/unified/snooze';
 import { resolveSessionTag } from '../../contract/sessionTags';
 import { SessionCopy } from '../../copy';
 import { SessionsPageCopy } from '../../copy/sessionsPage';
-import { useComputerShortName, useComputerTabIcon, useSessionComputerIcon } from '../../machines/computerIcons';
+import { useComputerShortName, useComputerTabIcon } from '../../machines/computerIcons';
 import { PLAIN_COMPUTER } from '../../machines/computerLook';
 import { plural } from '../../plural';
 import { useSettingsStore } from '../../settings/store';
@@ -220,12 +220,11 @@ function ChatRow(props: ChatRowProps) {
 
   /*
    * CDXC:RemoteMachines 2026-12-27 DECISION: The user picked the computer's mark in this list "only when it is another
-   * computer" than the one its project's other chats run on. This supersedes, for this list, the icon on every row while
+   * computer" than the one the page's title names, or the open one in the look without that title. This supersedes, for this list, the icon on every row while
    * more than one computer is connected (2026-11-12, machines/computerIcons.ts).
    */
-  const connectedLook = useSessionComputerIcon(machineId);
-  const ownLook = useComputerTabIcon(machineId);
-  const elsewhere = item.machineFold === undefined && connectedLook !== null && usual !== null && usual !== machineId;
+  const look = useComputerTabIcon(machineId) ?? PLAIN_COMPUTER;
+  const elsewhere = item.machineFold === undefined && usual !== null && usual !== machineId;
   const shortName = useComputerShortName(machineId, '');
   const computer = elsewhere ? shortName : '';
 
@@ -303,7 +302,7 @@ function ChatRow(props: ChatRowProps) {
   const asleep = looksAsleep(session);
   const lead: ReactNode =
     item.machineFold !== undefined ? (
-      <ComputerIconGlyph look={ownLook ?? connectedLook ?? PLAIN_COMPUTER} size={17} color={ink.muted} />
+      <ComputerIconGlyph look={look} size={17} color={ink.muted} />
     ) : clock !== null ? (
       <ClockGlyph
         size={20}
@@ -439,9 +438,9 @@ function ChatRow(props: ChatRowProps) {
       ) : session.agentbox !== undefined ? (
         <BoxGlyph size={14} color={ink.muted} />
       ) : null}
-      {!two && computer.length > 0 && connectedLook !== null ? (
+      {!two && computer.length > 0 ? (
         <View accessible accessibilityLabel={SessionsPageCopy.onComputer(computer)}>
-          <ComputerIconGlyph look={connectedLook} size={14} color={ink.muted} />
+          <ComputerIconGlyph look={look} size={14} color={ink.muted} />
         </View>
       ) : null}
       {threads > 0 ? (

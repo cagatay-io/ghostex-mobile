@@ -4921,7 +4921,7 @@
  "Touch and hold for the Space's menu": "Dotknij i przytrzymaj, aby otworzyć menu Przestrzeni",
  "{count} chats": "Czaty: {count}",
  "{count} chats on {computer}": "Czaty: {count}, na {computer}",
- "{count} chats, most on {computer}": "Czaty: {count}, większość na {computer}",
+ "{count} chats, most on {computer}": "Czaty: {count}, głównie {computer}",
  "{count} d ago": "{count} d temu",
  "{count} h ago": "{count} godz. temu",
  "{count} min ago": "{count} min temu",

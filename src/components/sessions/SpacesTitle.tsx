@@ -12,12 +12,7 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useWasmMaskedTexts } from '../../broadcast/wasmMask';
-import {
-  tileStatusLines,
-  type ProjectHeaderItem,
-  type SessionItem,
-  type TileStatusCounts,
-} from '../../contract/grouping';
+import { tileStatusLines, type ProjectHeaderItem, type TileStatusCounts } from '../../contract/grouping';
 import { SessionCopy } from '../../copy';
 import { SessionsPageCopy } from '../../copy/sessionsPage';
 import { useComputerShortName } from '../../machines/computerIcons';
@@ -26,7 +21,7 @@ import { useAppearance } from '../../theme/useAppearance';
 import BottomSheet from '../common/BottomSheet';
 import type { DrawerBlock } from './drawerModel';
 import { ChevronDownGlyph, MoreGlyph } from './icons';
-import { usualComputer } from './projectListRows';
+import { cardsShown, chatsShown, usualComputer } from './projectListRows';
 import { useSidebarInk } from './rows';
 import { AutopilotGlyph, SpaceIcon } from './SpaceTabs';
 import { tileStatusColor } from './StatusDotStack';
@@ -35,17 +30,11 @@ import { tileStatusColor } from './StatusDotStack';
 const MOST_DOTS = 10;
 
 /** How many chats these blocks hold, and where they run: null computer when a closed project keeps it unknown. */
-function chatsShown(blocks: readonly DrawerBlock[]): {
+function countChats(blocks: readonly DrawerBlock[]): {
   count: number;
   computer: { machineId: string; all: boolean } | null;
 } {
-  const cards = blocks.flatMap((block) =>
-    block.kind === 'project'
-      ? [block.card]
-      : block.kind === 'collection' && !block.header.collapsed
-        ? block.projects
-        : [],
-  );
+  const cards = cardsShown(blocks);
   // A closed project group brings no projects, only its own count.
   const groups = blocks.flatMap((block) =>
     block.kind === 'collection' && block.header.collapsed ? [block.header] : [],
@@ -53,9 +42,7 @@ function chatsShown(blocks: readonly DrawerBlock[]): {
   const closed = [...groups, ...cards.map((card) => card.header)].some(
     (header) => header.collapsed && header.sessionCount > 0,
   );
-  const chats = cards.flatMap((card) =>
-    card.children.filter((child): child is SessionItem => child.type === 'SESSION'),
-  );
+  const chats = chatsShown(blocks);
   const usual = usualComputer(chats);
   return {
     count: [...groups, ...cards.map((card) => card.header)].reduce((sum, header) => sum + header.sessionCount, 0),
@@ -77,7 +64,7 @@ function chatsLine(count: number, computer: { name: string; all: boolean } | nul
 /** The grey line under the title while nothing else is there to say. */
 export function ChatsLine({ blocks, named }: { blocks: readonly DrawerBlock[]; named: boolean }): ReactElement {
   const ink = useSidebarInk();
-  const { count, computer } = chatsShown(blocks);
+  const { count, computer } = countChats(blocks);
   const name = useComputerShortName(computer?.machineId ?? '', '');
   return (
     <Text style={[styles.under, styles.chats, { color: ink.muted }]} numberOfLines={1}>

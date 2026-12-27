@@ -56,7 +56,7 @@ import {
 import { ListLoading } from './ListLoading';
 import { noteLongPress } from './longPressHint';
 import { ProjectFolderRows, ProjectFoldersChip } from './ProjectFolders';
-import { projectListRows, titleProject, type ProjectListRow } from './projectListRows';
+import { chatsShown, projectListRows, titleProject, usualComputer, type ProjectListRow } from './projectListRows';
 import { collectionHeaderTint, inkStyleSheets, inkWash, ProjectIcon, projectRailColor, useSidebarInk } from './rows';
 import { SectionActiveRing } from './SectionKindLabelRow';
 import StatusDotStack from './StatusDotStack';
@@ -99,6 +99,8 @@ export type ProjectListActions = {
 
 export type ProjectListInput = {
   blocks: readonly DrawerBlock[];
+  /** The computer picked on the page. */
+  openMachineId: string | null;
   /** The page's title names the open Space (`sessionsPageTop` "title"), so the list needs fewer headings. */
   oneTitle: boolean;
   /** Two: a grey line under every chat's name. One: names only. */
@@ -162,15 +164,18 @@ export function useProjectList(input: ProjectListInput): {
   keyExtractor: (row: ProjectListRow) => string;
   renderItem: (info: { item: ProjectListRow }) => ReactElement | null;
 } {
-  const { blocks, oneTitle, tileColumns, lines, selectedSessionKey, appearance, voiceCallSessionKey } = input;
+  const { blocks, openMachineId, oneTitle, tileColumns, lines, selectedSessionKey, appearance, voiceCallSessionKey } =
+    input;
   const data = useMemo(
     () =>
       projectListRows(blocks, {
         quietHeadings: oneTitle,
         hideHeader: oneTitle && titleProject(blocks) !== null,
         tileColumns,
+        // The title's line names the computer most of the chats run on; without it, the open computer needs no name.
+        usual: oneTitle ? usualComputer(chatsShown(blocks)) : openMachineId,
       }),
-    [blocks, oneTitle, tileColumns],
+    [blocks, oneTitle, tileColumns, openMachineId],
   );
   const inbox = useInbox();
   const words = useMemo(() => (lines === 2 ? chatWords(inbox) : new Map<string, string>()), [inbox, lines]);

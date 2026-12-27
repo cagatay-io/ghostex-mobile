@@ -4921,7 +4921,7 @@
  "Touch and hold for the Space's menu": "Нажмите и удерживайте, чтобы открыть меню зоны",
  "{count} chats": "Чатов: {count}",
  "{count} chats on {computer}": "Чатов: {count}, на {computer}",
- "{count} chats, most on {computer}": "Чатов: {count}, больше всего на {computer}",
+ "{count} chats, most on {computer}": "Чатов: {count}, в осн. {computer}",
  "{count} d ago": "{count} дн. назад",
  "{count} h ago": "{count} ч назад",
  "{count} min ago": "{count} мин назад",

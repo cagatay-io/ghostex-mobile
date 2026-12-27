@@ -1827,6 +1827,7 @@ export default function SessionsScreen({ navigation }: Props) {
     pageTop === 'title' && classicList && machine !== null && spaceItems.length > 0 && headerPlacement.kind !== 'band';
   const projectList = useProjectList({
     blocks: visibleEntries.blocks,
+    openMachineId: machine?.id ?? null,
     oneTitle: oneTitle && !autopilotOn,
     lines: CHAT_LINES,
     selectedSessionKey,
