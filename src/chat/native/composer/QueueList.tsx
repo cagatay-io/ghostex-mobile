@@ -88,6 +88,8 @@ export function QueueList({
   const [shown, setShown] = useState<{ id: string; part: RowDetail } | null>(null);
   // The row whose message shows in the sheet (a tap on the row).
   const [opened, setOpened] = useState<string | null>(null);
+  // The row a finger holds by its grip. The list keeps still meanwhile: iOS scrolls it along with the drag otherwise.
+  const [dragged, setDragged] = useState<string | null>(null);
   const prompts = queueRows(document);
   const capabilities = document.queue.capabilities;
   if (prompts.length === 0) return null;
@@ -117,6 +119,7 @@ export function QueueList({
         style={styles.rows}
         contentContainerStyle={styles.rowsContent}
         nestedScrollEnabled
+        scrollEnabled={dragged === null}
         keyboardShouldPersistTaps="always"
       >
         {prompts.map((prompt, index) => (
@@ -126,6 +129,8 @@ export function QueueList({
             index={index}
             dropAt={dropAt}
             canDrag={canDrag}
+            dragging={dragged === prompt.id}
+            onDragging={(on) => setDragged((current) => (on ? prompt.id : current === prompt.id ? null : current))}
             blocked={blocked}
             capabilities={capabilities}
             onCard={document.sendFailureCardPromptId === prompt.id}
@@ -271,6 +276,8 @@ function QueueRow({
   index,
   dropAt,
   canDrag,
+  dragging,
+  onDragging,
   blocked,
   capabilities,
   onCard,
@@ -284,6 +291,9 @@ function QueueRow({
   index: number;
   dropAt: (from: number, dy: number) => number;
   canDrag: boolean;
+  /** A finger holds this row by its grip. */
+  dragging: boolean;
+  onDragging: (on: boolean) => void;
   blocked: boolean;
   capabilities: ChatDocument['queue']['capabilities'];
   /** The card that stands for this failed row is showing, with its own Retry. */
@@ -312,26 +322,34 @@ function QueueRow({
   // A row gxserver has not answered for yet (core `QUEUEING_PROMPT_ID_PREFIX`) has no id to show it by.
   const opens = !prompt.id.startsWith('queueing:');
   const offset = useRef(new Animated.Value(0)).current;
-  const [dragging, setDragging] = useState(false);
-  const latest = useRef({ index, dropAt, onMove });
-  latest.current = { index, dropAt, onMove };
+  const movable = canDrag && !busy;
+  const latest = useRef({ index, dropAt, onMove, onDragging });
+  latest.current = { index, dropAt, onMove, onDragging };
   useEffect(() => () => setRowHeight(prompt.id, null), [prompt.id]);
+  // A row that goes out or gets busy under the finger never hears the finger lift, so it lets go here.
+  useEffect(() => {
+    if (!movable) return;
+    return () => {
+      offset.setValue(0);
+      latest.current.onDragging(false);
+    };
+  }, [movable, offset]);
   const responder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
       onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: () => setDragging(true),
+      onPanResponderGrant: () => latest.current.onDragging(true),
       onPanResponderMove: (_, gesture) => offset.setValue(gesture.dy),
       onPanResponderRelease: (_, gesture) => {
         const { index: from, dropAt: placeFor, onMove: move } = latest.current;
         offset.setValue(0);
-        setDragging(false);
+        latest.current.onDragging(false);
         move(placeFor(from, gesture.dy));
       },
       onPanResponderTerminate: () => {
         offset.setValue(0);
-        setDragging(false);
+        latest.current.onDragging(false);
       },
     }),
   ).current;
@@ -389,7 +407,7 @@ function QueueRow({
       ]}
     >
       <View style={styles.line}>
-        {canDrag && !busy ? (
+        {movable ? (
           <View
             {...responder.panHandlers}
             style={styles.grip}
