@@ -127,6 +127,7 @@ import {
   runCommandInTerminal,
   takeComposerInsert,
   takeLaunchDraft,
+  takeChatMoment,
   takeSessionChatSearch,
 } from './sessionShell';
 import {
@@ -750,6 +751,12 @@ export default function NativeChatScreen({
     if (pending === null) return;
     const { query, messageId } = pending;
     chat.dispatch({ type: 'searchOpen', query, ...(messageId.length > 0 ? { messageId } : {}) });
+  }, [chat, machine.id, projectId, screenFocused, sessionId, visible]);
+  // Open chat on a card in Recent: to the moment it was asked, once this chat is shown.
+  useEffect(() => {
+    if (!visible || !screenFocused || chat.state === null) return;
+    const at = takeChatMoment(machine.id, projectId, sessionId);
+    if (at !== null) chat.dispatch({ type: 'sentHistoryJump', messageId: '', timestamp: at });
   }, [chat, machine.id, projectId, screenFocused, sessionId, visible]);
   const handledNote = useRef(openSessionNoteRequestId);
   useEffect(() => {
