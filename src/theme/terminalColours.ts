@@ -17,12 +17,13 @@ import type { GhostexSettings } from '../settings/store';
 import { GhostexPalette, mixHexColors } from './palette';
 import {
   contentIsLight,
+  contrastRatio,
   isLightBackground,
   readableSecondaryText,
   resolveThemeAreas,
   sidebarAppearanceFor,
 } from './sidebarAppearance';
-import { DEFAULT_TERMINAL_PALETTE, terminalPalette } from './terminalPalettes';
+import { DEFAULT_TERMINAL_PALETTE, terminalPalette, type TerminalPalette } from './terminalPalettes';
 
 /** The settings the terminal's colours depend on. */
 export type TerminalColourSettings = Pick<
@@ -73,6 +74,26 @@ export function terminalBackground(settings: TerminalColourSettings, light: bool
 }
 
 /**
+ * The background a palette made for the other look keeps (a dark palette in light mode, or the other way around), or
+ * null when the palette suits the look. A Custom background stays when the palette's text reads on it.
+ *
+ * CDXC:Theming 2026-12-27 SEE-ALSO: the desktop's `palette_kept_background` (apps/desktop/src/terminal_gpui_engine.rs),
+ * which holds the decision.
+ */
+function paletteKeptBackground(
+  palette: TerminalPalette,
+  settings: TerminalColourSettings,
+  light: boolean,
+): string | null {
+  const brightness = (color: string): number => contrastRatio(color, '#000000');
+  if (brightness(palette.background) > brightness(palette.foreground) === light) return null;
+  const mode = light ? settings.terminalBackgroundModeLight : settings.terminalBackgroundMode;
+  const custom = customBackground(light ? settings.workspaceBackgroundColorLight : settings.workspaceBackgroundColor);
+  if (mode === 'custom' && custom !== null && contrastRatio(palette.foreground, custom) >= 4.5) return custom;
+  return palette.background;
+}
+
+/**
  * Everything a terminal paints with. A palette name the phone does not carry (one saved before it stopped shipping,
  * or any other) takes the colours of that mode's default palette, GitHub Dark or GitHub Light Default; the saved name
  * itself stays.
@@ -87,13 +108,20 @@ export function terminalColours(settings: TerminalColourSettings, systemIsLight:
   const palette =
     terminalPalette(name, settings.importedTerminalPalettes) ??
     terminalPalette(light ? DEFAULT_TERMINAL_PALETTE.light : DEFAULT_TERMINAL_PALETTE.dark);
-  const colors: TerminalColors = { light, background: terminalBackground(settings, light), palette: [] };
+  const kept = palette === null ? null : paletteKeptBackground(palette, settings, light);
+  // The keyboard and the selection follow what is behind the text.
+  const paintsLight = light !== (kept !== null);
+  const colors: TerminalColors = {
+    light: paintsLight,
+    background: kept ?? terminalBackground(settings, light),
+    palette: [],
+  };
   if (palette === null) return colors;
   colors.foreground = palette.foreground;
   colors.palette = [...palette.ansi];
   if (palette.cursor !== undefined) colors.cursor = palette.cursor;
   if (palette.cursorText !== undefined) colors.cursorText = palette.cursorText;
-  if (!light && palette.selectionBackground !== undefined) colors.selectionBackground = palette.selectionBackground;
+  if (!paintsLight && palette.selectionBackground !== undefined) colors.selectionBackground = palette.selectionBackground;
   return colors;
 }
 
