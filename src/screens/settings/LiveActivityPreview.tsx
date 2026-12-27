@@ -44,7 +44,9 @@ const STATE_ORDER = [...new Set(LiveActivityCopy.previewRows.map((row) => row.st
 /** The widths the real card is drawn in (`LockScreenPresentation.widths`): the widest one that fits. */
 const CARD_WIDTHS = [371, 364, 338, 320];
 const FRAME_PADDING = 14;
-const MARK_SIZE = 18;
+const NAME_SIZE = 14;
+/** An agent's mark beside its name (`GhostexHeaderFit.agentMark`); it follows the phone's text size with the name. */
+const MARK_SIZE = 12.5;
 const TIME_WIDTH = 52;
 const GLYPH_SIZE = 14;
 
@@ -66,8 +68,8 @@ function textWidth(text: string, size: number, bold: boolean): number {
 
 /** Whether a row keeps its project beside the name (`GhostexHeaderFit.lockProjectFits`), at the phone's text size. */
 function projectFits(name: string, project: string, fontScale: number): boolean {
-  const texts = textWidth(name, 14.5, true) + textWidth(project, 12.5, false) + TIME_WIDTH;
-  return texts * fontScale + 8 <= 336 - 18 - 6 - GLYPH_SIZE - 6 - 10;
+  const texts = textWidth(name, 14.5, true) + textWidth(project, 12.5, false) + TIME_WIDTH + MARK_SIZE;
+  return texts * fontScale + 8 <= 336 - 6 - GLYPH_SIZE - 6 - 10;
 }
 
 function Glyph({ state, size }: { state: PreviewState; size: number }) {
@@ -130,8 +132,8 @@ export default function LiveActivityPreview({
           return (
             <View key={row.session} style={styles.row}>
               <View style={styles.lead}>
-                <View style={styles.mark}>
-                  {Mark === undefined ? null : <Mark size={MARK_SIZE} color={agentIconTint(row.icon)} />}
+                <View style={{ width: MARK_SIZE * fontScale, alignItems: 'center' }}>
+                  {Mark === undefined ? null : <Mark size={MARK_SIZE * fontScale} color={agentIconTint(row.icon)} />}
                 </View>
                 <View style={styles.identity}>
                   <Text style={styles.name} numberOfLines={1}>
@@ -218,10 +220,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
-  mark: {
-    width: MARK_SIZE,
-    alignItems: 'center',
-  },
   identity: {
     flexShrink: 1,
     flexDirection: 'row',
@@ -230,7 +228,7 @@ const styles = StyleSheet.create({
   },
   name: {
     color: INK,
-    fontSize: 14,
+    fontSize: NAME_SIZE,
     fontWeight: '600',
     flexShrink: 1,
   },

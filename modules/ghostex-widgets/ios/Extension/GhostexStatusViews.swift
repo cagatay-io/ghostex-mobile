@@ -211,7 +211,6 @@ struct RowTimeText: View {
 struct GridRowView: View {
   struct Style {
     var height: CGFloat
-    var mark: CGFloat
     var nameSize: CGFloat
     var nameLine: CGFloat
     var projectSize: CGFloat
@@ -235,9 +234,10 @@ struct GridRowView: View {
 
   var body: some View {
     let idle = session.status == .idle
-    HStack(spacing: 8) {
-      AgentMarkView(iconId: session.icon, tint: session.tint, size: style.mark, color: palette.markColor(tint: session.tint))
-        .frame(width: 20)
+    HStack(alignment: .top, spacing: 6) {
+      // In line with the name, not between name and project.
+      AgentMarkView(iconId: session.icon, tint: session.tint, beside: style.nameSize, color: palette.markColor(tint: session.tint))
+        .frame(height: style.nameLine)
       Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 1) {
         GridRow(alignment: .firstTextBaseline) {
           BoardLine(session.name, size: style.nameSize, weight: idle ? style.idleWeight : .semibold,
@@ -352,7 +352,6 @@ struct PositionLabel: View {
 struct LineRowView: View {
   struct Style {
     var height: CGFloat
-    var mark: CGFloat
     var nameSize: CGFloat
     var nameLine: CGFloat
     var projectSize: CGFloat
@@ -388,7 +387,7 @@ struct LineRowView: View {
       name: session.name, project: session.whereText, status: session.status,
       extraRight: (position == nil ? 0 : extra) + longer, rowWidth: style.rowWidth)
     HStack(spacing: 6) {
-      AgentMarkView(iconId: session.icon, tint: session.tint, size: style.mark, color: palette.markColor(tint: session.tint))
+      AgentMarkView(iconId: session.icon, tint: session.tint, beside: style.nameSize, color: palette.markColor(tint: session.tint))
       HStack(alignment: .firstTextBaseline, spacing: 6) {
         BoardLine(session.name, size: style.nameSize, weight: .semibold, lineHeight: style.nameLine, color: palette.text,
           tabular: style.tabular)
@@ -596,7 +595,7 @@ struct SmallBoard: View {
     let partButton = sending == nil ? page.readOn.map { PartButton(readOn: $0, palette: palette, actions: actions) } : nil
     VStack(alignment: .leading, spacing: 3) {
       HStack(spacing: 4) {
-        AgentMarkView(iconId: session.icon, tint: session.tint, size: 13, color: palette.markColor(tint: session.tint))
+        AgentMarkView(iconId: session.icon, tint: session.tint, beside: 11.5, color: palette.markColor(tint: session.tint))
         BoardLine(session.name, size: 11.5, weight: .semibold, lineHeight: 13.5, color: palette.text)
           .frame(maxWidth: .infinity, alignment: .leading)
         // Keeps the button's place; the button itself lies over the card's link, not inside it.
@@ -698,7 +697,7 @@ struct SmallBoard: View {
         }
         HStack(spacing: 0) {
           line(session.name)
-          line(" · \(computer)").frame(width: contentWidth - 17 - least, alignment: .leading)
+          line(" · \(computer)").frame(width: contentWidth - Self.markRoom - least, alignment: .leading)
         }
       }
     } else {
@@ -706,11 +705,14 @@ struct SmallBoard: View {
     }
   }
 
+  /// A row's mark and the 4 pt after it.
+  private static let markRoom = CGFloat(GhostexHeaderFit.agentMark(beside: 11)) + 4
+
   private func smallRow(_ session: GhostexBoardSession, first: Bool, height: CGFloat, tight: Bool) -> some View {
     let idle = session.status == .idle
     return VStack(alignment: .leading, spacing: 0.5) {
       HStack(spacing: 4) {
-        AgentMarkView(iconId: session.icon, tint: session.tint, size: 13, color: palette.markColor(tint: session.tint))
+        AgentMarkView(iconId: session.icon, tint: session.tint, beside: 11, color: palette.markColor(tint: session.tint))
         smallName(session, tight: tight)
           .frame(maxWidth: .infinity, alignment: .leading)
           .gxTag("name")
@@ -748,7 +750,7 @@ struct SmallBoard: View {
           }
         }
       }
-      .padding(.leading, 17)
+      .padding(.leading, Self.markRoom)
       .frame(height: tight ? 11.25 : 12.75)
     }
     // A state and a time too wide for the row count for no more than its width, or they move the header and the footer to
@@ -826,7 +828,7 @@ struct MediumBoard: View {
   @ViewBuilder
   private func listRows(_ sessions: [GhostexBoardSession]) -> some View {
     let style = GridRowView.Style(
-      height: stale ? 32 : 36, mark: 18, nameSize: 13, nameLine: 15, projectSize: 11, projectLine: 13, stateSize: 11.5,
+      height: stale ? 32 : 36, nameSize: 13, nameLine: 15, projectSize: 11, projectLine: 13, stateSize: 11.5,
       stateLine: 14, stateDot: 7, timeSize: 11, timeLine: 12.5, idleWeight: .semibold)
     VStack(spacing: 0) {
       ForEach(Array(sessions.enumerated()), id: \.offset) { offset, session in
@@ -864,7 +866,7 @@ struct MediumBoard: View {
         LineRowView(
           session: session,
           style: LineRowView.Style(
-            height: 18, mark: 16, nameSize: 13, nameLine: 15, projectSize: 11, projectLine: 13, stateSize: 12,
+            height: 18, nameSize: 13, nameLine: 15, projectSize: 11, projectLine: 13, stateSize: 12,
             stateLine: 15, timeSize: 11, timeWidth: 28, rowWidth: 314),
           position: page.positionLabel, time: .elapsed(since: session.since, now: now, counting: counting),
           palette: palette, answer: sending ? answer : nil)
@@ -957,16 +959,16 @@ struct LargeBoard: View {
 
   static func regular(_ height: CGFloat) -> GridRowView.Style {
     GridRowView.Style(
-      height: height, mark: 20, nameSize: 15, nameLine: 19, projectSize: 13, projectLine: 17, stateSize: 13, stateLine: 16,
+      height: height, nameSize: 15, nameLine: 19, projectSize: 13, projectLine: 17, stateSize: 13, stateLine: 16,
       stateDot: 8, timeSize: 11, timeLine: 13, idleWeight: .medium)
   }
 
   static let belowCard = GridRowView.Style(
-    height: 38, mark: 20, nameSize: 14, nameLine: 17, projectSize: 12.5, projectLine: 16, stateSize: 12.5, stateLine: 16,
+    height: 38, nameSize: 14, nameLine: 17, projectSize: 12.5, projectLine: 16, stateSize: 12.5, stateLine: 16,
     stateDot: 7.5, timeSize: 11, timeLine: 13, idleWeight: .medium)
 
   static let belowCardUsage = GridRowView.Style(
-    height: 38, mark: 20, nameSize: 14, nameLine: 17, projectSize: 12, projectLine: 15, stateSize: 12, stateLine: 15,
+    height: 38, nameSize: 14, nameLine: 17, projectSize: 12, projectLine: 15, stateSize: 12, stateLine: 15,
     stateDot: 7.5, timeSize: 11, timeLine: 13, idleWeight: .medium)
 
   /// Free between the command and the buttons' tap area, and between that and the row below: enough that a tap on either
@@ -1013,7 +1015,7 @@ struct LargeBoard: View {
         LineRowView(
           session: session,
           style: LineRowView.Style(
-            height: 22, mark: 18, nameSize: 14.5, nameLine: 18, projectSize: 12, projectLine: 15, stateSize: 12,
+            height: 22, nameSize: 14.5, nameLine: 18, projectSize: 12, projectLine: 15, stateSize: 12,
             stateLine: 15, timeSize: 11, timeWidth: nil, rowWidth: 314, tabular: false),
           position: page.positionLabel, time: .text(session.since.map { "since \(BoardTime.clock($0))" }),
           palette: palette, answer: sending ? answer : nil)

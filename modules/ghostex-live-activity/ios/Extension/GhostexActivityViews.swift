@@ -256,7 +256,6 @@ extension GhostexBoardSession {
 struct LockRow: View {
   struct Style {
     var height: CGFloat
-    var mark: CGFloat
     var nameSize: CGFloat
     var nameLine: CGFloat
     var projectSize: CGFloat
@@ -267,13 +266,13 @@ struct LockRow: View {
 
     /// A list row of the Lock Screen: four of them and the footer make a card of 159 pt.
     static let regular = Style(
-      height: 28, mark: 18, nameSize: 14, nameLine: 18, projectSize: 12, projectLine: 16)
+      height: 28, nameSize: 14, nameLine: 18, projectSize: 12, projectLine: 16)
     static let card = Style(
-      height: 18, mark: 18, nameSize: 14, nameLine: 18, projectSize: 12, projectLine: 16)
+      height: 18, nameSize: 14, nameLine: 18, projectSize: 12, projectLine: 16)
     static let island = Style(
-      height: 21, mark: 18, nameSize: 13.5, nameLine: 16, projectSize: 12, projectLine: 16, inset: islandInset)
+      height: 21, nameSize: 13.5, nameLine: 16, projectSize: 12, projectLine: 16, inset: islandInset)
     static let islandCard = Style(
-      height: 18, mark: 18, nameSize: 13.5, nameLine: 16, projectSize: 12, projectLine: 16, inset: islandInset)
+      height: 18, nameSize: 13.5, nameLine: 16, projectSize: 12, projectLine: 16, inset: islandInset)
 
     /// iOS cuts what runs past the expanded island's edge, and its round corner reaches 5 pt into the third row (read from
     /// one picture of an iPhone 18 Pro Max), so the glyphs stand clear of it.
@@ -321,7 +320,7 @@ struct LockRow: View {
       return nil
     }()
     HStack(spacing: 6) {
-      AgentMarkView(iconId: session.icon, tint: session.tint, size: style.mark, color: palette.markColor(tint: session.tint))
+      AgentMarkView(iconId: session.icon, tint: session.tint, beside: style.nameSize, color: palette.markColor(tint: session.tint))
       HStack(alignment: .firstTextBaseline, spacing: 6) {
         BoardLine(session.name, size: style.nameSize, weight: .semibold, lineHeight: style.nameLine, color: palette.text)
           .layoutPriority(1)
@@ -710,7 +709,7 @@ struct ExpandedIsland {
   }
 
   static let duoRow = LockRow.Style(
-    height: 22, mark: 18, nameSize: 13.5, nameLine: 16, projectSize: 12, projectLine: 16,
+    height: 22, nameSize: 13.5, nameLine: 16, projectSize: 12, projectLine: 16,
     inset: LockRow.Style.islandInset)
 
   /// A row judged at the set's row width for an island `island` pt wide (the island's width less 32 pt;
