@@ -166,9 +166,9 @@ function AutoNamedCard({ card }: { card: JsonRecord }) {
   );
 }
 
-/** The line's icon: another computer, another project's folder, or a fork (`boundary_card` in the core). */
-function boundaryGlyph(icon: string): 'device-desktop' | 'folder' | 'git-branch' {
-  return icon === 'device-desktop' || icon === 'folder' ? icon : 'git-branch';
+/** The line's icon: another computer, another project's folder, a terminal chat that became native, or a fork (`boundary_card` in the core). */
+function boundaryGlyph(icon: string): 'device-desktop' | 'folder' | 'message-circle' | 'git-branch' {
+  return icon === 'device-desktop' || icon === 'folder' || icon === 'message-circle' ? icon : 'git-branch';
 }
 
 function ForkBoundary({ card }: { card: JsonRecord }) {

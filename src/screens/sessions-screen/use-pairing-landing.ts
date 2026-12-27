@@ -1,12 +1,12 @@
 /**
  * Ends a new computer's pairing in a ready Native Chat (CDXC:RemotePairing 2026-12-06 in src/machines/justPaired.ts).
  *
- * Sessions opens first, as before. Once the new computer's first list arrives (and the first-run Experience card,
- * when it shows, has been answered), this opens the computer's newest running session that has a chat view, through
- * the list's own tap (so the person's Default Agent View still decides chat or terminal), or else an empty chat draft
- * on that computer (`openPairingChat`: deferred, so no agent starts until the first message). Nothing is opened when
- * the person has left Sessions meanwhile, when the list does not arrive within `LANDING_WINDOW_MS`, or when the
- * computer has no project to start in: the person stays on Sessions, as before.
+ * Sessions opens first, as before. Once the new computer's first list arrives, this opens the computer's newest
+ * running session that has a chat view, through the list's own tap (so the person's Default Agent View still decides
+ * chat or terminal), or else an empty chat draft on that computer (`openPairingChat`: deferred, so no agent starts
+ * until the first message). Nothing is opened when the person has left Sessions meanwhile, when the list does not
+ * arrive within `LANDING_WINDOW_MS`, or when the computer has no project to start in: the person stays on Sessions, as
+ * before.
  */
 
 import { useEffect, useRef } from 'react';
@@ -15,11 +15,10 @@ import { visibleSessions, type GhostexMobileSummary, type GhostexSession } from 
 import type { MachineInventory } from '../../inventory/store';
 import { useJustPairedStore } from '../../machines/justPaired';
 import { useMachinesStore, type MachineRecord } from '../../machines/store';
-import { useSettingsStore } from '../../settings/store';
 import { sessionHasChatView } from '../terminal-screen/session-lookups';
 import { isBrowserSession, isRunningSession } from './sidebar-menus';
 
-/** How long after pairing a landing may still happen (the Experience card can hold it this long too). */
+/** How long after pairing a landing may still happen. */
 const LANDING_WINDOW_MS = 3 * 60 * 1000;
 
 function newestOf(session: GhostexSession): number {
@@ -58,7 +57,6 @@ export function usePairingLanding({
   openNewChat: (machineId: string) => boolean;
 }): void {
   const landing = useJustPairedStore((state) => state.landing);
-  const experiencePending = useSettingsStore((state) => !state.hydrated || !state.settings.experienceAsked);
   /** Sessions was on screen while this landing waited: leaving it afterwards cancels the landing. */
   const seenFocused = useRef<number | null>(null);
 
@@ -76,7 +74,6 @@ export function usePairingLanding({
     }
     seenFocused.current = landing.at;
     const expire = setTimeout(clear, left);
-    if (experiencePending) return () => clearTimeout(expire);
     const inventory = inventoriesByMachineId[landing.machineId];
     const summary = inventory?.summary ?? null;
     if (!inventory?.hasLoaded || inventory.fromCache || summary === null || inventory.lastError !== null) {
@@ -90,5 +87,5 @@ export function usePairingLanding({
     if (session !== null) openSession(machine, session);
     else openNewChat(machine.id);
     return undefined;
-  }, [landing, focused, experiencePending, inventoriesByMachineId, openSession, openNewChat]);
+  }, [landing, focused, inventoriesByMachineId, openSession, openNewChat]);
 }

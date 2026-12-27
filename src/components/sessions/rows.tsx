@@ -1159,7 +1159,7 @@ export function ProjectHeaderRow({
   const ink = useSidebarInk();
   const lightTheme = useAppearance().light;
   const shownTitle = useWasmMaskedText(home !== undefined ? HOME_LABEL : title);
-  // Settings › Experience's Sessions list (src/settings/experience.ts): Chill draws no project icons.
+  // Settings › Sessions' Project icons off: no project icons.
   const showProjectIcons = useSettingsStore((state) => state.settings.sessionsShowProjectIcons);
   return (
     <SidebarHeaderBox

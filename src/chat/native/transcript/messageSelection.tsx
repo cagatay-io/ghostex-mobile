@@ -16,6 +16,7 @@ import GhostexSelectionMenuView from '../../../../modules/ghostex-native/src/Gho
 import { drawnMaskState } from '../../../broadcast/drawnRegistry';
 import { drawnMarkdown } from '../../../broadcast/markup';
 import { realSelectionOf } from '../../../broadcast/wasmMask';
+import { heldStill, MESSAGE_TOUCH } from './steadyHold';
 import { addSelectionToChat } from './transcriptMenuStore';
 
 /**
@@ -103,7 +104,10 @@ export function MessageSelection({
   return (
     <GhostexSelectionMenuView
       style={style}
-      onHold={() => openMenu()}
+      {...MESSAGE_TOUCH}
+      onHold={() => {
+        if (heldStill()) openMenu();
+      }}
       onSelectionAction={({ nativeEvent }) => {
         // An app built before 2026-11-02 sends More without the words; Reply then quotes the message.
         const text = nativeEvent.text;

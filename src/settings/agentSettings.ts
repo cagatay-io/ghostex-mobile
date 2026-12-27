@@ -17,10 +17,15 @@ import { parseFeedbackAgentOptions, type FeedbackAgentOption } from '../feedback
 import { machineDisplayLabel, machineName, type MachineRecord } from '../machines/store';
 import { canonicalNativeModeFamily, extractAgentSessionModes, type AgentSessionMode } from './agentSessionMode';
 import { readCompaction, type CompactionValues } from './agentCompaction';
+import { useInventoryStore } from '../inventory/store';
+import { AGENTS_IN_TERMINAL, asksAgentsInTerminal } from '../sessions/agentsInTerminalSwitch';
 import { settingsKnownBy } from './computerVersion';
 import type { NativeModeFamily } from './nativeModeAgents';
 
 const CALL_TIMEOUT_MS = 15_000;
+
+/** The answers to "How often do you use agents in the terminal?" (packages/settings-catalog/src/agents_in_terminal.rs). */
+export type AgentsInTerminal = 'rarely' | 'sometimes' | 'daily';
 
 export type AgentSettings = {
   /** `agentSessionMode`; null on a computer too old to change it from the phone. */
@@ -36,6 +41,8 @@ export type AgentSettings = {
   agents: readonly FeedbackAgentOption[];
   /** `readAloudHidden`, the other way round; null on a computer from before 10.31.0. */
   readAloud: boolean | null;
+  /** `agentsInTerminal`; null on a computer from before the question, which shows agents in the terminal. */
+  agentsInTerminal: AgentsInTerminal | null;
 };
 
 export type LoadedAgentSettings =
@@ -57,6 +64,18 @@ function put(machineId: string, entry: Partial<Entry>): void {
   useAgentSettingsStore.setState((state) => ({
     byMachineId: { ...state.byMachineId, [machineId]: { ...(state.byMachineId[machineId] ?? LOADING), ...entry } },
   }));
+}
+
+/** An unknown or missing answer is Daily, as on the computer. */
+function readAgentsInTerminal(machineId: string, saved: unknown): AgentsInTerminal | null {
+  if (saved === 'rarely' || saved === 'sometimes' || saved === 'daily') return saved;
+  const summary = useInventoryStore.getState().inventoriesByMachineId[machineId]?.summary;
+  return saved !== undefined || asksAgentsInTerminal(summary) ? 'daily' : null;
+}
+
+/** Whether these settings show agents in the terminal, and with them each agent's Session mode. */
+export function showsAgentsInTerminal(values: AgentSettings): boolean {
+  return values.agentsInTerminal === null || values.agentsInTerminal === 'daily';
 }
 
 async function readAgentSettings(machine: MachineRecord): Promise<LoadedAgentSettings> {
@@ -91,6 +110,7 @@ async function readAgentSettings(machine: MachineRecord): Promise<LoadedAgentSet
       agents: options.error === null ? (parseFeedbackAgentOptions(options.result)?.agents ?? []) : [],
       // Off by default (packages/settings-catalog `readAloudHidden`).
       readAloud: knows('readAloudHidden', '10.31.0') ? saved.readAloudHidden === false : null,
+      agentsInTerminal: readAgentsInTerminal(machine.id, saved[AGENTS_IN_TERMINAL]),
     },
   };
 }

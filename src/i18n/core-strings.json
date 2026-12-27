@@ -136,6 +136,6 @@
  "Queue it",
  "Take back",
  "Queued",
- "They go out as one message about a minute after the last one, once the agent isn't busy.",
+ "This goes to the agent as one message about a minute after the last one you queued, once it isn't busy.",
  "Why not? The next agent that finds this reads it…"
 ]

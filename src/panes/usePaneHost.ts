@@ -16,6 +16,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { machineTargetFor, tabChatCapable } from '../screens/terminal-screen/session-lookups';
 import { useInventoryStore } from '../inventory/store';
 import { useMachinesStore } from '../machines/store';
+import { onlyChatViewIn } from '../sessions/agentsInTerminalSwitch';
 import { useSettingsStore } from '../settings/store';
 import { useTerminalStore } from '../terminal/sessions';
 import type { PaneIndex } from './geometry';
@@ -101,6 +102,9 @@ export function usePaneHost({ offered, arrangement }: PaneHostInput): PaneHost {
   // Whether a session pane comes with its chat view: the session's saved view and whether it has one.
   const sessionViewModes = useTerminalStore((state) => state.sessionViewModeBySessionKey);
   const preferredInterface = useSettingsStore((state) => state.settings.preferredAgentInterface);
+  const onlyChats = useInventoryStore(
+    useShallow((state) => tabs.map((tab) => onlyChatViewIn(state.inventoriesByMachineId, tab.sessionKey))),
+  );
   const chatViews = useInventoryStore(
     useShallow((state) => tabs.map((tab) => tabChatCapable(tab, state.inventoriesByMachineId[tab.machineId]?.summary))),
   );
@@ -148,6 +152,8 @@ export function usePaneHost({ offered, arrangement }: PaneHostInput): PaneHost {
       : null;
 
   // Which session pane shows its chat view (`paneChatAfter`), from the session panes on screen at the last look.
+  const onlyChat = (sessionKey: string): boolean =>
+    onlyChats[tabs.findIndex((entry) => entry.sessionKey === sessionKey)] ?? false;
   const hasChatView = (sessionKey: string): boolean => {
     return chatViews[tabs.findIndex((entry) => entry.sessionKey === sessionKey)] ?? false;
   };
@@ -159,7 +165,8 @@ export function usePaneHost({ offered, arrangement }: PaneHostInput): PaneHost {
             .map((content) => [
               content.sessionKey,
               hasChatView(content.sessionKey) &&
-                (sessionViewModes[content.sessionKey] ?? preferredInterface) === 'chat',
+                (onlyChat(content.sessionKey) ||
+                  (sessionViewModes[content.sessionKey] ?? preferredInterface) === 'chat'),
             ]),
         )
       : null;

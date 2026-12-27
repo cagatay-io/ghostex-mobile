@@ -13,6 +13,8 @@
  * (`SplitPaneChat`). The iPhone Duo's two panes keep their own rule (each pane shows its terminal, with its failure and
  * Retry, unless it is the panes' chat pane).
  *
+ * A Native chat of a computer that hides agents in the terminal is never held (`onlyChatView`).
+ *
  * It ends when the person uses the Chat/Terminal toggle (`toggleSessionView`: the Chat View shows and nothing is
  * saved, also where the saved view is the terminal), when the person opens the session anew from any entry path (a tap
  * in the Sessions list, also one that opens its Chat View, and every opening `beginOpening` in
@@ -23,6 +25,7 @@
 
 import { create } from 'zustand';
 
+import { onlyChatView, useOnlyChatView } from '../sessions/agentsInTerminalSwitch';
 import { useSettingsStore, type PreferredAgentInterface } from '../settings/store';
 import { useTerminalStore } from './sessions';
 
@@ -57,7 +60,7 @@ function watchTabs(): void {
 export function holdTerminal(sessionKey: string): void {
   const tab = useTerminalStore.getState().tabs.find((entry) => entry.sessionKey === sessionKey);
   // Closed meanwhile, or already open again (an open of the same tab under way succeeded): nothing to hold.
-  if (tab === undefined || tab.state === 'open') return;
+  if (tab === undefined || tab.state === 'open' || onlyChatView(sessionKey)) return;
   watchTabs();
   const { held } = useHoldStore.getState();
   if (!held.includes(sessionKey)) useHoldStore.setState({ held: [...held, sessionKey] });
@@ -117,22 +120,25 @@ export function saveTerminalView(sessionKey: string): void {
 }
 
 function chatViewShown(
+  only: boolean,
   held: boolean,
   shown: boolean,
   saved: PreferredAgentInterface | undefined,
   preferred: PreferredAgentInterface,
 ) {
-  return !held && (shown || (saved ?? preferred) === 'chat');
+  return only || (!held && (shown || (saved ?? preferred) === 'chat'));
 }
 
 /**
  * Whether one content area shows `sessionKey`'s Chat View rather than its terminal, for a session that can show one:
  * Chat View chosen for it (else by the Default Agent View) or shown by the toggle after a hold, and its terminal not
- * held. `useSavedChatView` is the Terminal screen's subscribing form.
+ * held. A Native chat of a computer that hides agents in the terminal always shows it (`onlyChatView`).
+ * `useSavedChatView` is the Terminal screen's subscribing form.
  */
 export function savedChatViewShown(sessionKey: string): boolean {
   const { held, chatShown } = useHoldStore.getState();
   return chatViewShown(
+    onlyChatView(sessionKey),
     held.includes(sessionKey),
     chatShown.includes(sessionKey),
     useTerminalStore.getState().sessionViewModeBySessionKey[sessionKey],
@@ -148,7 +154,8 @@ export function useSavedChatView(sessionKey: string | null): boolean {
     sessionKey === null ? undefined : state.sessionViewModeBySessionKey[sessionKey],
   );
   const preferred = useSettingsStore((state) => state.settings.preferredAgentInterface);
-  return sessionKey !== null && chatViewShown(held, shown, saved, preferred);
+  const only = useOnlyChatView(sessionKey);
+  return sessionKey !== null && chatViewShown(only, held, shown, saved, preferred);
 }
 
 /** Whether `sessionKey`'s tab is held, for a component that follows it. */

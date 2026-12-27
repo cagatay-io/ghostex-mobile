@@ -8,11 +8,12 @@ import {
   CHAT_TEXT_SCALE_MIN,
   CHAT_TEXT_SCALE_STEP,
   normalizeChatTextScale,
+  DEFAULT_QUIET_VIEW,
   READ_ALOUD_RATES,
   useSettingsStore,
   type PreferredAgentInterface,
 } from '../../settings/store';
-import { overallPreset } from '../../settings/experience';
+import { useAgentsInTerminalShownAnywhere } from '../../sessions/agentsInTerminalSwitch';
 import { editSyncedEntry } from '../../settingsSync/settingsSync';
 import { QUEUE_WHILE_WORKING_KEY, queueWhileWorking, useSyncedEntriesStore } from '../../settingsSync/syncedEntries';
 import { VOICE_SUPPORTED } from '../../voice/conversation';
@@ -65,7 +66,8 @@ export default function ChatPage() {
   const preferredAgentInterface = useSettingsStore((state) => state.settings.preferredAgentInterface);
   const markedHandoversStyle = useSettingsStore((state) => state.settings.markedHandoversStyle);
   const setSetting = useSettingsStore((state) => state.setSetting);
-  const advanced = useSettingsStore((state) => overallPreset(state.settings) === 'advanced');
+  const quietView = useSettingsStore((state) => state.settings.chatQuietView);
+  const agentsInTerminal = useAgentsInTerminalShownAnywhere();
   const queues = useSyncedEntriesStore(queueWhileWorking);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
@@ -76,7 +78,7 @@ export default function ChatPage() {
           Native Chat is the default for all new users and terminal-based chat is never offered to new installs or
           users already on Chat. Keep this section visible only while an existing user's saved preference is still
           `'terminal'` so their preference is preserved and they still have a clean way to switch back to Chat. */}
-      {preferredAgentInterface === 'terminal' ? (
+      {preferredAgentInterface === 'terminal' && agentsInTerminal ? (
         <SettingsSection name="settings:chat:default-agent-view">
           <SettingsGroup>
             <PickerRow
@@ -104,17 +106,15 @@ export default function ChatPage() {
               ['Detailed view', true],
             ]}
           />
-          {advanced ? (
-            <ToggleRow
-              label="Queue while working"
-              help={[
-                'While the agent works, Send saves your message for its next turn. Hold the clock and choose Send now to send it right away.',
-                'Syncs with your computers.',
-              ]}
-              value={queues}
-              onValueChange={(on) => void editSyncedEntry(QUEUE_WHILE_WORKING_KEY, on)}
-            />
-          ) : null}
+          <ToggleRow
+            label="Queue while working"
+            help={[
+              'While the agent works, Send saves your message for its next turn. Hold the clock and choose Send now to send it right away.',
+              'Syncs with your computers.',
+            ]}
+            value={queues}
+            onValueChange={(on) => void editSyncedEntry(QUEUE_WHILE_WORKING_KEY, on)}
+          />
           <UnsendRows />
           <SettingToggle
             settingKey="sessionChatFileEditPreviews"
@@ -122,6 +122,12 @@ export default function ChatPage() {
             help="Shows the first seven lines of code of each edit. Off, an edit shows only the file and how many lines changed."
           />
           <SettingToggle settingKey="sessionChatMutedThinking" label="Grey thinking" />
+          <ToggleRow
+            label="Calm Quiet View"
+            help="The running turn stays one line with its time, and lines name only reports."
+            value={quietView?.calm === true}
+            onValueChange={(calm) => setSetting('chatQuietView', { ...(quietView ?? DEFAULT_QUIET_VIEW), calm })}
+          />
           <SettingToggle
             settingKey="chatToolCallLines"
             label="Tool call lines (experimental)"
@@ -135,6 +141,26 @@ export default function ChatPage() {
             value={MARKED_HANDOVERS_STYLES.find(({ value }) => value === markedHandoversStyle)?.label}
             onPress={() => navigation.navigate('SettingsPage', { page: 'markedHandovers' })}
           />
+        </SettingsGroup>
+      </SettingsSection>
+      {/* CDXC:Experience 2026-12-27 DECISION: the levels are gone and each switch they set is a row of its own here and on
+          Settings › Sessions, with the value it had. The terminal button only exists in a chat that runs in a terminal, so
+          its row goes while every computer hides those (sessions/agentsInTerminalSwitch.ts). */}
+      <SettingsSection name="settings:chat:chat-box">
+        <SectionHeader title="Chat box" />
+        <SettingsGroup>
+          <SettingToggle
+            settingKey="chatComposerContextRing"
+            label="Context ring in the chat box"
+            help="While it is off, the context window is in ••• › More › Context window."
+          />
+          {agentsInTerminal ? (
+            <SettingToggle
+              settingKey="chatComposerTerminalButton"
+              label="Terminal button in the chat box"
+              help="While it is off, Terminal View is in the ••• menu, and ••• turns red when the terminal has a problem."
+            />
+          ) : null}
         </SettingsGroup>
       </SettingsSection>
       <SettingsSection name="settings:chat:read-aloud">
