@@ -778,21 +778,12 @@ public enum GhostexHeaderFit {
     }
   }
 
-  /// All counts as "● N Word" fit `maxWidth` in one line.
-  public static func wordsFit(_ counts: [GhostexCountGroup], maxWidth: Double, fontSize: Double) -> Bool {
-    let dot = fontSize < 11 ? 5.5 : 7.0
-    let perDot = dot + 2.5
-    var width = counts.reduce(0) { $0 + perDot + textWidth($1.text, size: fontSize, bold: true) }
-    width += 0.9 * fontSize * Double(max(0, counts.count - 1))
-    return width <= maxWidth
-  }
-
-  /// Where the expanded island shows its counts.
+  /// Where the expanded island shows its counts: numbers without words (`GhostexActivityViews.swift`).
   public enum IslandCounts: Hashable, Sendable {
-    /// Beside the mark, the numbers alone, `gap` pt apart.
-    case numbers(gap: Double)
-    /// Beside the mark, with their words or, where these do not fit, without.
-    case besideMark(words: Bool)
+    /// Beside the mark, each state's glyph with its number, `gap` pt apart.
+    case glyphs(gap: Double)
+    /// Beside the mark, a dot per colour with its number, which takes less room.
+    case dots(gap: Double)
     /// On a line of their own below the camera.
     case ownLine
     /// Nowhere: only on a two-line card whose numbers do not fit beside the mark.
@@ -800,41 +791,39 @@ public enum GhostexHeaderFit {
   }
 
   /// The place of the counts on the expanded island. `twoLineCard`: its page is the card of a command of two lines or of
-  /// several parts, which leaves them no line of their own. `singleRow`: its page is the list of one session and there
-  /// is no card.
+  /// several parts, which leaves them no line of their own.
   ///
-  /// CDXC:LiveActivity 2026-12-22 DECISION: A two-line card whose numbers do not fit beside the mark (five states, or four
+  /// CDXC:LiveActivity 2026-12-22 WHY: A two-line card whose numbers do not fit beside the mark (five states, or four
   /// with a two-digit number) shows no counts, the one exception to showing all of them: the start and the end of the
   /// command are read before answering, and a line for the counts would make the card higher than the island. Lists keep
   /// them.
-  public static func islandCounts(
-    _ counts: [GhostexCountGroup], twoLineCard: Bool, singleRow: Bool
-  ) -> IslandCounts {
-    if twoLineCard { return gapBesideMark(counts).map { .numbers(gap: $0) } ?? .hidden }
-    let words = wordsFit(counts, maxWidth: 96, fontSize: 11)
-    return counts.count <= 2 && (words || singleRow) ? .besideMark(words: words) : .ownLine
+  public static func islandCounts(_ counts: [GhostexCountGroup], twoLineCard: Bool) -> IslandCounts {
+    if let gap = gapBesideMark(counts.flatMap(\.parts).map(\.count), mark: 15) { return .glyphs(gap: gap) }
+    guard twoLineCard else { return .ownLine }
+    return gapBesideMark(counts.map(\.count), mark: 10).map { .dots(gap: $0) } ?? .hidden
   }
 
-  /// The gap between the numbers when they stand beside the expanded island's mark, on a card with two command lines: 6 pt,
-  /// 4 pt where only that fits, nil where they do not fit there. `room`: free beside the mark on the narrowest island
-  /// (364 pt).
+  /// The gap between the numbers when they stand beside the expanded island's mark: 6 pt, 4 pt where only that fits, nil
+  /// where they do not fit there. `mark`: what each number's glyph or dot takes with the space after it. `room`: free
+  /// beside the island's mark on the narrowest island (364 pt).
   static func gapBesideMark(
-    _ counts: [GhostexCountGroup], room: Double = 82, fontSize: Double = 11
+    _ numbers: [Int], mark: Double, room: Double = 82, fontSize: Double = 11
   ) -> Double? {
-    let groups = counts.reduce(0) { $0 + 10 + textWidth("\($1.count)", size: fontSize, bold: true) }
-    return [6.0, 4.0].first { groups + $0 * Double(max(0, counts.count - 1)) <= room }
+    let groups = numbers.reduce(0) { $0 + mark + textWidth("\($1)", size: fontSize, bold: true) }
+    return [6.0, 4.0].first { groups + $0 * Double(max(0, numbers.count - 1)) <= room }
   }
 
   /// Whether a Lock Screen row keeps its project beside the name. The app's preview of the card draws by the same rule
-  /// (`src/screens/settings/LiveActivityPreview.tsx`).
+  /// (`src/screens/settings/LiveActivityPreview.tsx`). `status`: the state whose word the row names; nil where it shows
+  /// only the state's 14 pt glyph.
   public static func lockProjectFits(
-    name: String, project: String, status: GhostexSessionStatus, extraRight: Double, rowWidth: Double
+    name: String, project: String, status: GhostexSessionStatus?, extraRight: Double, rowWidth: Double
   ) -> Bool {
     guard !project.isEmpty, status != .idle else { return false }
     let stateWidth: [GhostexSessionStatus: Double] = [
       .approval: 78, .question: 100, .error: 48, .finished: 64, .waiting: 60, .working: 64,
     ]
-    let room = rowWidth - 18 - 6 - (stateWidth[status] ?? 64) - 6 - 28 - 10 - extraRight
+    let room = rowWidth - 18 - 6 - (status.map { stateWidth[$0] ?? 64 } ?? 14) - 6 - 28 - 10 - extraRight
     return textWidth(name, size: 14.5, bold: true) + 8 + textWidth(project, size: 12.5, bold: false) <= room
   }
 }

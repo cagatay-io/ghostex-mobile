@@ -11,6 +11,84 @@ import WidgetKit
 // the expanded island (364 × ≤ 160 pt), compact (its two places as 28 pt circles, in portrait as while the island is
 // limited in width), minimal (37; while limited in width a 28 pt circle). The same board, header, pager, rows and
 // approval card as the widgets (`GhostexBoardParts.swift`).
+//
+// CDXC:Notifications 2026-11-12 DECISION: User: on the Live Activity, "don't show 'working' / 'waiting' text next
+// to each session, it takes space"; picked "state glyph by the time", with "put the glyphs at the far right of each
+// row so the time's length doesn't push them and they stay vertically lined up with each other"; the expanded
+// Dynamic Island does the same, and the top line shows numbers only (glyph + number, no words). The words stay in
+// VoiceOver: a row reads its state after its time, a count reads "3 working". Asked again on 2026-12-27 because an
+// approval and an error share one red, the user kept "No, icons only": "error is rare and error and approval are both
+// similar in terms of action and severity ... so it's ok if both red".
+
+/// The "working" glyph: an open three-quarter ring.
+struct WorkingArc: Shape {
+  func path(in rect: CGRect) -> Path {
+    var path = Path()
+    path.addArc(
+      center: CGPoint(x: rect.midX, y: rect.midY), radius: min(rect.width, rect.height) / 2,
+      startAngle: .degrees(-90), endAngle: .degrees(180), clockwise: false)
+    return path
+  }
+}
+
+/// A state as its glyph in its colour, a square of `size`. Every state has its own shape, so colour never carries the
+/// meaning alone.
+struct StatusGlyph: View {
+  let status: GhostexSessionStatus
+  let size: CGFloat
+  let palette: BoardPalette
+
+  private var symbol: String? {
+    switch status {
+    case .approval: return "exclamationmark.triangle"
+    case .question: return "questionmark.circle"
+    case .error: return "exclamationmark.circle"
+    case .finished: return "checkmark.circle"
+    case .waiting: return "clock"
+    case .working, .idle: return nil
+    }
+  }
+
+  var body: some View {
+    Group {
+      if let symbol {
+        Image(systemName: symbol).font(.system(size: size * 0.82, weight: .semibold)).foregroundStyle(palette.dot(status))
+      } else if status == .working {
+        WorkingArc()
+          .stroke(palette.dot(status), style: StrokeStyle(lineWidth: size / 7.5, lineCap: .round))
+          .frame(width: size * 0.7, height: size * 0.7)
+      }
+    }
+    .frame(width: size, height: size)
+    .gxTag("glyph")
+    .gxValue(status.rawValue)
+  }
+}
+
+/// The top line of the Lock Screen and the expanded island: each state's glyph and number, without words.
+struct GlyphCounts: View {
+  let counts: [GhostexCountGroup]
+  var gap: CGFloat = 6
+  let palette: BoardPalette
+
+  var body: some View {
+    HStack(spacing: gap) {
+      ForEach(Array(counts.flatMap(\.parts).enumerated()), id: \.offset) { _, part in
+        HStack(spacing: 3) {
+          StatusGlyph(status: part.status, size: 12, palette: palette)
+          BoardLine("\(part.count)", size: 11, weight: .bold, lineHeight: 14, color: palette.text).fixedSize()
+        }
+        .gxTag("hc")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("\(part.count) \(part.status.word)"))
+      }
+    }
+    .fixedSize()
+    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+    .clipped()
+    .gxTag("hcounts")
+  }
+}
 
 // MARK: - Board from the content state
 
@@ -115,8 +193,6 @@ struct ElapsedText: View {
   let size: CGFloat
   let lineHeight: CGFloat
   let color: Color
-  /// The edge the text keeps to in a frame wider than itself.
-  var alignment: TextAlignment = .trailing
   /// A counted time without its minutes ("1h").
   var hoursOnly = false
 
@@ -141,7 +217,7 @@ struct ElapsedText: View {
     .monospacedDigit()
     .foregroundStyle(color)
     .lineLimit(1)
-    .multilineTextAlignment(alignment)
+    .multilineTextAlignment(.trailing)
     .frame(height: lineHeight)
   }
 }
@@ -149,40 +225,21 @@ struct ElapsedText: View {
 /// The time text of a row on an activity surface: frozen at `frozenAt` (the data time of old content, and the geometry
 /// audit), and in a finished row at its finish, whether the content is old or not.
 struct ActivityClock {
-  /// The width of a running time: room for "23h 59m", or "1:02:03" of the timer before iOS 18.
-  static let runningWidth: CGFloat = 52
+  /// The time column's width: room for "23h 59m", or "1:02:03" of the timer before iOS 18, so that no time pushes the
+  /// glyph after it.
+  static let width: CGFloat = 52
 
   let frozenAt: Date?
 
-  /// A row's time column, `width` wide and without clipping: a time under one hour stands flush right in it; one from an
-  /// hour on ("1h 2m") is drawn whole from the column's start and runs past its end where it is longer.
+  /// A row's time column, the time flush right in it.
   ///
   /// CDXC:LiveActivity 2026-12-22 WHY: A running time needs a fixed width. Sized to its text (`fixedSize`) it made iOS
   /// leave out everything after the first row on the Lock Screen and in the expanded island: the command, Deny and
-  /// Approve, and every other row. iOS lays the text out once and then only counts it on, so a time from one hour on
-  /// starts at the column's start from the beginning, where the next minutes have room. A time that passes the hour
-  /// without new content stays flush right until the next content.
-  @ViewBuilder
-  func column(_ session: GhostexBoardSession, size: CGFloat, width: CGFloat, palette: BoardPalette) -> some View {
-    let standsAt = session.until ?? frozenAt
-    let long = session.since.map { (standsAt ?? Date()).timeIntervalSince($0) >= 3600 } ?? false
-    if standsAt == nil, session.since != nil {
-      text(session, standsAt: nil, size: size, palette: palette, alignment: long ? .leading : .trailing)
-        .frame(width: Self.runningWidth, alignment: long ? .leading : .trailing)
-        .frame(width: width, alignment: long ? .leading : .trailing)
-    } else {
-      text(session, standsAt: standsAt, size: size, palette: palette)
-        .fixedSize()
-        .frame(width: width, alignment: long ? .leading : .trailing)
-    }
-  }
-
-  private func text(
-    _ session: GhostexBoardSession, standsAt: Date?, size: CGFloat, palette: BoardPalette,
-    alignment: TextAlignment = .trailing
-  ) -> some View {
+  /// Approve, and every other row. iOS lays the text out once and then only counts it on.
+  func column(_ session: GhostexBoardSession, size: CGFloat, palette: BoardPalette) -> some View {
     ElapsedText(
-      since: session.since, frozenAt: standsAt, size: size, lineHeight: 13, color: palette.secondary, alignment: alignment)
+      since: session.since, frozenAt: session.until ?? frozenAt, size: size, lineHeight: 13, color: palette.secondary)
+      .frame(width: Self.width, alignment: .trailing)
   }
 }
 
@@ -194,8 +251,8 @@ extension GhostexBoardSession {
   var unconfirmedAnswer: GhostexTappedAnswer? { answer?.state == .noReply ? answer : nil }
 }
 
-/// A row of the Lock Screen and the expanded island: mark, name and (when both fit) project, state flush right, a time
-/// column of its style's width.
+/// A row of the Lock Screen and the expanded island: mark, name and (when both fit) project, the time, and the state's
+/// glyph in a column of its own at the right edge.
 struct LockRow: View {
   struct Style {
     var height: CGFloat
@@ -204,31 +261,23 @@ struct LockRow: View {
     var nameLine: CGFloat
     var projectSize: CGFloat
     var projectLine: CGFloat
-    var stateSize: CGFloat
-    var stateLine: CGFloat
     var rowWidth: Double = 336
-    /// The time's column, and what stays free between it and the row's end. On the Lock Screen "23h 59m" (47.4 pt) runs
-    /// past the row's end and still stands whole in the 14 pt before the card's edge.
-    var timeWidth: CGFloat = 35
-    var timeInset: CGFloat = 0
+    /// Free between the glyph and the row's end.
+    var inset: CGFloat = 0
 
     /// A list row of the Lock Screen: four of them and the footer make a card of 159 pt.
     static let regular = Style(
-      height: 28, mark: 18, nameSize: 14, nameLine: 18, projectSize: 12, projectLine: 16, stateSize: 12, stateLine: 15)
+      height: 28, mark: 18, nameSize: 14, nameLine: 18, projectSize: 12, projectLine: 16)
     static let card = Style(
-      height: 18, mark: 18, nameSize: 14, nameLine: 18, projectSize: 12, projectLine: 16, stateSize: 12, stateLine: 15)
+      height: 18, mark: 18, nameSize: 14, nameLine: 18, projectSize: 12, projectLine: 16)
     static let island = Style(
-      height: 21, mark: 18, nameSize: 13.5, nameLine: 16, projectSize: 12, projectLine: 16, stateSize: 11.5, stateLine: 14,
-      timeWidth: islandTimeWidth, timeInset: islandTimeInset)
+      height: 21, mark: 18, nameSize: 13.5, nameLine: 16, projectSize: 12, projectLine: 16, inset: islandInset)
     static let islandCard = Style(
-      height: 18, mark: 18, nameSize: 13.5, nameLine: 16, projectSize: 12, projectLine: 16, stateSize: 11.5, stateLine: 14,
-      timeWidth: islandTimeWidth, timeInset: islandTimeInset)
+      height: 18, mark: 18, nameSize: 13.5, nameLine: 16, projectSize: 12, projectLine: 16, inset: islandInset)
 
     /// iOS cuts what runs past the expanded island's edge, and its round corner reaches 5 pt into the third row (read from
-    /// one picture of an iPhone 18 Pro Max). "1h 20m" (40.6 pt) stands whole before that; "23h 59m" still loses most of
-    /// its "m" in the third row.
-    static let islandTimeWidth: CGFloat = 41
-    static let islandTimeInset: CGFloat = 5
+    /// one picture of an iPhone 18 Pro Max), so the glyphs stand clear of it.
+    static let islandInset: CGFloat = 5
   }
 
   let session: GhostexBoardSession
@@ -236,26 +285,28 @@ struct LockRow: View {
   let position: String?
   let clock: ActivityClock
   let palette: BoardPalette
-  /// What became of a tapped answer, in the state's place.
+  /// What became of a tapped answer, before the time.
   var answer: GhostexTappedAnswer? = nil
+
+  static let glyphSize: CGFloat = 14
 
   var body: some View {
     let position = answer?.word ?? position
-    // The rule leaves 28 pt for the time; the wider columns of the Lock Screen and the island take the rest from the
-    // project, then from the name.
+    // The rule leaves 28 pt for the time; its wider column and the words before it take the rest from the project, then
+    // from the name.
     let extra =
-      max(0, (position.map { GhostexHeaderFit.textWidth($0, size: 11.5, bold: true) } ?? 50) - 50)
-      + Double(style.timeWidth + style.timeInset) - 28
+      (position.map { GhostexHeaderFit.textWidth($0, size: 11.5, bold: true) + 6 } ?? 0)
+      + Double(ActivityClock.width + style.inset) - 28
     let project: String? = {
       if GhostexHeaderFit.lockProjectFits(
-        name: session.name, project: session.whereText, status: session.status, extraRight: extra, rowWidth: style.rowWidth)
+        name: session.name, project: session.whereText, status: nil, extraRight: extra, rowWidth: style.rowWidth)
       {
         return session.whereText
       }
       // An old computer's row still says "last known" when its full project does not fit.
       if session.lastKnown, let computer = session.computer,
         GhostexHeaderFit.lockProjectFits(
-          name: session.name, project: "\(computer) · last known", status: session.status, extraRight: extra,
+          name: session.name, project: "\(computer) · last known", status: nil, extraRight: extra,
           rowWidth: style.rowWidth)
       {
         return "\(computer) · last known"
@@ -263,7 +314,7 @@ struct LockRow: View {
       // Where the computer's name does not fit either, the row still says that its data is old.
       if session.lastKnown,
         GhostexHeaderFit.lockProjectFits(
-          name: session.name, project: "last known", status: session.status, extraRight: extra, rowWidth: style.rowWidth)
+          name: session.name, project: "last known", status: nil, extraRight: extra, rowWidth: style.rowWidth)
       {
         return "last known"
       }
@@ -281,13 +332,14 @@ struct LockRow: View {
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       if let position {
-        PositionLabel(text: position, answer: answer, status: session.status, palette: palette)
-      } else {
-        StateLabel(status: session.status, size: style.stateSize, lineHeight: style.stateLine, dot: 7, gap: 4,
-          dimmed: session.lastKnown, palette: palette)
+        PositionLabel(text: position, answer: answer, status: session.status, showsDot: false, palette: palette)
       }
-      clock.column(session, size: 11, width: style.timeWidth, palette: palette).gxTag("time")
-        .padding(.trailing, style.timeInset)
+      clock.column(session, size: 11, palette: palette).gxTag("time")
+      StatusGlyph(status: session.status, size: Self.glyphSize, palette: palette)
+        .opacity(session.lastKnown ? 0.45 : 1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(session.status.word))
+        .padding(.trailing, style.inset)
     }
     .frame(height: style.height)
     .gxTag("row")
@@ -401,7 +453,7 @@ struct LockScreenBoard: View {
     VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 6) {
         GhostexLogo(size: 15)
-        HeaderCounts(counts: board.countList, style: .lock, palette: palette)
+        GlyphCounts(counts: board.countList, palette: palette)
         if let pager = plan.pager { PagerView(pager: pager, style: .card, palette: palette, actions: actions) }
       }
       .frame(height: 19)
@@ -546,12 +598,7 @@ struct ExpandedIsland {
 
   /// Where the counts stand; the mark's side and the part below the camera are separate views, so both read this.
   private var countsPlace: GhostexHeaderFit.IslandCounts {
-    let plan = plan
-    let singleRow: Bool = {
-      guard case .rows = plan.page else { return false }
-      return board.active.count == 1 && !plan.hasCards
-    }()
-    return GhostexHeaderFit.islandCounts(board.countList, twoLineCard: isTwoLineCard, singleRow: singleRow)
+    GhostexHeaderFit.islandCounts(board.countList, twoLineCard: isTwoLineCard)
   }
 
   /// The counts take a line of their own below the camera.
@@ -562,10 +609,10 @@ struct ExpandedIsland {
     HStack(spacing: 5) {
       GhostexLogo(size: 15, radius: 3.5)
       switch countsPlace {
-      case .numbers(let gap):
-        HeaderCounts(counts: board.countList, words: false, style: numbersStyle(gap: CGFloat(gap)), palette: palette)
-      case .besideMark(let words):
-        HeaderCounts(counts: board.countList, words: words, style: .island, palette: palette)
+      case .glyphs(let gap):
+        GlyphCounts(counts: board.countList, gap: CGFloat(gap), palette: palette)
+      case .dots(let gap):
+        HeaderCounts(counts: board.countList, words: false, style: dotsStyle(gap: CGFloat(gap)), palette: palette)
       case .ownLine, .hidden:
         EmptyView()
       }
@@ -573,7 +620,7 @@ struct ExpandedIsland {
     .gxTag("di-exp-lead")
   }
 
-  private func numbersStyle(gap: CGFloat) -> CountStyle {
+  private func dotsStyle(gap: CGFloat) -> CountStyle {
     var style = CountStyle.island
     style.gapNumbers = gap
     return style
@@ -604,7 +651,7 @@ struct ExpandedIsland {
     let plan = plan
     VStack(alignment: .leading, spacing: 0) {
       if countsOnOwnLine {
-        HeaderCounts(counts: board.countList, style: .island, palette: palette)
+        GlyphCounts(counts: board.countList, palette: palette)
           // `min-height: 16px` includes the 3 pt padding and the hairline (border-box).
           .frame(minHeight: 12)
           .padding(.bottom, 3)
@@ -663,8 +710,8 @@ struct ExpandedIsland {
   }
 
   static let duoRow = LockRow.Style(
-    height: 22, mark: 18, nameSize: 13.5, nameLine: 16, projectSize: 12, projectLine: 16, stateSize: 11.5,
-    stateLine: 14, timeWidth: LockRow.Style.islandTimeWidth, timeInset: LockRow.Style.islandTimeInset)
+    height: 22, mark: 18, nameSize: 13.5, nameLine: 16, projectSize: 12, projectLine: 16,
+    inset: LockRow.Style.islandInset)
 
   /// A row judged at the set's row width for an island `island` pt wide (the island's width less 32 pt;
   /// 332 at 364, 339 at 371, 376 at 408), so whether its project or "<computer> · last known" fits follows the width
@@ -682,7 +729,7 @@ struct ExpandedIsland {
       if duo {
         HStack(spacing: 5) {
           GhostexLogo(size: 15, radius: 3.5)
-          HeaderCounts(counts: board.countList, style: .island, palette: palette)
+          GlyphCounts(counts: board.countList, palette: palette)
           trailing
         }
         // `min-height: 22px` includes the 3 pt padding and the hairline (border-box).
@@ -716,10 +763,6 @@ struct ExpandedIsland {
     .foregroundStyle(palette.text)
     .gxTag("surface")
   }
-}
-
-extension GhostexBoardPlan {
-  var hasCards: Bool { pages.contains { if case .approval = $0 { return true } else { return false } } }
 }
 
 // MARK: - Presentations

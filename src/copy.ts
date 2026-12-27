@@ -2859,11 +2859,9 @@ export const LiveActivityCopy = localized({
   /** The same preview while "Show session names" is on: each row's session, and the agent its mark shows. */
   previewLabelWithSessionNames:
     'Preview of the Live Activity: 1 has a question, 2 finished, 1 working. Widget refresh, Claude Code, has a question. Sidebar search, omp, in Ghostex finished. Backup script, Codex, in homeserver finished. Release notes, Codex, in ghostex-mobile is working.',
-  /** The card's word for each state of the samples. It stays English in every language, as on the card. */
-  previewWords: { question: 'has a question', finished: 'finished', working: 'working' },
   /**
    * Sample rows of the preview in the card's order: agent, its artwork, session name, project, state and time. A row
-   * leads with `session` while "Show session names" is on, else with `agent`. The first has no room for its project.
+   * leads with `session` while "Show session names" is on, else with `agent`.
    */
   previewRows: [
     {

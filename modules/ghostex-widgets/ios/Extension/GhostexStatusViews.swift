@@ -334,12 +334,14 @@ struct PositionLabel: View {
   let status: GhostexSessionStatus
   var size: CGFloat = 11
   var tabular: Bool = true
+  /// False where the row shows its state on its own (`LockRow`).
+  var showsDot = true
   let palette: BoardPalette
 
   var body: some View {
     let sending = answer?.state == .sending
     StateLabel(status: status, size: size, lineHeight: 14, dot: 7, gap: 4, weight: .semibold, text: text, tabular: tabular,
-      ink: answer == nil || sending ? palette.text : palette.failed, showsDot: !sending, palette: palette)
+      ink: answer == nil || sending ? palette.text : palette.failed, showsDot: showsDot && !sending, palette: palette)
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(answer.map { sending ? "Sending, \($0.choice)" : text } ?? text)
   }

@@ -327,9 +327,6 @@ struct CountStyle {
   static let regular = CountStyle(
     size: 11, lineHeight: 14, dot: 7, dotOffset: 0.75, innerGap: 3, gapWords: 3, gapNumbers: 3,
     separatorSize: 15, separatorLineHeight: 18)
-  static let lock = CountStyle(
-    size: 11, lineHeight: 14, dot: 7, dotOffset: 0.75, innerGap: 3, gapWords: 3, gapNumbers: 6,
-    separatorSize: 11, separatorLineHeight: 14)
   /// The expanded island: the `·` has the island's 15 pt on a 22.5 pt line.
   static let island = CountStyle(
     size: 11, lineHeight: 14, dot: 7, dotOffset: 0.75, innerGap: 3, gapWords: 3, gapNumbers: 6,

@@ -10,11 +10,11 @@ Code: `src/notifications/widgetSnapshot.ts`,
 
 ## 1. Sizes and content
 
-| Size                 | Shows                                                                                                                                                                            |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Size                 | Shows                                                                                                                                                                              |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Small (also StandBy) | Head: mark and the counts per state; rows: up to four sessions, or three per page with a pager when there are more; an approval card with Deny/Approve where the request allows it |
-| Medium               | Head and pager; three sessions per page, or the approval card alone                                                                                                              |
-| Large                | Head and pager; the sessions as a list (8 per page, 5 with usage bars), or the approval card with as many sessions below as fit; usage bars where the app has usage (below)      |
+| Medium               | Head and pager; three sessions per page, or the approval card alone                                                                                                                |
+| Large                | Head and pager; the sessions as a list (8 per page, 5 with usage bars), or the approval card with as many sessions below as fit; usage bars where the app has usage (below)        |
 
 - States and order as the Sessions list row says them (`boardStatusOf` in `contentState.ts`, from the row's own dot
   `rowActivityIndicator` and the question indicator): approval ("Needs you"), question ("has a question"), error
@@ -52,10 +52,10 @@ Code: `src/notifications/widgetSnapshot.ts`,
   12 s; a refusal or an answer that never went out is "Not sent", no reply in time is "No reply". After either word
   nothing goes out any more; an answer on its way when "No reply" shows can still arrive. An approval the computer took
   an answer to gets no buttons again, though Claude Code's stays stored there until the command is done. In the
-  session's chat, its Catch up and the triage it stands dimmed, its buttons held, until it is gone, as after an answer in
-  the chat (`holdAnsweredApproval` in `src/chat/rust/host.ts`); the app forgets that when it ends. Its Inbox row is
-  busy for as long, on the card, in the list, whose menu then has no answers, and in the Inbox's Catch up, which has
-  Later and the last Undo there instead (`answeredOutside` in `src/inbox/store.ts`). A thread's approval stands under its coordinator there: its row is held from when the app holds
+  session's chat and its Catch up it stands dimmed, its buttons held, until it is gone, as after an answer in
+  the chat (`holdAnsweredApproval` in `src/chat/rust/host.ts`); the app forgets that when it ends. It leaves the Inbox at
+  once, with the line above the bottom bar and the Inbox's Catch up, as what is answered in the app does
+  (`answeredElsewhere` in `src/inbox/store.ts`). A thread's approval stands under its coordinator there: its row leaves once the app holds
   the thread's chat and that shows the answered approval, but not when the thread runs on another computer than the
   coordinator.
 - An approval whose card in the app offers only Terminal view (the app's mark `answerInTerminal`, below) gets the
@@ -69,8 +69,8 @@ Code: `src/notifications/widgetSnapshot.ts`,
   picture of this card, so there, as on a locked phone, such an approval stays a "Needs you" row; its computer's old data
   pauses it, as every card.
 - The app's approval data (`src/notifications/approvalSource.ts`, run by `approvals.ts`): for every session whose
-  row says "Needs you" the app holds that session's chat (`acquireRustChatHost`, the chat the session's Chat View and
-  the triage use) and reads its approval card, at most 4 sessions at once, the one waiting longest first; it
+  row says "Needs you" the app holds that session's chat (`acquireRustChatHost`, the chat the session's Chat View
+  uses) and reads its approval card, at most 4 sessions at once, the one waiting longest first; it
   lets the chat go once the session no longer waits for an approval or its computer is gone. The request id is the
   approval's `toolUseId` (the tool call that asked); a card without one carries no request. Claude Code's own
   permission prompt on its screen (a notice of kind `permissionPrompt` with rows), which the chat shows instead of
