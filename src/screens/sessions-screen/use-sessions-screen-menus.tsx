@@ -50,6 +50,7 @@ import {
   MessageCircleGlyph,
   MessagePlusGlyph,
   PaletteGlyph,
+  TrophyGlyph,
   PencilGlyph,
   PinGlyph,
   PlayGlyph,
@@ -142,6 +143,7 @@ import {
   useMachinesStore,
   type MachineRecord,
 } from '../../machines/store';
+import { AchievementsCopy } from '../../copy/achievements';
 import { GxAirCopy } from '../../copy/gxAir';
 import { useGxAirShown } from '../../gxAir/store';
 import { useSettingsStore } from '../../settings/store';
@@ -1982,6 +1984,18 @@ export function useSessionsScreenMenus({
           if (automationsTarget === null) return;
           setOverlay(NONE);
           navigation.navigate('MediaGen', { machineId: automationsTarget.id });
+        },
+      },
+      {
+        kind: 'item',
+        key: 'achievements',
+        label: AchievementsCopy.title,
+        icon: <TrophyGlyph size={14} color={menuIconColor} />,
+        disabled: automationsTarget === null,
+        onPress: () => {
+          if (automationsTarget === null) return;
+          setOverlay(NONE);
+          navigation.navigate('Achievements', { machineId: automationsTarget.id });
         },
       },
     ];

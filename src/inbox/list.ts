@@ -22,6 +22,8 @@ export type InboxAnswer = {
   tone?: string;
   /** Queue it: it waits with the others in the queue at its chat's chat box. */
   queues?: boolean;
+  /** Sign in again: the account and the thread whose computer keeps it (`accounts/relayedSignIn.ts`). */
+  signIn?: Readonly<Record<string, unknown>>;
   command: unknown;
 };
 
@@ -235,6 +237,7 @@ function itemOf(row: Fields): InboxItem {
           opensChat: answer.opensChat === true,
           tone: text(answer.tone),
           queues: answer.queues === true,
+          ...(typeof answer.signIn === 'object' && answer.signIn !== null ? { signIn: fields(answer.signIn) } : {}),
           command: answer.command,
         }))
       : null;

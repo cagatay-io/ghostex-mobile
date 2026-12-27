@@ -428,6 +428,21 @@ export function PaletteGlyph({ size, color }: GlyphProps) {
   );
 }
 
+/** Trophy (desktop titlebar/trophy.svg, Achievements). */
+export function TrophyGlyph({ size, color }: GlyphProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M8 21h8M12 17v4M7 4h10M17 4v8a5 5 0 0 1 -10 0v-8M3 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M17 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
+        stroke={color}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
 /** Price-tag (desktop IconTag, Tag session). */
 export function TagGlyph({ size, color }: GlyphProps) {
   return (
