@@ -31,6 +31,8 @@ export type RustChat = {
   /** The rows this chat last showed, until the core has its own (`paintedChat.ts`); null from then on. */
   painted: PaintedChat | null;
   dispatch(action: UserAction): void;
+  /** Reloads the chat engine and reopens this chat after a host-level failure (`RustChatHost.retryCore`). */
+  retryCore(): void;
   measure(measurement: ChatMeasurement): void;
   /** Pushes the session's display title into the core (see `RustChatHost.setTitle`). */
   setTitle(title: string | null): void;
@@ -137,6 +139,7 @@ export function useRustChat(target: RustChatTarget | null): RustChat {
     },
     [host], // eslint-disable-line react-hooks/exhaustive-deps
   );
+  const retryCore = useCallback(() => host?.retryCore(), [host]);
   const measure = useCallback((measurement: ChatMeasurement) => host?.measure(measurement), [host]);
   const setTitle = useCallback((title: string | null) => host?.setTitle(title), [host]);
   const setShown = useCallback((shown: boolean) => host?.setShown(shown), [host]);
@@ -182,6 +185,7 @@ export function useRustChat(target: RustChatTarget | null): RustChat {
       state,
       painted,
       dispatch,
+      retryCore,
       measure,
       setTitle,
       setShown,
@@ -202,6 +206,7 @@ export function useRustChat(target: RustChatTarget | null): RustChat {
       state,
       painted,
       dispatch,
+      retryCore,
       measure,
       setTitle,
       setShown,
