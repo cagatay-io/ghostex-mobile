@@ -2367,7 +2367,7 @@ export const InboxCopy = localized({
   forAgents: 'For agents',
   /** On the line above the Sessions screen's bottom bar (`InboxLine.tsx`): how much waits of each kind. */
   waits: {
-    blocked: (count: number) => counted(t('{count} blocked'), count),
+    blocked: (count: number) => (count === 1 ? t('1 blocked') : counted(t('{count} blocked'), count)),
     pings: (count: number) => (count === 1 ? t('1 ping') : counted(t('{count} pings'), count)),
     review: (count: number) => counted(t('{count} to review'), count),
     suggestions: (count: number) => (count === 1 ? t('1 suggestion') : counted(t('{count} suggestions'), count)),
@@ -2381,7 +2381,8 @@ export const InboxCopy = localized({
     `${name}, ${plural(pings, 'needs you', 'need you')}, ${review > 0 ? `${review} to review, ` : ''}${finished} finished`,
   finished: (count: number) => `${count} finished`,
   /** The line that offers what is finished once the main Catch up has nothing left. */
-  finishedToSee: (count: number) => counted(t('{count} finished to look at'), count),
+  finishedToSee: (count: number) =>
+    count === 1 ? t('1 finished to look at') : counted(t('{count} finished to look at'), count),
   lookAtFinished: 'Look at them',
   /** The Catch up of what is finished: its ▶ beside the Finished line. */
   catchUpFinished: 'Go through what finished',

@@ -4898,6 +4898,7 @@
  "Not yet": "まだです",
  "Post on X": "X に投稿",
  "Secret": "シークレット",
+ "1 blocked": "ブロック中 1 件",
  "{count} blocked": "ブロック中 {count} 件",
  "1 ping": "ping 1 件",
  "{count} pings": "ping {count} 件",
@@ -4906,6 +4907,7 @@
  "{count} suggestions": "提案 {count} 件",
  "1 answer not sent": "未送信の回答 1 件",
  "{count} answers not sent": "未送信の回答 {count} 件",
+ "1 finished to look at": "確認できる完了 1 件",
  "{count} finished to look at": "確認できる完了 {count} 件",
  "{count} waiting": "待機中 {count} 件"
 }

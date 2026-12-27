@@ -4897,6 +4897,7 @@
  "Not yet": "Noch nicht",
  "Post on X": "Auf X posten",
  "Secret": "Geheimnis",
+ "1 blocked": "1 blockiert",
  "{count} blocked": "{count} blockiert",
  "1 ping": "1 Ping",
  "{count} pings": "{count} Pings",
@@ -4905,6 +4906,7 @@
  "{count} suggestions": "{count} Vorschläge",
  "1 answer not sent": "1 Antwort nicht gesendet",
  "{count} answers not sent": "{count} Antworten nicht gesendet",
+ "1 finished to look at": "1 abgeschlossen zum Ansehen",
  "{count} finished to look at": "{count} abgeschlossen zum Ansehen",
  "{count} waiting": "{count} warten"
 }
