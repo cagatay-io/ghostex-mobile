@@ -288,6 +288,7 @@ export default function NativeChatScreen({
     openChiefAgentChange,
     setPage,
     setGbotSettings,
+    parked,
   );
   // A chat extension's answer that changed the draft raises its Undo toast once (gx-chat-core `chatExtensionUndo`).
   useChatExtensionUndo(chat, document?.chatExtensionUndo ?? null, showUndo);
@@ -1374,6 +1375,7 @@ function useChatViewRequests(
   onChangeChiefAgent: (pick: ChiefAgentPick) => void,
   onOpenPage: (page: ComputerAddress) => void,
   onOpenGbotSettings: (settings: { botId: string; tab?: GbotSettingsTab }) => void,
+  parked: boolean,
 ): {
   toast: Toast;
   show: (message: string, error: boolean, title?: string) => void;
@@ -1382,6 +1384,9 @@ function useChatViewRequests(
   const machineId = machine.id;
   const openMachineLink = useOpenMachineLink();
   const handoffs = useRef(0);
+  // Read when a request comes in.
+  const isParked = useRef(parked);
+  isParked.current = parked;
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [toast, setToast] = useState<Toast>(null);
   const counter = useRef(0);
@@ -1508,6 +1513,14 @@ function useChatViewRequests(
                   "Couldn't open that branch",
                 ),
               );
+            } else if (
+              request.action === 'openAgentSession' &&
+              (request.params as { inPlace?: unknown } | null)?.inPlace === true &&
+              isParked.current
+            ) {
+              // The first message of this new chat made its worktree while another chat is on screen: the chat waits
+              // in the list there. As on the desktop (CDXC:FocusRouting 2026-12-28 in gx_store/create/asked_from.rs).
+              return;
             } else if (
               request.action === 'openAgentSession' &&
               typeof (request.params as { machineId?: unknown } | null)?.machineId === 'string'
