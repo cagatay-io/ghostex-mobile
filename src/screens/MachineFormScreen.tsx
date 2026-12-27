@@ -38,7 +38,8 @@ import {
 import { SetupButton, useSetupText } from '../components/onboarding/SetupPrimitives';
 import SshAccessHelpSheet, { type SshOs } from '../components/onboarding/SshAccessHelpSheet';
 import { CheckIcon } from '../components/terminal/icons';
-import { MachineCopy } from '../copy';
+import ConfirmDialog from '../components/common/ConfirmDialog';
+import { MachineCopy, PairingSyncCopy } from '../copy';
 import { ComputerPageCopy, EditMachineCopy, SshDetailsFormCopy, TailscaleFormCopy } from '../copy/machines';
 import { useInventoryStore } from '../inventory/store';
 import { APP_UPDATE_FRESH_MS, refreshAppUpdate } from '../machines/appUpdate';
@@ -199,6 +200,8 @@ function MachineFormBody({ navigation, route }: Props) {
   const [password, setPassword] = useState('');
   const [sshPort, setSshPort] = useState(existing === null ? '22' : String(existing.port));
   const [tailcatToken, setTailcatToken] = useState(scannedToken ?? '');
+  /** The address a saved Easy Connect computer had when the form opened. */
+  const savedToken = useRef('');
   const [gxserverPort, setGxserverPort] = useState(
     existing?.gxserverPort === undefined ? '' : String(existing.gxserverPort),
   );
@@ -263,7 +266,10 @@ function MachineFormBody({ navigation, route }: Props) {
     if (machineId === null) return;
     let cancelled = false;
     void getTailcatToken(machineId).then((storedToken) => {
-      if (!cancelled && storedToken !== null && storedToken.length > 0) setTailcatToken(storedToken);
+      if (!cancelled && storedToken !== null && storedToken.length > 0) {
+        savedToken.current = storedToken;
+        setTailcatToken(storedToken);
+      }
     });
     void readStoredKey(machineId, () => cancelled);
     return () => {
@@ -455,6 +461,11 @@ function MachineFormBody({ navigation, route }: Props) {
     }
   };
 
+  // The answer to "Sync settings with this computer?", null until it is given. Asked for a new computer, and for a saved
+  // one whose address changed: a new address may be another computer.
+  const syncAnswer = useRef<boolean | null>(null);
+  const [askSync, setAskSync] = useState(false);
+
   // Only a saved machine has a pinned identity to reset; an Easy Connect
   // machine's identity is its synthetic host, a Tailscale one is the address.
   const resetHostKey =
@@ -466,6 +477,18 @@ function MachineFormBody({ navigation, route }: Props) {
 
   const save = async (): Promise<void> => {
     if (!canSave || saving || keyWork !== null) return;
+    // Before it is saved and anything connects to it.
+    const newAddress =
+      existing === null ||
+      (easyConnect
+        ? existing.transport !== 'tailcat' || trimmedToken !== savedToken.current.trim()
+        : existing.transport === 'tailcat' ||
+          address.trim().toLowerCase() !== existing.host.trim().toLowerCase() ||
+          parsedPort !== existing.port);
+    if (newAddress && syncAnswer.current === null) {
+      setAskSync(true);
+      return;
+    }
     setSaving(true);
     setErrors(null);
     // A saved password is never wiped by turning on Tailscale SSH or adding a
@@ -480,6 +503,7 @@ function MachineFormBody({ navigation, route }: Props) {
       transport,
       tailcatToken: easyConnect ? trimmedToken : '',
       tailscaleSsh,
+      syncsSettings: newAddress ? syncAnswer.current === true : undefined,
     };
     const parsedGxserverPort = parsePort(gxserverPort);
     if (easyConnect && parsedGxserverPort !== null) input.gxserverPort = parsedGxserverPort;
@@ -563,6 +587,11 @@ function MachineFormBody({ navigation, route }: Props) {
     }
     leaving.current = true;
     navigation.goBack();
+  };
+  const answerSync = (syncs: boolean): void => {
+    setAskSync(false);
+    syncAnswer.current = syncs;
+    void saveRef.current();
   };
   const saveRef = useRef(save);
   useLayoutEffect(() => {
@@ -928,6 +957,16 @@ function MachineFormBody({ navigation, route }: Props) {
       </KeyboardAvoidingContainer>
 
       <SshAccessHelpSheet os={helpOs} onClose={() => setHelpOs(null)} />
+      <ConfirmDialog
+        visible={askSync}
+        title={PairingSyncCopy.title}
+        body={PairingSyncCopy.body}
+        confirmLabel={PairingSyncCopy.yes}
+        cancelLabel={PairingSyncCopy.no}
+        onConfirm={() => answerSync(true)}
+        onCancel={() => answerSync(false)}
+        onDismiss={() => setAskSync(false)}
+      />
     </SafeAreaView>
   );
 }
