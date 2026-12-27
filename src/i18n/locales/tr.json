@@ -4897,5 +4897,15 @@
  "Everywhere": "Her yerde",
  "Not yet": "Henüz değil",
  "Post on X": "X'te paylaş",
- "Secret": "Gizli"
+ "Secret": "Gizli",
+ "{count} blocked": "{count} engellendi",
+ "1 ping": "1 ping",
+ "{count} pings": "{count} ping",
+ "{count} to review": "{count} incelenecek",
+ "1 suggestion": "1 öneri",
+ "{count} suggestions": "{count} öneri",
+ "1 answer not sent": "1 yanıt gönderilmedi",
+ "{count} answers not sent": "{count} yanıt gönderilmedi",
+ "{count} finished to look at": "Bakılacak {count} biten",
+ "{count} waiting": "{count} bekliyor"
 }

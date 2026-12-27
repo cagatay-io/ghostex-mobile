@@ -19,6 +19,19 @@ export function lineCounts(entries: readonly InboxEntry[]): LineCounts {
   return counts;
 }
 
+const NOW: readonly LineKind[] = ['blocked', 'pings'];
+const LATER: readonly LineKind[] = ['review', 'suggestions'];
+export type LineKind = keyof LineCounts;
+
+/** What the line says in words: what waits now, or the first of the rest while nothing does. The rest is one number. */
+export function lineParts(counts: LineCounts): { said: LineKind[]; rest: LineKind[]; restCount: number } {
+  const there = (kinds: readonly LineKind[]): LineKind[] => kinds.filter((kind) => counts[kind] > 0);
+  const [now, later] = [there(NOW), there(LATER)];
+  const said = now.length > 0 ? now : later.slice(0, 1);
+  const rest = now.length > 0 ? later : later.slice(1);
+  return { said, rest, restCount: rest.reduce((sum, kind) => sum + counts[kind], 0) };
+}
+
 /** What waited as the line was swiped down, each with a print of what it asked. */
 export type HiddenLine = Readonly<Record<string, string>>;
 
