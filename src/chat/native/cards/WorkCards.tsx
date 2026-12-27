@@ -51,6 +51,7 @@ import {
 import { attachSessionKey } from '../../../terminal/sessions';
 import { useMachinesStore } from '../../../machines/store';
 import { SidebarPalette, GhostexUiScale } from '../../../theme/palette';
+import { permissionMark } from './permissionMark';
 import { ApprovalCommand } from './ApprovalCommand';
 import { Glyph, type GlyphName } from './icons';
 import { useAnswerGuard } from './AnswerGuard';
@@ -105,10 +106,13 @@ import {
 import { runSnoozeChoice } from '../../../components/common/dialog/pickSnoozeEnd';
 import { HoldHint, workActions } from './workActions';
 import { STACK_GAP } from './NativeChatCards';
+import { closeReplyCard, useReplyCardStore } from '../transcript/replyCardStore';
 import { RecentAllRow, RecentRow, RecentSheet, pressRecentRow, type RecentView } from './RecentAnswers';
 import { loadReplyDrafts, pruneReplyDrafts, registerReplyDraftScope, type ReplyDraftScope } from './replyDrafts';
 import { FoldChevron } from '../transcript/foldChevron';
 import { BeingBuiltGroup, dockBeingBuilt } from './BeingBuilt';
+import { nextSuggestion, queuesAny, useKeptListHeight } from './SuggestionQueue';
+import { queueListHeight } from '../composer/QueueList';
 import { DockStick, StickyDockScroll, type DockArtPlace } from './DockStick';
 import { DOCK_HEADER_PAD_R, DockHeaderEnd, PingsHeader, dockPings, pingsOpen } from './InboxPings';
 import { InboxRowIcon, inboxRow } from './InboxRow';
@@ -127,7 +131,8 @@ import {
   WhatToCheck,
   suggestionWord,
 } from './InboxStatuses';
-import { InboxHoldArea, heldKeys, holdRows, type InboxHold } from './InboxHold';
+import { SuggestionReports } from './SuggestionReports';
+import { InboxHoldArea, heldKeys, holdRows, onlyDrawn, type InboxHold } from './InboxHold';
 import {
   CatchUpButton,
   CatchUpSheet,
@@ -465,9 +470,7 @@ export function WorkDock({
     toggle: OptimisticToggle;
     rowKeys: string[];
   } | null>(null);
-  const [sectionOverrides, setSectionOverrides] = useState<
-    Partial<Record<'pings' | 'statuses' | 'beingBuilt', OptimisticToggle>>
-  >({});
+  const [sectionOverrides, setSectionOverrides] = useState<Partial<Record<DockSection, OptimisticToggle>>>({});
   const env = useMemo<TranscriptEnv>(
     () => ({
       dispatch,
@@ -530,6 +533,13 @@ export function WorkDock({
       setSheetKey(str(askRow, 'key'));
     }
   }, [dockSessionKey, sheetKey, rows, pendingDetailsTick]);
+  // A message's chip opened a card that still waits here (`ReplyChip.tsx`).
+  const chipKey = useReplyCardStore((state) => state.waiting);
+  useEffect(() => {
+    if (chipKey === null) return;
+    closeReplyCard();
+    setSheetKey(chipKey);
+  }, [chipKey]);
   const snoozed = dockSnoozed(document);
   const recent = dockRecent(document);
   // The Live pages the user asked for that are not shown yet (BeingBuilt.tsx).
@@ -559,8 +569,8 @@ export function WorkDock({
     setSectionOverrides((prev) => {
       if (Object.keys(prev).length === 0) return prev;
       let changed = false;
-      const next: Partial<Record<'pings' | 'statuses' | 'beingBuilt', OptimisticToggle>> = {};
-      const entries: Array<['pings' | 'statuses' | 'beingBuilt', boolean, boolean]> = [
+      const next: Partial<Record<DockSection, OptimisticToggle>> = {};
+      const entries: Array<[DockSection, boolean, boolean]> = [
         ['pings', pings !== null, corePingsOpen],
         ['statuses', statuses !== null, coreStatusesOpen],
         ['beingBuilt', beingBuilt !== null, coreBeingBuiltOpen],
@@ -574,7 +584,17 @@ export function WorkDock({
       }
       return changed ? next : prev;
     });
-  }, [coreHidden, corePingsOpen, coreStatusesOpen, coreBeingBuiltOpen, dockValue, pings, statuses, beingBuilt, rows]);
+  }, [
+    coreHidden,
+    corePingsOpen,
+    coreStatusesOpen,
+    coreBeingBuiltOpen,
+    dockValue,
+    pings,
+    statuses,
+    beingBuilt,
+    rows,
+  ]);
   // Catch up: its ▶ in the Inbox bar and the run it starts (InboxCatchUp.tsx); every ask shows in its sheet.
   const catchUp = dockCatchUp(document);
   useCatchUpRun(catchUp, chat.dispatch);
@@ -588,6 +608,11 @@ export function WorkDock({
   const [headMenu, setHeadMenu] = useState(false);
   // The bar's height as drawn: the rows give up what it takes, so the dock stays within its cap.
   const [headHeight, setHeadHeight] = useState(DOCK_HEAD_HEIGHT);
+  const kept = useKeptListHeight(queuesAny(arr(obj(dock?.statuses)?.rows)), queueListHeight(document));
+  const listCap =
+    maxHeight === undefined
+      ? DOCK_MAX_HEIGHT
+      : Math.max(DOCK_MIN_ROWS, Math.min(DOCK_MAX_HEIGHT, maxHeight - headHeight - DOCK_BORDERS));
   const board = obj(boardValue);
   // CDXC:Coordinators 2026-11-25 DECISION:
   // User (Q4931): undo with a toast, not the full-width "Archived N · Undo" row ("it's too big").
@@ -646,10 +671,12 @@ export function WorkDock({
   const statusSections: JsonRecord[] = arr(statuses?.sections)
     .map(obj)
     .filter((section): section is JsonRecord => section !== null)
-    .map((section) => ({
-      ...section,
-      rows: heldStatusRows.rows.filter((row) => str(row, 'section') === str(section, 'id')),
-    }));
+    .map((section) =>
+      onlyDrawn({
+        ...section,
+        rows: heldStatusRows.rows.filter((row) => str(row, 'section') === str(section, 'id')),
+      }),
+    );
   const holdInbox = () => setHold((was) => was ?? { rows: heldKeys(rows), statuses: heldKeys(statusRows) });
   const sheetGone =
     sheetKey !== null &&
@@ -673,7 +700,11 @@ export function WorkDock({
   }
   // With nothing docked the bar has no chevron and nothing to open.
   const collapsible =
-    rows.length > 0 || statuses !== null || snoozed.length > 0 || recent.length > 0 || beingBuilt !== null;
+    rows.length > 0 ||
+    statuses !== null ||
+    snoozed.length > 0 ||
+    recent.length > 0 ||
+    beingBuilt !== null;
   const hiddenInCore = dockHiddenOverride?.toggle.target ?? coreHidden;
   const setOptimisticDockHidden = (targetHidden: boolean) => {
     if (targetHidden && rows.some(stopsAgent)) {
@@ -696,11 +727,7 @@ export function WorkDock({
     });
     dispatch({ type: targetHidden ? 'hideWorkDock' : 'showWorkDock' } as never);
   };
-  const toggleSection = (
-    section: 'pings' | 'statuses' | 'beingBuilt',
-    coreOpen: boolean,
-    actionFor: (nextOpen: boolean) => JsonRecord,
-  ) => {
+  const toggleSection = (section: DockSection, coreOpen: boolean, actionFor: (nextOpen: boolean) => JsonRecord) => {
     const currentOpen = sectionOverrides[section]?.target ?? coreOpen;
     const nextOpen = !currentOpen;
     animateNextFold();
@@ -713,11 +740,7 @@ export function WorkDock({
   // An approval the agent waits on (or one just answered) keeps the dock open while typing: it is
   // drawn nowhere else (gx-chat-core extras/dock_approvals.rs; desktop `render_work_dock`).
   const stays = rows.some((row) => isTrue(row, 'stays'));
-  const collapsed =
-    !collapsible ||
-    hiddenInCore ||
-    (errorShown && !errorPeek) ||
-    (typing && !peek && !stays);
+  const collapsed = !collapsible || hiddenInCore || (errorShown && !errorPeek) || (typing && !peek && !stays);
   if (shownCollapsed.current !== null && shownCollapsed.current !== collapsed) animateNextFold();
   shownCollapsed.current = collapsed;
   const limit = typeof dock?.phoneLimit === 'number' ? dock.phoneLimit : 3;
@@ -830,11 +853,10 @@ export function WorkDock({
               >
                 <StickyDockScroll
                   style={{
-                    maxHeight:
-                      maxHeight === undefined
-                        ? DOCK_MAX_HEIGHT
-                        : Math.max(DOCK_MIN_ROWS, Math.min(DOCK_MAX_HEIGHT, maxHeight - headHeight - DOCK_BORDERS)),
+                    maxHeight: Math.min(kept.height ?? listCap, listCap),
+                    minHeight: kept.height === null ? undefined : Math.min(kept.height, listCap),
                   }}
+                  onLayout={kept.onLayout}
                   ref={dockScroll}
                   place={artPlace === null ? null : { ...artPlace, y: artPlace.y + STACK_GAP + headHeight }}
                   contentContainerStyle={styles.dockRows}
@@ -943,6 +965,7 @@ export function WorkDock({
                       key={`status-body:${str(section, 'id')}`}
                       value={section}
                       dispatch={dispatch}
+                      onQueued={kept.keep}
                       onShow={setSheetKey}
                       scope={scope}
                       part="body"
@@ -1117,6 +1140,10 @@ export function WorkDock({
                 }
                 onClose={() => setSheetKey(null)}
                 afterSheet={replyAfterSheet}
+                onQueue={(command) => {
+                  setSheetKey(nextSuggestion(statusRows, str(sheetRow, 'key')));
+                  dispatch(command as never);
+                }}
               />
             </ScrollView>
           ) : null}
@@ -1307,6 +1334,9 @@ export function workDockShown(document: ChatDocument, status: WorkingCardValue |
   if (board === null) return false;
   return status !== null || dockCounts([], board).length > 0;
 }
+
+/** The Inbox sections whose fold answers a tap at once. */
+type DockSection = 'pings' | 'statuses' | 'beingBuilt';
 
 /** How far an Inbox row can be dragged to either side. */
 const SWIPE_MAX_DRAG = 104;
@@ -1719,7 +1749,7 @@ function plainNotice(row: JsonRecord): JsonRecord {
 }
 
 /**
- * One dock row (desktop `dock_row`): its mark, its question (two lines at most), its age and a long press
+ * One dock row (desktop `dock_row`): its mark, its question on one line (user, 2026-12-26: "i want every item in the inbox to just be 1 line item"), its age and a long press
  * for actions, then its answers and Reply on one line; a tap shows it in its sheet
  * (`onShow`). In the sheet (`onClose`, desktop `dock_ask_modal`): the title whole, the work it
  * belongs to, its whole description, where it stands, its links, then its answers with Reply after
@@ -1733,6 +1763,7 @@ function DockRow({
   onShow,
   onClose,
   afterSheet,
+  onQueue,
   grayIcon,
 }: {
   row: JsonRecord;
@@ -1744,6 +1775,8 @@ function DockRow({
   onClose?: () => void;
   /** In the sheet: takes its Reply's opening to run once the sheet has gone (`WorkAnswerLine`'s `afterSheet`). */
   afterSheet?: (open: () => void) => void;
+  /** In the sheet: a suggestion's Queue it, which shows the next one there. */
+  onQueue?: (command: JsonRecord) => void;
 }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
@@ -1872,11 +1905,9 @@ function DockRow({
   // pink color)"); a page its page, everything else its status's mark.
   const questionForm = !page && kind === 'form' && str(row, 'status') === 'needs';
   const markStatus = page && str(row, 'status') === 'needs' ? 'page' : questionForm ? 'form' : str(row, 'status');
+  const permission = permissionMark(row);
   const threadWaitSecret = isThreadWait && waitKind === 'secret';
-  const threadWaitApproval =
-    isThreadWait &&
-    (waitKind === 'approval' ||
-      (waitKind !== 'secret' && waitKind !== 'signIn' && waitKind !== 'usageLimit' && isTrue(row, 'needsApproval')));
+  const threadWaitApproval = isThreadWait && permission !== null && !threadWaitSecret;
   const threadWaitWarn = isThreadWait && (waitKind === 'signIn' || waitKind === 'usageLimit');
   const openLabel =
     str(row, 'openLabel') ||
@@ -1892,9 +1923,10 @@ function DockRow({
   // while the thread's relayed card waits, its own buttons take "Open approval"'s place, as on the
   // Work sheet's Needs you card (`CoordinatorBoard`, desktop work_cards.rs `dock_row`).
   // A row with a `notice` answers on its card; this is a row of an older chat core.
-  const relayed = isThreadWait && !notice
-    ? openRelayedCardForThread(chat.state?.document ?? null, str(obj(row.open), 'sessionId'))
-    : null;
+  const relayed =
+    isThreadWait && !notice
+      ? openRelayedCardForThread(chat.state?.document ?? null, str(obj(row.open), 'sessionId'))
+      : null;
   /*
    * The row's buttons. On Autopilot's line (`autopilot`, with its "Leave it" or null) the answers size to their
    * buttons and count "Leave it" before them, so they fold into Choose an answer when the two do not fit the row.
@@ -1951,7 +1983,7 @@ function DockRow({
   const answerButtons = answerButtonsFor();
   // An approval Autopilot has a line on takes its buttons on that line's row, at the row's bottom (`AutopilotLine`).
   const autopilotButtons = answerButtons !== null && hasAutopilotLine(row.autopilot);
-  // A suggestion: Dismiss, Later, Reply and Do it (InboxStatuses.tsx).
+  // A suggestion: Dismiss, Later, Reply and Queue it (InboxStatuses.tsx).
   const suggestion = opened ? obj(row.suggestion) : null;
   const answerLine =
     suggestion !== null ? (
@@ -1963,6 +1995,7 @@ function DockRow({
         scope={scope}
         before={onClose}
         afterSheet={afterSheet}
+        onQueue={onQueue}
       />
     ) : answerButtons !== null && !autopilotButtons ? (
       <View style={opened ? styles.dockAnswersOpen : styles.dockAnswers}>{answerButtons}</View>
@@ -1998,13 +2031,13 @@ function DockRow({
         <ApprovalSpansText
           display={row.titleDisplay}
           fallback={str(row, 'title')}
-          numberOfLines={opened ? undefined : 2}
+          numberOfLines={opened ? undefined : 1}
           style={[styles.dockTitle, { color: titleColor }]}
         />
       ) : opened ? (
         <LinkWords text={str(row, 'title')} runs={row.titleRuns} color={body} style={styles.dockTitle} />
       ) : (
-        <Text numberOfLines={notice ? 1 : 2} style={[styles.dockTitle, { color: titleColor }]}>
+        <Text numberOfLines={1} style={[styles.dockTitle, { color: titleColor }]}>
           {str(row, 'title')}
         </Text>
       )}
@@ -2027,10 +2060,8 @@ function DockRow({
           <InboxRowIcon>
             {kind === 'computer' ? (
               <ComputerMark row={row} size={14} />
-            ) : threadWaitSecret ? (
-              <Glyph name="lock" size={14} color={SidebarPalette.ROW_APPROVAL} />
-            ) : kind === 'approval' || threadWaitApproval ? (
-              <Glyph name="shield-alert" size={14} color={SidebarPalette.ROW_APPROVAL} />
+            ) : permission !== null ? (
+              <Glyph name={permission.name} size={14} color={permission.color} />
             ) : kind === 'approvalSettled' ? (
               str(row, 'status') === 'denied' || str(row, 'status') === 'dropped' ? (
                 <Glyph name="shield-x" size={14} color={SidebarPalette.ROW_APPROVAL} />
@@ -2172,6 +2203,7 @@ function DockRow({
               </View>
             ) : null}
             <SuggestionFoundBy row={row} />
+            <SuggestionReports row={row} dispatch={dispatch} />
             <WhatToCheck row={row} dispatch={dispatch} />
             {hasAgentsText && agentsShown ? (
               <View style={{ marginTop: 8 }}>

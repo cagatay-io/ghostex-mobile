@@ -67,6 +67,7 @@ import {
 import { onAutomationSaved } from '../automations/saved';
 import { Glyph } from '../chat/native/transcript/icons';
 import ActionSheet from '../components/common/ActionSheet';
+import { ComputerIcon } from '../components/common/computerSearch';
 import { showAlert } from '../components/common/dialog/alert';
 import HeaderButton from '../components/common/HeaderButton';
 import { NoticeCard } from '../components/common/NoticeCard';
@@ -851,7 +852,7 @@ export default function AutomationsScreen({ navigation, route }: Props) {
             machines.length <= 1 && styles.pickerStatic,
           ]}
         >
-          <Glyph name="device-desktop" size={14} color={appearance.muted} />
+          <ComputerIcon machineId={machineRecord?.id ?? ''} size={14} color={appearance.muted} />
           <ComputerNameText machineId={machineRecord?.id} style={styles.pickerText} numberOfLines={1}>
             {computerName}
           </ComputerNameText>

@@ -131,6 +131,7 @@ function useFakeChat(scene: string): RustChat {
   const composer: ComposerModelState = model.state;
   return useMemo(
     () => ({
+      painted: null,
       state: {
         status: 'running',
         revision: 1,

@@ -168,6 +168,10 @@ export type GhostexSession = {
    * runs (server/src/session_native_release.rs).
    */
   nonCliMode?: true;
+  /** What a coordinator said last, as one line; only while Gx Air is on there (server/src/coordinators/last_line.rs). */
+  lastMessage?: { text: string; at: number | null };
+  /** When the user wrote in it last (ISO); absent from an older computer. */
+  lastUserMessageAt?: string;
   /** A GBot's chat (`gbotsChat`), while GBots are on: drawn under its bot's row (contract/gbots.ts). */
   gbotsChat?: GhostexGbotsChat;
   /**
@@ -197,7 +201,6 @@ export type GhostexSession = {
   leadSessionId: string;
   /** The session leads others through lead links: its linked sessions nest and fold under it like a coordinator's threads, with the crew badge (`crewBadgeOf`). */
   isLead: boolean;
-  leadLinkCount: number;
   /**
    * An agent in another session opened it, so it folds under that session and never stands in the list by itself
    * (server/src/agents/subworker_links; gx-core `SessionRow::is_subworker`). Under a coordinator's worker its opener is in
@@ -471,6 +474,10 @@ export type GhostexMobileSummary = {
   chiefShowOnAllSpaces?: boolean;
   /** New Chat and Change Agent ask first; on unless the computer sends `false`. */
   chiefConfirmNewChat?: boolean;
+  /** Gx Air's big picture, the ghost or the icon, for all projects (absent from an older computer: the ghost). */
+  gxAirShowBig?: 'ghost' | 'icon';
+  /** After how many days Gx Air archives a quiet project, or `never`. */
+  gxAirArchiveAfter?: string;
   /** The computer's Enable session parking; on unless the computer sends `false`. */
   enableSessionParking?: boolean;
   /** The computer's Active projects star (`sidebarActiveProjects`); on unless the computer sends `false`. */

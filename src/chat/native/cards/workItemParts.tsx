@@ -213,11 +213,7 @@ export function openWorkReply(
   const realName = str(reply, 'realName') || name;
   const to = str(reply, 'realTo') || str(reply, 'to');
   const pill =
-    typeof reply.realPill === 'string'
-      ? reply.realPill
-      : typeof reply.pill === 'string'
-        ? reply.pill
-        : undefined;
+    typeof reply.realPill === 'string' ? reply.realPill : typeof reply.pill === 'string' ? reply.pill : undefined;
   openQuestionReply(
     {
       form: typeof reply.form === 'string' ? reply.form : null,
@@ -230,6 +226,7 @@ export function openWorkReply(
       ...(obj(reply.send) !== null ? { send: obj(reply.send) ?? undefined, key: str(reply, 'key') } : {}),
       ...(pill !== undefined ? { pill } : {}),
       ...(isTrue(reply, 'sendOnly') ? { sendOnly: true } : {}),
+      ...(str(reply, 'sendLabel').length > 0 ? { sendLabel: str(reply, 'sendLabel'), hint: str(reply, 'hint') } : {}),
       ...(str(reply, 'refuseKeys').length > 0 ? { refuseKeys: str(reply, 'refuseKeys'), holdsTyped } : {}),
       scope,
       arrow: true,
@@ -464,6 +461,29 @@ export function WorkButton({
 }
 
 /**
+ * An answer's words in the Choices sheet: its name, the recommended one's star right beside it, and its
+ * description whole under them.
+ * SEE-ALSO: apps/desktop/src/app/native_chat/answers_menu.rs (the desktop's menu and the user's words; it moves long
+ * descriptions behind an "i", which this full-width sheet has no need to).
+ */
+function ChoiceWords({ answer }: { answer: JsonRecord }) {
+  const styles = useStyles();
+  const P = useTranscriptTheme();
+  const description = answerDescription(answer);
+  return (
+    <View style={styles.choiceWords}>
+      <View style={styles.choiceName}>
+        <Text style={styles.choiceText}>{str(answer, 'label')}</Text>
+        {isTrue(answer, 'recommended') ? <Star /> : null}
+      </View>
+      {description.length > 0 ? (
+        <Text style={[styles.choiceDescription, { color: P.cardMuted }]}>{description}</Text>
+      ) : null}
+    </View>
+  );
+}
+
+/**
  * The answers of a folded ask, one a row, each whole: a long one wraps to more lines, never cut; the
  * recommended one keeps its star and the one given its check (desktop `answer_menu_rows`).
  */
@@ -504,15 +524,7 @@ function AnswerChoices({
             ]}
           >
             {picked ? <Glyph name="check" size={15} color={P.foreground} /> : null}
-            {answerDescription(answer).length > 0 ? (
-              <View style={styles.choiceWords}>
-                <Text style={styles.choiceText}>{str(answer, 'label')}</Text>
-                <Text style={[styles.choiceDescription, { color: P.cardMuted }]}>{answerDescription(answer)}</Text>
-              </View>
-            ) : (
-              <Text style={styles.choiceText}>{str(answer, 'label')}</Text>
-            )}
-            {recommended ? <Star /> : null}
+            <ChoiceWords answer={answer} />
           </Pressable>
         );
       })}
@@ -608,8 +620,7 @@ function PickChoices({
             >
               {on ? <Glyph name="check" size={13} color={P.background} /> : null}
             </View>
-            <Text style={styles.choiceText}>{label}</Text>
-            {recommended ? <Star /> : null}
+            <ChoiceWords answer={answer} />
           </Pressable>
         );
       })}
@@ -1209,9 +1220,12 @@ function menuAction(action: string, label: string, row: JsonRecord): WorkMenuRow
     case 'reply':
     case 'askForChanges': {
       const replyTarget = obj(row[action]);
-      return replyTarget === null
-        ? []
-        : [{ label, icon: action === 'reply' ? 'arrow-back-up' : 'edit', replyTarget }];
+      return replyTarget === null ? [] : [{ label, icon: action === 'reply' ? 'arrow-back-up' : 'edit', replyTarget }];
+    }
+    // The usual Reply sheet, whose words are why the suggestion is dismissed.
+    case 'dismissWhy': {
+      const replyTarget = obj(row.dismissWhy);
+      return replyTarget === null ? [] : [{ label, icon: 'x', replyTarget }];
     }
     case 'markAnswered':
       return run('circle-check', row.markAnswered);
@@ -1263,7 +1277,10 @@ function menuAction(action: string, label: string, row: JsonRecord): WorkMenuRow
  * which holds the user's decision), as the desktop's `row_menu` draws them. For agents shows its text on the card, so
  * only an open one has it (`forAgents`).
  */
-export function workMenuRows(row: JsonRecord | null, forAgents?: { shown: boolean; toggle: () => void }): WorkMenuRow[] {
+export function workMenuRows(
+  row: JsonRecord | null,
+  forAgents?: { shown: boolean; toggle: () => void },
+): WorkMenuRow[] {
   return rowsOf(row?.menu, row ?? {}, forAgents);
 }
 
@@ -1277,7 +1294,9 @@ function rowsOf(menu: unknown, row: JsonRecord, forAgents?: { shown: boolean; to
       if (isTrue(entry, 'heading')) return [{ label, heading: true }];
       if (isTrue(entry, 'separator')) return [{ label: '', separator: true }];
       if (action === 'forAgents') {
-        return forAgents === undefined ? [] : [{ label, icon: 'robot', run: forAgents.toggle, checked: forAgents.shown }];
+        return forAgents === undefined
+          ? []
+          : [{ label, icon: 'robot', run: forAgents.toggle, checked: forAgents.shown }];
       }
       if (page === null) return menuAction(action, label, row);
       if (action === 'more') return [{ label, icon: 'dots', rows: rowsOf(entry.rows, row) }];
@@ -1427,7 +1446,12 @@ export function WorkMenuList({
 }
 
 const useStyles = themedStyles((P) => ({
-  snoozeLine: { height: StyleSheet.hairlineWidth, marginVertical: 6, marginHorizontal: 10, backgroundColor: P.ink(0.14) },
+  snoozeLine: {
+    height: StyleSheet.hairlineWidth,
+    marginVertical: 6,
+    marginHorizontal: 10,
+    backgroundColor: P.ink(0.14),
+  },
   column: { width: '100%', minWidth: 0, gap: 6 },
   columnFit: { maxWidth: '100%', minWidth: 0, gap: 6 },
   // One line: choices, Details and Reply align to the right; leading items stay on the left.
@@ -1499,6 +1523,7 @@ const useStyles = themedStyles((P) => ({
   },
   choiceText: { flexShrink: 1, color: P.foreground, fontSize: PROSE_SIZE + 1, lineHeight: 21 },
   choiceWords: { flexShrink: 1, gap: 2 },
+  choiceName: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   choiceDescription: { fontSize: PROSE_SIZE - 1, lineHeight: 18 },
   // An answer's description, opened from its "i" (`AnswerInfo`), under the answers.
   answerInfo: { marginTop: 6, fontSize: PROSE_SIZE, lineHeight: 19 },
@@ -1519,7 +1544,13 @@ const useStyles = themedStyles((P) => ({
   menuRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 16 },
   menuRowPressed: { backgroundColor: P.neutralFillPressed },
   menuText: { color: P.foreground, fontSize: PROSE_SIZE + 1 },
-  menuHeading: { color: P.cardMuted, fontSize: PROSE_SIZE - 3, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 2 },
+  menuHeading: {
+    color: P.cardMuted,
+    fontSize: PROSE_SIZE - 3,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 2,
+  },
   menuWords: { paddingVertical: 8, gap: 2 },
   menuHint: { color: P.cardMuted, fontSize: PROSE_SIZE - 1, lineHeight: PROSE_SIZE + 4 },
   flex: { flex: 1 },

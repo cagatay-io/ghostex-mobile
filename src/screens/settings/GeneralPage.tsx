@@ -1,24 +1,15 @@
-import { useNavigation } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useState } from 'react';
 
-import {
-  EXPERIENCE_PRESETS,
-  experiencePatch,
-  overallPreset,
-  type ExperiencePreset,
-} from '../../settings/experience';
-import type { RootStackParamList } from '../../navigation/types';
+import { GxAirCopy } from '../../copy/gxAir';
 import { useSettingsStore } from '../../settings/store';
 import { SettingsSection } from './SectionBoundary';
 import {
   Caption,
-  LinkRow,
   PickerRow,
   type RowCardSpec,
-  SegmentedRow,
   SettingsGroup,
   SettingsScreenLayout,
+  ToggleRow,
 } from './SettingsControls';
 import { LANGUAGES, loadLanguageFile, t } from '../../i18n';
 import { DOWNLOAD_FAILURE_SENTENCES, useLanguageFileStatus, type LanguageFileStatus } from '../../i18n/languageFile';
@@ -26,35 +17,26 @@ import { DOWNLOAD_FAILURE_SENTENCES, useLanguageFileStatus, type LanguageFileSta
 /** Each language in its own name, never translated. */
 const LANGUAGE_OPTIONS = LANGUAGES.map(({ code, name }) => ({ value: code, label: name }));
 
-const OPTIONS = EXPERIENCE_PRESETS.map(({ value, label }) => ({ value, label }));
-
-/** No segment selected: the row's settings match no preset (Custom). */
-const NONE = '' as ExperiencePreset;
-
 /**
- * Settings › Experience: the app's language, and Chill, Regular or Advanced for this phone. Picking one writes that
- * preset's settings (src/settings/experience.ts, where the user's decisions are cited); Change one part opens
- * ExperiencePartsPage.tsx.
- *
- * CDXC:Experience 2026-12-24 DECISION: User (phone Settings page 2), of "One row, "Change one part". They follow Experience unless you change them, so most people never open it." The areas and switches were listed here before. Changing one still selects none of the three and says Custom (Q3284, 2026-11-15, "if i change settings below then it should not select any of the 3 main preset selections and should say "Custom" next to them"), now on that row.
+ * Settings › General: the language of the app's own words, and Gx Air. It took the place of the Experience page, whose
+ * levels are gone (CDXC:Experience 2026-12-27 in packages/settings-catalog/src/agents_in_terminal.rs); the switches a
+ * level set are on Settings › Chat and Settings › Sessions, each as it was saved.
  */
-export default function ExperiencePage() {
-  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+export default function GeneralPage() {
   const settings = useSettingsStore((state) => state.settings);
   const patchSettings = useSettingsStore((state) => state.patchSettings);
   const setSetting = useSettingsStore((state) => state.setSetting);
   const languageFile = useLanguageFileStatus();
   const [languageDetails, setLanguageDetails] = useState(false);
-  const overall = overallPreset(settings);
 
   return (
     <SettingsScreenLayout>
       {/*
         CDXC:Languages 2026-12-03 DECISION: the user picked "A Language row in Settings" (Q5830, "settings only"): the
-        first row of Settings › Experience, as on the computer, with no prompt offering a language; English until one is
+        first row of Settings › General, as on the computer, with no prompt offering a language; English until one is
         picked (Q5831). Each language is listed in its own name.
       */}
-      <SettingsSection name="settings:experience:language">
+      <SettingsSection name="settings:general:language">
         <SettingsGroup>
           <PickerRow
             label="Language"
@@ -69,22 +51,13 @@ export default function ExperiencePage() {
         </SettingsGroup>
         <LanguageFileStatusLine status={languageFile} language={settings.language} />
       </SettingsSection>
-      <SettingsSection name="settings:experience:preset">
+      <SettingsSection name="settings:general:gx-air">
         <SettingsGroup>
-          <SegmentedRow
-            label="Experience"
-            help={[
-              'How much the chat box, chat and sidebar show. Each part follows it until you change that part.',
-              ...EXPERIENCE_PRESETS.map((preset) => `${preset.label}: ${preset.description}`),
-            ]}
-            options={OPTIONS}
-            value={overall ?? NONE}
-            onChange={(next) => patchSettings(experiencePatch(next))}
-          />
-          <LinkRow
-            title="Change one part"
-            value={overall === null ? 'Custom' : undefined}
-            onPress={() => navigation.navigate('SettingsPage', { page: 'experienceParts' })}
+          <ToggleRow
+            label="Gx Air (beta)"
+            help={GxAirCopy.settingHelp}
+            value={settings.gxAirEnabled}
+            onValueChange={(next) => patchSettings({ gxAirEnabled: next, gxAirShown: false })}
           />
         </SettingsGroup>
       </SettingsSection>

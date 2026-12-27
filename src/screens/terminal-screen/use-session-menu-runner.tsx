@@ -200,8 +200,7 @@ export function useSessionMenuRunner({
               void makeMainCoordinator(machine, session, feedback);
               return;
             case 'unlinkLead':
-            case 'stopLeading':
-              void unlinkLead(machine, session, command.action === 'stopLeading', feedback);
+              void unlinkLead(machine, session, feedback);
               return;
             case 'markDone':
             case 'reopen':

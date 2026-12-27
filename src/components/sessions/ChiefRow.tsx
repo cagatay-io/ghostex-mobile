@@ -81,7 +81,7 @@ export default function ChiefRow({
         <Text numberOfLines={1} style={styles.title}>
           {CHIEF_LABEL}
         </Text>
-        {mainSession === null ? <Text style={styles.hint}>Start here</Text> : null}
+        {mainSession === null ? <Text style={styles.hint}>Ask anything</Text> : null}
         {counts !== null && hasDot(counts) ? <StatusDotStack {...counts} ringColor={ink.chipCard} /> : null}
       </Pressable>
       {unfolded
@@ -185,7 +185,7 @@ const chiefStyles = inkStyleSheets((ink) =>
 );
 
 /**
- * Main Hub's first row before Chief of Staff's first open: the flower, "Chief of Staff" and "Start here"; a tap starts
+ * Main Hub's first row before Chief of Staff's first open: the flower, "Chief of Staff" and "Ask anything"; a tap starts
  * it on the computer's default agent (an older computer asks which agent), then its real row (pinned first) takes
  * this place. The desktop draws the same row
  * (apps/desktop/src/app/native_sidebar/chief.rs `render_native_sidebar_chief_placeholder`).
@@ -213,7 +213,7 @@ export function ChiefPlaceholderRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${CHIEF_LABEL}: start here`}
+      accessibilityLabel={`${CHIEF_LABEL}: ask anything`}
       onPress={onPress}
       onLongPress={onLongPress}
       style={({ pressed }) => [styles.other, pressed ? styles.pressed : null]}
@@ -226,7 +226,7 @@ export function ChiefPlaceholderRow({
       <Text numberOfLines={1} style={styles.otherTitle}>
         {named ? shortName : CHIEF_LABEL}
       </Text>
-      <Text style={styles.hint}>Start here</Text>
+      <Text style={styles.hint}>Ask anything</Text>
     </Pressable>
   );
 }

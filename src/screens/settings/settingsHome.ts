@@ -12,7 +12,6 @@ import { PermissionsCopy } from '../../copy/permissions';
 import { t } from '../../i18n';
 import { isMachineEnabled, useMachinesStore, type MachineRecord } from '../../machines/store';
 import { NOTIFICATIONS_SUPPORTED } from '../../notifications/notificationCentre';
-import { overallPreset, EXPERIENCE_PRESETS } from '../../settings/experience';
 import { readPermissionLevel } from '../../settings/permissionLevel';
 import { useSettingsStore } from '../../settings/store';
 import { useBroadcastMode } from '../../settingsSync/broadcastMode';
@@ -39,9 +38,7 @@ export function usePhoneHomeValues(): HomeValues {
   const saved = useMachinesStore((state) => state.machines);
   const entries = useConnectionEntries(saved.filter(isMachineEnabled), null);
   const connected = entries.filter((entry) => entry.status === 'connected' || entry.status === 'slow').length;
-  const preset = overallPreset(settings);
   return {
-    experience: t(EXPERIENCE_PRESETS.find((entry) => entry.value === preset)?.label ?? 'Custom'),
     devices: entries.length === 0 ? undefined : t('{count} connected').replace('{count}', String(connected)),
     ...(NOTIFICATIONS_SUPPORTED ? { notifications: t(settings.notifications.enabled ? 'On' : 'Off') } : {}),
     broadcast: t(broadcast ? 'On' : 'Off'),

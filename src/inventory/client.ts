@@ -21,7 +21,7 @@ import { logAppEvent } from '../app/appLog';
 import { FailureCopy } from '../copy';
 import { readablePowerShellError } from '../remote/powershell';
 import type { MachineConnectionTarget } from '../machines/credentials';
-import { pushedSummaryFresh, pushedSummaryOrWait, type PushedSummary } from './summaryStream';
+import { firstPushedSummary, pushedSummary, pushedSummaryFresh, pushedSummaryOrWait, type PushedSummary } from './summaryStream';
 
 export const INVENTORY_EXEC_TIMEOUT_MS = 20000;
 
@@ -41,7 +41,13 @@ export async function fetchInventory(
 ): Promise<InventoryFetchResult> {
   // A computer that pushes its list (summaryStream.ts) is read from the stream; a fresh read asks it to
   // build the list now. Anything the stream cannot answer goes over SSH as before.
-  const pushed = options.fresh === true ? await pushedSummaryFresh(machine) : await pushedSummaryOrWait(machine);
+  let pushed = options.fresh === true ? await pushedSummaryFresh(machine) : pushedSummary(machine);
+  if (pushed === null) {
+    // First, so a computer that cannot be reached says why; the stream's handshake shares this dial.
+    await ensureConnected(machine);
+    options.onConnected?.();
+    if (options.fresh !== true) pushed = await pushedSummaryOrWait(machine);
+  }
   if (pushed !== null) {
     const summary = parsePushedSummary(machine.id, pushed);
     if (summary !== null) {
@@ -51,7 +57,17 @@ export async function fetchInventory(
   }
   await ensureConnected(machine);
   options.onConnected?.();
-  const result = await execRemoteCommand(machine.id, sessionsListCommand(), INVENTORY_EXEC_TIMEOUT_MS);
+  const reading = execRemoteCommand(machine.id, sessionsListCommand(), INVENTORY_EXEC_TIMEOUT_MS);
+  // A slow computer's stream can still bring its list first; the copy over SSH then ends on its own, unused.
+  const first =
+    options.fresh === true
+      ? null
+      : await Promise.race([reading.then(() => null), firstPushedSummary(machine.id)]);
+  if (first !== null) {
+    const summary = parsePushedSummary(machine.id, first);
+    if (summary !== null) return { summary, fingerprint: first.fingerprint };
+  }
+  const result = await reading;
   const output = `${result.stdout}\n${result.stderr}`.trim();
   if (result.exitCode !== 0) {
     throw new Error(output.length > 0 ? output : FailureCopy.emptyOutput);

@@ -20,6 +20,8 @@ export type InboxAnswer = {
   opensChat?: boolean;
   /** `primary` for the one that goes ahead (Allow). */
   tone?: string;
+  /** Queue it: it waits with the others in the queue at its chat's chat box. */
+  queues?: boolean;
   command: unknown;
 };
 
@@ -55,6 +57,8 @@ export type InboxItem = {
   finished: boolean;
   /** What a suggestion is about: the word in front of its title ("Save time") and its icon. */
   suggestion: { word: string; icon: string } | null;
+  /** "3 times +1": how often a suggestion came up and how many belong with it, empty for one of its own. */
+  count: string;
   title: string;
   /** What a notice asks in a few words ("Run: git push"), for its row; empty for everything else. */
   notice: string;
@@ -230,6 +234,7 @@ function itemOf(row: Fields): InboxItem {
           recommended: answer.recommended === true,
           opensChat: answer.opensChat === true,
           tone: text(answer.tone),
+          queues: answer.queues === true,
           command: answer.command,
         }))
       : null;
@@ -247,6 +252,7 @@ function itemOf(row: Fields): InboxItem {
     kind: text(row.kind),
     finished: row.finished === true,
     suggestion: text(suggestion.word).length > 0 ? { word: text(suggestion.word), icon: text(suggestion.icon) } : null,
+    count: text(row.count),
     title: text(row.title),
     notice: text(row.notice),
     chat: text(row.chat),
@@ -368,6 +374,12 @@ export function inboxItemKey(machineId: string, item: { sessionId: string; id: s
 /** The same item put off: snoozing it takes only its open row away. */
 export const snoozedKey = (machineId: string, item: { sessionId: string; id: string }): string =>
   `snoozed:${inboxItemKey(machineId, item)}`;
+
+/** A suggestion's Dismiss: it stands among its answers but sends its agent nothing. */
+export function suggestionDismiss({ kind, answers }: InboxItem): InboxAnswer | undefined {
+  if (kind !== 'suggestion') return undefined;
+  return answers?.find(({ command }) => (command as { type?: unknown } | null)?.type === 'markAllInboxRead');
+}
 
 /** Every item about this Live page. */
 export const pageKey = (pageId: string): string => `page:${pageId}`;

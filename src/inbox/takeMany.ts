@@ -10,7 +10,7 @@
 import { clearToast, showToast } from '../components/common/appToast';
 import { InboxCopy } from '../copy';
 import { inboxItemKey, itemsOf, type InboxEntry, type InboxItem, type InboxProject } from './list';
-import { ALREADY_ANSWERED, comesBack, keepChanging, leaves, refreshInbox, UNDO_MS, useInboxStore, wasTaken } from './store';
+import { ALREADY_ANSWERED, comesBack, keepChanging, leaves, refreshInbox, restoreInboxItem, UNDO_MS, useInboxStore, wasTaken } from './store';
 
 export type TakeMany = {
   /** What an item's computer is told for it; null for one that stays. */
@@ -19,9 +19,14 @@ export type TakeMany = {
   words: string;
   /** Over why some of them are back. */
   failed: (count: number) => string;
+  /** Sent at the press instead of after the Undo, which then opens again what went (`snoozeAll.ts`). */
+  now?: true;
   /** Sends one computer's items in one go instead of one after the other. */
   together?: (machineId: string, items: readonly InboxItem[]) => Promise<{ ok: boolean; message: string }>;
 };
+
+/** Whether its Undo was tapped, and what its computers took before that. */
+type Press = { undone: boolean; went: InboxEntry[] };
 
 type Copy = { project: InboxProject; key: string };
 
@@ -46,21 +51,26 @@ export function takeMany(going: readonly InboxEntry[], many: TakeMany): void {
   for (const { project, key } of copies) {
     leaves(key, { machineId: project.machineId, sessionId: '', asked: null, taken: null, inChat: false });
   }
-  const timer = setTimeout(() => {
+  const press: Press = { undone: false, went: [] };
+  const send = (): void => {
     for (const machineId of new Set(going.map(({ project }) => project.machineId))) {
       const here = ({ project }: { project: InboxProject }): boolean => project.machineId === machineId;
       if (many.together !== undefined) void sendTogether(machineId, going.filter(here), many);
-      else void sendEach(machineId, going.filter(here), copies.filter(here), many);
+      else void sendEach(machineId, going.filter(here), copies.filter(here), many, press);
     }
-  }, UNDO_MS);
+  };
+  const timer = many.now === true ? null : setTimeout(send, UNDO_MS);
+  if (many.now === true) send();
   const toast = showToast(many.words, {
     durationMs: UNDO_MS,
     action: {
       label: InboxCopy.undo,
       onPress: () => {
-        clearTimeout(timer);
+        if (timer !== null) clearTimeout(timer);
         clearToast(toast);
+        press.undone = true;
         for (const entry of going) comesBack(keyOf(entry));
+        for (const { project, item } of press.went) void restoreInboxItem(project, item, null);
         for (const { key } of copies) comesBack(key);
       },
     },
@@ -85,12 +95,13 @@ async function sendEach(
   going: readonly InboxEntry[],
   copies: readonly Copy[],
   many: TakeMany,
+  press: Press,
 ): Promise<void> {
   const queue = [...going];
   const folded = new Set(copies.map(({ key }) => key));
   const refused: InboxEntry[] = [];
   let why = '';
-  for (;;) {
+  while (!press.undone) {
     let entry = queue.shift();
     if (entry === undefined) {
       const key = [...folded].find((copy) => listed(machineId, copy) !== null);
@@ -115,6 +126,10 @@ async function sendEach(
       },
       () => true,
     );
+    if (answer.ok && many.now === true) {
+      if (press.undone) void restoreInboxItem(project, item, null);
+      else press.went.push(entry);
+    }
     if (answer.ok || answer.message === ALREADY_ANSWERED) {
       wasTaken(keyOf(entry));
       continue;

@@ -17,7 +17,7 @@ let lastInventories: Record<string, MachineInventory> | null = null;
 let lastMachines: readonly MachineRecord[] | null = null;
 let lastStamps = new Map<string, MachineDirectoryStamp>();
 
-function sameKnownSession(a: ChatKnownSession, b: ChatKnownSession): boolean {
+export function sameKnownSession(a: ChatKnownSession, b: ChatKnownSession): boolean {
   return (
     a.globalRef === b.globalRef &&
     a.projectId === b.projectId &&
@@ -114,16 +114,27 @@ export function currentSessionDirectory(): ChatKnownSession[] {
   return cachedSessions;
 }
 
-/** Calls `listener` with the directory whenever a session is added, removed or renamed. */
-export function subscribeSessionDirectory(listener: (sessions: ChatKnownSession[]) => void): () => void {
+/** Changes within this long are told once: busy agents change the lists several times a second. */
+const SETTLE_MS = 1_000;
+
+/** Calls `listener` once any session was added or removed, or anything the chat shows of one changed. */
+export function subscribeSessionDirectory(listener: () => void): () => void {
   let last = currentSessionDirectory();
-  return useInventoryStore.subscribe((state, previous) => {
-    if (state.inventoriesByMachineId === previous.inventoriesByMachineId) return;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const check = (): void => {
+    timer = null;
     const next = currentSessionDirectory();
     if (next === last) return;
     last = next;
-    listener(next);
+    listener();
+  };
+  const unsubscribe = useInventoryStore.subscribe((state, previous) => {
+    if (state.inventoriesByMachineId !== previous.inventoriesByMachineId) timer ??= setTimeout(check, SETTLE_MS);
   });
+  return () => {
+    unsubscribe();
+    if (timer !== null) clearTimeout(timer);
+  };
 }
 
 /**

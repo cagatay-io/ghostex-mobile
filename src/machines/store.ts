@@ -11,6 +11,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 
+import { keepEarlyConnectsOf } from '../remote/earlyConnect';
 import { logAppEvent } from '../app/appLog';
 import { clearStartupStorageCache, readStartupKey } from '../app/startupStorage';
 import { invalidateStorageKeyCache } from '../chat/rust/storage';
@@ -229,6 +230,10 @@ export function isMachineEnabled(machine: MachineRecord): boolean {
 /** Machines the Sessions screen shows tabs, content, and connections for. */
 export function enabledMachines(state: Pick<MachinesState, 'machines'>): MachineRecord[] {
   return state.machines.filter(isMachineEnabled);
+}
+
+function enabledIds(machines: MachineRecord[]): Set<string> {
+  return new Set(enabledMachines({ machines }).map(({ id }) => id));
 }
 
 /**
@@ -635,6 +640,7 @@ export const useMachinesStore = create<MachinesState>()((set, get) => ({
     const selectedId = await readStartupKey(SELECTED_MACHINE_STORAGE_KEY);
     const selectedMachineId = resolveSelectedMachineId(machines, selectedId);
     set({ hydrated: true, machines, selectedMachineId });
+    keepEarlyConnectsOf(enabledIds(machines));
     if (deferredHeal) {
       setTimeout(() => {
         const current = get().machines;
@@ -837,6 +843,7 @@ export const useMachinesStore = create<MachinesState>()((set, get) => ({
     // enabled one, so the Sessions screen never renders a hidden machine.
     const selectedMachineId = resolveSelectedMachineId(nextMachines, get().selectedMachineId);
     set({ machines: nextMachines, selectedMachineId });
+    keepEarlyConnectsOf(enabledIds(nextMachines));
     persistMachines(nextMachines);
     persistSelectedMachineId(selectedMachineId);
   },

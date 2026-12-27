@@ -37,6 +37,7 @@ import ContextMenu, { type ContextMenuItem, type MenuAnchor } from '../component
 import { ChevronDownGlyph, ChevronRightGlyph, DotsGlyph, FilterGlyph } from '../components/sessions/icons';
 import { InboxCopy } from '../copy';
 import { BellOffGlyph } from '../notifications/icons';
+import { suggestionIcon } from '../chat/native/cards/InboxStatuses';
 import { inboxMark } from '../inbox/mark';
 import { inboxMenu, menuAnswer, onThisPhone } from '../inbox/menu';
 import { runPageAction } from '../inbox/pageActions';
@@ -63,9 +64,18 @@ import {
   type InboxList,
   type InboxProject,
   type InboxSnoozed,
+  suggestionDismiss,
+  type InboxAnswer,
 } from '../inbox/list';
+import { snoozable, snoozeAll, snoozeAllRows } from '../inbox/snoozeAll';
 import type { InboxPart } from '../inbox/run';
-import { answerInboxItem, leaveOutInboxProject, muteInboxProject, refreshEveryInbox, useInbox } from '../inbox/store';
+import {
+  answerInboxItem,
+  leaveOutInboxProject,
+  muteInboxProject,
+  refreshEveryInbox,
+  useInbox,
+} from '../inbox/store';
 import {
   changeInboxRun,
   inboxRun,
@@ -115,6 +125,13 @@ type Menu =
   | { kind: 'suggestions'; frame: MenuAnchor }
   | { kind: 'project'; project: InboxProject; frame: MenuAnchor }
   | { kind: 'item'; project: InboxProject; item: InboxItem; frame: MenuAnchor };
+
+/** What stands under a project's own heading: its pings, without those in Urgent on top, and what is to review. */
+function projectEntries(inbox: InboxList, project: InboxProject): InboxEntry[] {
+  const led = urgentIn(inbox).length > 0;
+  const pings = led ? project.pings.filter((item) => !item.urgent) : project.pings;
+  return [...pings, ...project.review].map((item) => ({ project, item }));
+}
 
 /** The list as rows; `flipped` holds the folds that are not as they start (projects open, the rest folded). */
 function entriesOf(inbox: InboxList, flipped: ReadonlySet<string>): Entry[] {
@@ -286,6 +303,51 @@ function HeldRow({
   );
 }
 
+/**
+ * A suggestion's Queue it and Dismiss at its row's end, as in the chat's Inbox (chat/native/cards/InboxStatuses.tsx).
+ *
+ * CDXC:Inbox 2026-12-26 DECISION: User: "i dont want queue it as a word button it should be icon button always pls and
+ * dismiss also should be there" (main repo, apps/desktop/src/app/native_chat/suggestion_queue.rs).
+ */
+function SuggestionButtons({
+  project,
+  item,
+  title,
+  chat,
+  appearance,
+}: {
+  project: InboxProject;
+  item: InboxItem;
+  title: string;
+  /** Its chat's name, which has the queue it goes to. */
+  chat: string;
+  appearance: Appearance;
+}) {
+  const queue = item.busy ? undefined : item.answers?.find((answer) => answer.queues === true);
+  if (queue === undefined) return null;
+  const dismiss = suggestionDismiss(item);
+  const button = (icon: GlyphName, answer: InboxAnswer, undo: string) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${answer.label}: ${title}`}
+      hitSlop={{ top: 6, bottom: 6 }}
+      onPress={() => void answerInboxItem(project, item, answer.command, answer.label, undo)}
+      style={({ pressed }) => [
+        styles.rowButton,
+        { backgroundColor: pressed ? appearance.neutralFillPressed : appearance.neutralFill },
+      ]}
+    >
+      <Glyph name={icon} size={16} color={appearance.foreground} />
+    </Pressable>
+  );
+  return (
+    <View style={styles.rowButtons}>
+      {button('playlist-add', queue, `${InboxCopy.queuedIn(chat)}: ${title}`)}
+      {dismiss === undefined ? null : button('x', dismiss, `${InboxCopy.dismissed}: ${title}`)}
+    </View>
+  );
+}
+
 /** The computer's own icon before its name, as the desktop's Inbox draws it. */
 function InboxComputerIcon({ machineId, color }: { machineId: string; color: string }) {
   return <ComputerIconGlyph look={useComputerLook(machineId)} size={13} color={color} />;
@@ -306,6 +368,8 @@ export default function InboxScreen({ navigation }: Props) {
   const [menu, setMenu] = useState<Menu | null>(null);
   const [snoozing, setSnoozing] = useState<InboxEntry | null>(null);
   const snoozeNext = useRef<InboxEntry | null>(null);
+  /** What Snooze all's sheet is open over. */
+  const [snoozingAll, setSnoozingAll] = useState<InboxEntry[] | null>(null);
   /** What waits for the menu to be gone, on an iPhone. */
   const afterMenu = useRef<(() => void) | null>(null);
   /** The item whose menu shows More's rows. */
@@ -365,6 +429,7 @@ export default function InboxScreen({ navigation }: Props) {
           project.name,
           ...itemsOf(project).flatMap((item) => [
             item.title,
+            item.chat,
             item.notice,
             item.from,
             item.detail,
@@ -433,9 +498,16 @@ export default function InboxScreen({ navigation }: Props) {
       const actions = (project === undefined ? [] : sectionActions([project])).filter(
         ({ key }) => key !== 'clear-finished' || flipped.has(menu.project.key),
       );
+      const own = project === undefined ? [] : snoozable(projectEntries(inbox, project));
+      const snoozeRow = row('snooze-all', InboxCopy.snoozeAll, () => {
+        // Two sheets at once can't be up on an iPhone: the second waits for the first to be gone.
+        if (Platform.OS === 'ios') afterMenu.current = () => setSnoozingAll(own);
+        else setSnoozingAll(own);
+      }, 'moon');
       return [
+        ...(own.length > 0 ? [{ ...snoozeRow, submenu: true } as ContextMenuItem] : []),
         ...doing(actions),
-        ...(actions.length > 0 ? [{ kind: 'separator', key: 'mute-line' } as const] : []),
+        ...(actions.length + own.length > 0 ? [{ kind: 'separator', key: 'mute-line' } as const] : []),
         {
           ...row('mute', InboxCopy.mute, () => muteInboxProject(menu.project, true)),
           icon: <BellOffGlyph size={14} color={muted} />,
@@ -459,14 +531,16 @@ export default function InboxScreen({ navigation }: Props) {
     }
     if (!item.finished && !item.busy && item.answers !== null) {
       item.answers.forEach((answer, index) => {
-        const words = `${answer.label}: ${masked(item.title)}`;
+        const said = answer.queues === true ? InboxCopy.queuedIn(masked(item.chat)) : answer.label;
+        const words = `${said}: ${masked(item.title)}`;
         items.push(
           row(
             `answer-${index}`,
             answer.label,
             () => {
               // An answer that goes on in its chat opens it, so there is no Undo to wait out.
-              void answerInboxItem(project, item, answer.command, answer.label, answer.opensChat === true ? null : words);
+              const undo = answer.opensChat === true ? null : words;
+              void answerInboxItem(project, item, answer.command, answer.label, undo);
               if (answer.opensChat === true) openInboxChat(project, item);
             },
             null,
@@ -570,6 +644,19 @@ export default function InboxScreen({ navigation }: Props) {
 
   const age = (at: number | null): string => (at === null ? '' : ageLabel(now, at));
 
+  /** Snooze all on a heading, folded or not: a clock that opens the lengths; null with nothing to snooze. */
+  const snoozeAllButton = (entries: readonly InboxEntry[], testID: string) =>
+    snoozable(entries).length === 0 ? null : (
+      <IconButton
+        label={InboxCopy.snoozeAll}
+        appearance={appearance}
+        testID={testID}
+        onPress={() => setSnoozingAll([...entries])}
+      >
+        <Glyph name="clock" size={17} color={muted} />
+      </IconButton>
+    );
+
   const renderEntry = ({ item: entry }: { item: Entry }) => {
     switch (entry.type) {
       case 'line':
@@ -595,6 +682,9 @@ export default function InboxScreen({ navigation }: Props) {
               <InboxCounts pings={entry.count} review={0} finished={0} light={appearance.light} />
             ) : entry.folded ? (
               <Text style={[styles.age, { color: muted }]}>{entry.count}</Text>
+            ) : null}
+            {urgent && snoozable(urgentIn(inbox)).length > 0 ? (
+              <View style={styles.atEnd}>{snoozeAllButton(urgentIn(inbox), 'inbox-urgent-snooze')}</View>
             ) : null}
             {urgent || suggestionActions(inbox.shown).length === 0 ? null : (
               <View style={styles.atEnd}>
@@ -644,6 +734,7 @@ export default function InboxScreen({ navigation }: Props) {
               />
             ) : null}
             <View style={styles.atEnd}>
+              {snoozeAllButton(projectEntries(inbox, project), `inbox-project-snooze-${project.projectId}`)}
               <IconButton
                 label={InboxCopy.projectActions(name)}
                 appearance={appearance}
@@ -660,6 +751,8 @@ export default function InboxScreen({ navigation }: Props) {
         const { project, item, named } = entry;
         const mark = inboxMark(item, appearance.light);
         const title = masked(item.notice || plainTitle(item));
+        // CDXC:Inbox 2026-12-26 DECISION: User: "i want every item in the inbox to just be 1 line item pls". So its project and what is to review stand beside the title, never under it (desktop native_inbox/rows.rs).
+        const beside = [item.review?.pill ?? '', named ? masked(project.name) : ''].filter((part) => part.length > 0).join(' · ');
         // What is to review reads like a ping until it was opened.
         const quiet =
           item.kind === 'suggestion' || item.kind === 'savedAnswer'
@@ -669,7 +762,7 @@ export default function InboxScreen({ navigation }: Props) {
               : !item.unread;
         return (
           <HeldRow
-            label={[title, item.review?.pill ?? '', masked(item.from), named ? masked(project.name) : '', age(item.at)]
+            label={[title, masked(item.refused), item.review?.pill ?? '', masked(item.from), named ? masked(project.name) : '', age(item.at)]
               .filter((part) => part.length > 0)
               .join('. ')}
             style={styles.item}
@@ -681,28 +774,31 @@ export default function InboxScreen({ navigation }: Props) {
             onHold={(frame) => setMenu({ kind: 'item', project, item, frame })}
           >
             <Glyph name={mark.name} size={18} color={mark.color} />
-            <View style={styles.itemText}>
-              <Text numberOfLines={1} style={[styles.itemTitle, { color: quiet ? muted : appearance.foreground }]}>
+            <View style={styles.itemLine}>
+              <Text
+                numberOfLines={1}
+                style={[styles.itemTitle, styles.itemWords, { color: quiet ? muted : appearance.foreground }]}
+              >
                 {item.suggestion !== null ? <Text style={{ color: muted }}>{`${coreText(item.suggestion.word)}  `}</Text> : null}
                 {title}
+                {item.refused.length > 0 ? <Text style={{ color: danger }}>{`  ${masked(item.refused)}`}</Text> : null}
               </Text>
-              {named ? (
-                <Text numberOfLines={1} style={[styles.small, { color: muted }]}>
-                  {masked(project.name)}
-                </Text>
-              ) : null}
-              {item.review !== null && item.review.pill.length > 0 ? (
-                <Text numberOfLines={1} style={[styles.small, { color: muted }]}>
-                  {item.review.pill}
-                </Text>
-              ) : null}
-              {item.refused.length > 0 ? (
-                <Text numberOfLines={2} style={[styles.small, { color: danger }]}>
-                  {masked(item.refused)}
+              {beside.length > 0 ? (
+                <Text numberOfLines={1} style={[styles.small, styles.beside, { color: muted }]}>
+                  {beside}
                 </Text>
               ) : null}
             </View>
-            <Text style={[styles.age, { color: muted }]}>{item.busy ? InboxCopy.sending : age(item.at)}</Text>
+            <Text style={[styles.age, { color: muted }]}>
+              {item.busy ? InboxCopy.sending : item.count || age(item.at)}
+            </Text>
+            <SuggestionButtons
+              project={project}
+              item={item}
+              title={title}
+              chat={masked(item.chat)}
+              appearance={appearance}
+            />
           </HeldRow>
         );
       }
@@ -924,6 +1020,15 @@ export default function InboxScreen({ navigation }: Props) {
           void answerInboxItem(snoozing.project, snoozing.item, command, InboxCopy.snooze, words);
         }}
       />
+      <MenuSheet
+        title={InboxCopy.snoozeAllFor(snoozable(snoozingAll ?? []).length)}
+        rows={snoozingAll === null ? null : snoozeAllRows(snoozingAll)}
+        onClose={() => setSnoozingAll(null)}
+        onCommand={(command) => {
+          setSnoozingAll(null);
+          if (snoozingAll !== null) snoozeAll(snoozingAll, command);
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -975,10 +1080,15 @@ const styles = StyleSheet.create({
     paddingRight: 8,
     borderRadius: GhostexRadii.card,
   },
+  itemLine: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  itemWords: { flex: 1, minWidth: 0 },
+  beside: { flexShrink: 0, maxWidth: '38%' },
   itemText: { flex: 1, minWidth: 0, gap: 2 },
   itemTitle: { fontSize: 15.5 },
   small: { fontSize: 13, lineHeight: 18 },
   age: { fontSize: 13, fontVariant: ['tabular-nums'] },
+  rowButtons: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  rowButton: { width: 34, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   fold: {
     flexDirection: 'row',
     alignItems: 'center',

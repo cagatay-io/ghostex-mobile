@@ -45,6 +45,8 @@ export type CloudBoxCard = { title: string; message: string | null; boxName: str
 
 export type WorktreeTray = {
   mode: WorktreeTrayMode;
+  /** `mode` was picked in this chat, not only remembered from the last one. Absent from an older core. */
+  picked?: boolean;
   /** The project the draft is in; its chip moves the draft. Null from an older computer. */
   projectName: string | null;
   segments: { mode: WorktreeTrayMode; label: string; icon?: string }[];
@@ -557,7 +559,8 @@ export type ProjectedMessage = {
   pageAnswers?: Json;
   /** Additional answered page/form envelopes when one message carries multiple; omitted when single. */
   extraPageAnswers?: Json[];
-  /** Quiet page context for an "Ask for changes…" user message (`{pageId, title, label, pickedCount, page?}`). */
+  /** What a user message answers, drawn as a chip (`ReplyChip.tsx`): a Live page (`{pageId, title, label, pickedCount, page?}`)
+   * or a card (`icon`, `ref` into `document.replyCards`, `pressed`, and `items` for several approved together). */
   pageChange?: Json;
   /** Messages this row's tool calls sent other agents: `{key, title, detail, body, markdown,
    * markdownReferences, failed}`. Desktop: `inter_agent_message.rs`. */
@@ -818,7 +821,7 @@ export type ChatDocument = {
   sendBlockedReason: string | null;
   /** Which toolbar controls did not fit (fold them into More actions). Desktop: `toolbar.rs`. */
   composerOverflow: ComposerOverflow;
-  /** Absent from a core older than Experience. */
+  /** Absent from a core older than these settings. */
   composerRow?: ComposerRow;
   /** Which composer controls this host can serve. Desktop: `toolbar.rs`. */
   composerActions: ComposerActions;
@@ -1016,6 +1019,9 @@ export type ChatDocument = {
   workAsksSettled?: Json;
   /** The question tags work items ask (gx-chat-core `card_tags`): such a one-click question is drawn as its ask card only. */
   workAskTags?: Json;
+  /** The cards the user's messages answered, by `pageChange.ref` (gx-chat-core `extras/reply_cards.rs`): a Recent row,
+   * `{title, open}`, or `{key, title}` for one still waiting. Absent from an older core. */
+  replyCards?: { [ref: string]: Json };
   /** A thread's "Approved from <coordinator>" lines, empty when none. Desktop: `relayed_approval.rs`. */
   /** The approval the agent waits on is a `workDock` row: which card steps aside (gx-chat-core `extras::dock_approvals`). */
   approvalInDock?: 'notice' | 'prompt' | null;
@@ -1240,12 +1246,23 @@ export type QueuedPrompt = {
   busy: boolean;
   /** The user paused it: it stays at the bottom of the queue and never sends on its own. Absent from an older gxserver. */
   paused?: boolean;
+  /** What an entry of queued suggestions holds (core `extras::suggestion_queue`); absent for a message. */
+  suggestions?: QueuedSuggestion[];
+  /** What the row's Delete is called when it is not one: an entry's "Take back". */
+  removeLabel?: string;
   /** Whether the row offers Pause or Resume (core `composer::document::queue`); absent from an older core. */
   canPause?: boolean;
   [key: string]: unknown;
 };
 
 /** A picture as the chat box tiles and the viewer read it: `{ transport: 'read', path, label, alt }`. */
+export type QueuedSuggestion = {
+  id: string;
+  title: string;
+  suggestionType: { id: string; word: string; icon: string } | null;
+  takeBack: { label: string; command: UserAction };
+};
+
 export type QueuedPicture = { transport?: string; path?: string; label?: string; alt?: string; [key: string]: unknown };
 
 export type DraftState = {
@@ -1260,7 +1277,7 @@ export type DraftState = {
 export type ComposerOverflow = { overflowed: string[]; optionsOverflowed: boolean };
 
 /**
- * What the chat box row leaves out (Settings › Experience, gx-chat-core `composer/row.rs`): controls that sit in •••
+ * What the chat box row leaves out (Settings › Chat, gx-chat-core `composer/row.rs`): controls that sit in •••
  * (`folded`), no context ring, and why the terminal reads not ready while its button is off the row.
  */
 export type ComposerRow = {
@@ -1656,6 +1673,8 @@ export type QuestionCard = {
   answering: boolean;
   busy: boolean;
   loading: boolean;
+  /** A question that asks for the user's permission: its card has the approvals' red shield. */
+  permission?: boolean;
   /** An approval card's question, worded for its tool ("Allow this edit?"); empty for a question. */
   approvalAsk?: string;
   /** Real-text twin of `approvalAsk` while Broadcast mode masks it (never drawn). */

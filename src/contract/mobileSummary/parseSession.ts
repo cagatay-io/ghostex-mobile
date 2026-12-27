@@ -298,6 +298,8 @@ export function parseSession(value: unknown): GhostexSession | null {
     ...(value.switchingHostMode === true ? { switchingHostMode: true } : {}),
     ...(value.nonCliMode === true ? { nonCliMode: true as const } : {}),
     gbotsChat: parseGbotsChat(value.gbotsChat),
+    lastMessage: parseLastMessage(value.lastMessage),
+    lastUserMessageAt: trimmedValue(value, 'lastUserMessageAt') || undefined,
     coordinatorProjectId: trimmedValue(value, workerSubworker ? 'leadProjectId' : 'coordinatorProjectId'),
     coordinatorSessionId: trimmedValue(value, workerSubworker ? 'leadSessionId' : 'coordinatorSessionId'),
     coordinatorThreadState: trimmedValue(value, 'coordinatorThreadState'),
@@ -306,10 +308,6 @@ export function parseSession(value: unknown): GhostexSession | null {
     leadSessionId: workerSubworker ? '' : trimmedValue(value, 'leadSessionId'),
     ...(value.isSubworker === true ? { isSubworker: true as const } : {}),
     isLead: value.isLead === true,
-    leadLinkCount:
-      typeof value.leadLinkCount === 'number' && Number.isFinite(value.leadLinkCount)
-        ? Math.max(0, Math.floor(value.leadLinkCount))
-        : 0,
     stuckSince: trimmedValue(value, 'stuckSince'),
     sideChatParentSessionId: trimmedValue(value, 'sideChatParentSessionId'),
     agentSessionId: trimmedValue(value, 'agentSessionId'),
@@ -386,18 +384,18 @@ function parseGbotsChat(value: unknown): GhostexGbotsChat | undefined {
   if (!isObject(value)) return undefined;
   const botId = trimmedValue(value, 'botId');
   if (botId.length === 0) return undefined;
-  const last = value.lastMessage;
-  const lastMessage = isObject(last) ? last : null;
-  const lastText = lastMessage === null ? '' : trimmedValue(lastMessage, 'text');
   return {
     botId,
     openedBy: trimmedValue(value, 'openedBy') || 'user',
     main: value.main === true ? true : undefined,
-    lastMessage:
-      lastMessage === null || lastText.length === 0
-        ? undefined
-        : { text: lastText, at: typeof lastMessage.at === 'number' ? lastMessage.at : null },
+    lastMessage: parseLastMessage(value.lastMessage),
   };
+}
+
+function parseLastMessage(value: unknown): { text: string; at: number | null } | undefined {
+  if (!isObject(value)) return undefined;
+  const text = trimmedValue(value, 'text');
+  return text.length === 0 ? undefined : { text, at: typeof value.at === 'number' ? value.at : null };
 }
 
 /** `PresentationAgentbox` as the summary forwards it, or undefined for a session on the computer. */
