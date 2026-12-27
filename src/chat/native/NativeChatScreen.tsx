@@ -75,7 +75,9 @@ import type { GbotSettingsTab } from '../../screens/sessions-screen/GbotSettings
 import { useKeyboardTop } from '../../components/common/keyboard/keyboardFrame';
 import { useArmedActions } from './armedActions';
 import { NativeChatCards, NativeChatOverlays, PageHostContext, PageSheet, ResourceSheet, questionReplacesComposer } from './cards';
+import { DetailsToggle } from './cards/DetailsToggle';
 import { ErrorLine } from './cards/ErrorLine';
+import { ToneButton, ToneCard } from './cards/ToneCard';
 import { WorkDock, dockHeightCap, workDockShown } from './cards/WorkCards';
 import { SuggestedPromptPill, suggestedPromptGapBelow } from './cards/SuggestedPromptPill';
 import { SUGGESTED_PROMPTS_ON_PHONE } from './cards/suggestedPromptsOnPhone';
@@ -981,7 +983,29 @@ export default function NativeChatScreen({
                 }}
               >
                 <ScreenArtBackdrop baseColor={theme.background} area="chat" lightOverride={theme.light} />
-                {chat.state?.error ? <ErrorLine message={chat.state.error} style={styles.error} /> : null}
+                {chat.state?.status === 'failed' ? (
+                  <View style={styles.error}>
+                    <ToneCard
+                      tone="error"
+                      title="Couldn't open chat"
+                      detail={
+                        chat.state.errorRestartApp
+                          ? "Ghostex couldn't prepare this chat on your phone. Tap Reload to try again, or restart the app if it keeps happening."
+                          : "Ghostex couldn't start this chat on your phone. Tap Reload to try again."
+                      }
+                      body={
+                        chat.state.errorDetail
+                          ? [<DetailsToggle key="details" lines={[chat.state.errorDetail]} />]
+                          : undefined
+                      }
+                      footerEnd={[
+                        <ToneButton key="reload" label="Reload" kind="primary" onPress={chat.retryCore} />,
+                      ]}
+                    />
+                  </View>
+                ) : chat.state?.error ? (
+                  <ErrorLine message={chat.state.error} style={styles.error} />
+                ) : null}
                 {document ? <GbotDeskBar chat={chat} document={document} /> : null}
                 {document ? <SideChatBar chat={chat} document={document} /> : null}
                 <TranscriptSearchBar chat={chat} />
