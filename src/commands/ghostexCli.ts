@@ -661,12 +661,11 @@ export function coordinatorResolveCommand(globalRef: string, resolved: boolean):
 }
 
 /**
- * Lead links (server/src/agents/lead_links): Unlink from Lead on a linked session (`ghostex agents unlink <ref>`), or
- * Stop leading on its lead (`ghostex agents unlink --all --lead <ref>`), the gxserver call the desktop's rows make.
+ * Lead links (server/src/agents/lead_links): Unlink from Lead on a linked session (`ghostex agents unlink <ref>`),
+ * the gxserver call the desktop's row makes.
  */
-export function leadUnlinkCommand(globalRef: string, allOfLead: boolean): string {
-  const ref = shellQuote(requireId(globalRef, allOfLead ? 'lead' : 'session'));
-  return allOfLead ? `ghostex agents unlink --all --lead ${ref}` : `ghostex agents unlink ${ref}`;
+export function leadUnlinkCommand(globalRef: string): string {
+  return `ghostex agents unlink ${shellQuote(requireId(globalRef, 'session'))}`;
 }
 
 /**

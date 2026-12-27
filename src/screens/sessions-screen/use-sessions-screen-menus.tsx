@@ -654,8 +654,8 @@ export function useSessionsScreenMenus({
     sleepInactiveCoordinatorThreadsWith(machine, session, menuFeedback);
   const resolveCoordinatorThread = (machine: MachineRecord, session: GhostexSession, resolved: boolean) =>
     resolveCoordinatorThreadWith(machine, session, resolved, menuFeedback);
-  const unlinkLead = (machine: MachineRecord, session: GhostexSession, allOfLead: boolean) =>
-    unlinkLeadWith(machine, session, allOfLead, menuFeedback);
+  const unlinkLead = (machine: MachineRecord, session: GhostexSession) =>
+    unlinkLeadWith(machine, session, menuFeedback);
 
   /** What the Goal & Instructions and Memory editors refresh from (direct HTTP with CLI fallback). */
   const loadCoordinatorDetails = (
@@ -1035,9 +1035,9 @@ export function useSessionsScreenMenus({
             closeSessionMenuThen(() => void makeMainCoordinator(machine, ctx.item.session));
             return;
           }
-          if (menuCommand.action === 'unlinkLead' || menuCommand.action === 'stopLeading') {
+          if (menuCommand.action === 'unlinkLead') {
             setOverlay(NONE);
-            void unlinkLead(machine, ctx.item.session, menuCommand.action === 'stopLeading');
+            void unlinkLead(machine, ctx.item.session);
             return;
           }
           setOverlay(NONE);
