@@ -39,7 +39,7 @@ export async function readBadges(machine: MachineConnectionTarget): Promise<Badg
   const answer = await sessionChatRpc(machine, 'achievements', {});
   if (answer.error !== null) {
     // An older Ghostex has no such endpoint, or its CLI no such method.
-    const old = answer.error.code === 'notFound' || /unknown session chat method/i.test(answer.error.message);
+    const old = answer.error.code === 'notFound' || answer.error.code === 'unsupportedClient';
     return { kind: old ? 'tooOld' : 'failed' };
   }
   const result = asRow(answer.result);
