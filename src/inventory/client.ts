@@ -1,6 +1,7 @@
 import { isChannelRefusal } from '../remote/channelBudget';
 import { WSL_PROBE_FAILED_CODE, execRemoteCommand } from '../remote/commands';
 import { ensureConnected } from '../remote/connection';
+import { isSignInRefusal } from '../remote/signInRefusal';
 export { ensureConnected } from '../remote/connection';
 /**
  * Inventory client: runs `ghostex sessions --json --mobile-summary` over the
@@ -37,16 +38,34 @@ export type InventoryFetchResult = {
  */
 export async function fetchInventory(
   machine: MachineConnectionTarget,
-  options: { fresh?: boolean; onConnected?: () => void } = {},
+  options: {
+    fresh?: boolean;
+    onConnected?: () => void;
+    /** The list came first, straight through the tunnel, and then the computer refused the SSH sign-in. */
+    onRefused?: (error: unknown) => void;
+  } = {},
 ): Promise<InventoryFetchResult> {
   // A computer that pushes its list (summaryStream.ts) is read from the stream; a fresh read asks it to
   // build the list now. Anything the stream cannot answer goes over SSH as before.
   let pushed = options.fresh === true ? await pushedSummaryFresh(machine) : pushedSummary(machine);
   if (pushed === null) {
-    // First, so a computer that cannot be reached says why; the stream's handshake shares this dial.
-    await ensureConnected(machine);
-    options.onConnected?.();
-    if (options.fresh !== true) pushed = await pushedSummaryOrWait(machine);
+    // Asked for as well, so a computer that cannot be reached says why; the stream's handshake shares this dial.
+    const connected = ensureConnected(machine);
+    if (options.fresh !== true) {
+      // Straight through the tunnel, the list can be here before the SSH connection is (remote/gxserverPort.ts).
+      const early = pushedSummaryOrWait(machine).then((list) => list ?? connected.then(() => null));
+      pushed = await Promise.race([early, connected.then(() => null)]);
+      if (pushed !== null) {
+        connected.catch((error) => {
+          if (isSignInRefusal(error)) options.onRefused?.(error);
+        });
+      }
+    }
+    if (pushed === null) {
+      await connected;
+      options.onConnected?.();
+      if (options.fresh !== true) pushed = await pushedSummaryOrWait(machine);
+    }
   }
   if (pushed !== null) {
     const summary = parsePushedSummary(machine.id, pushed);

@@ -415,6 +415,26 @@ public class GhostexNativeModule: Module {
             return ["localPort": localPort]
         }
 
+        // One more port of the computer on the tunnel the forward above (or a connect) makes: `OpenPort` in bridge.go.
+        // Waits for a tunnel still connecting, so off the threads the SSH connections share.
+        AsyncFunction("openTailcatPort") { (machineId: String, remotePort: Int, promise: Promise) in
+            DispatchQueue.global(qos: .userInitiated).async {
+                var localPort = 0
+                var bridgeError: NSError?
+                guard TailcatbridgeOpenPort(machineId, remotePort, &localPort, &bridgeError), localPort > 0 else {
+                    let detail = bridgeError?.localizedDescription ?? "the bridge returned no local port"
+                    promise.reject(
+                        GhostexException(
+                            code: .unreachable,
+                            reason: "Could not reach the computer through Easy Connect. (\(detail))"
+                        )
+                    )
+                    return
+                }
+                promise.resolve(["localPort": localPort])
+            }
+        }
+
         AsyncFunction("tailcatClientPublicKey") { () throws -> String in
             try GhostexNativeModule.useTailcatClientKey()
         }

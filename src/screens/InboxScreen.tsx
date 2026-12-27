@@ -71,6 +71,7 @@ import {
 import { snoozable, snoozeAll, snoozeAllRows } from '../inbox/snoozeAll';
 import type { InboxPart } from '../inbox/run';
 import {
+  answeredOutside,
   answerInboxItem,
   leaveOutInboxProject,
   muteInboxProject,
@@ -515,7 +516,8 @@ export default function InboxScreen({ navigation }: Props) {
         } as ContextMenuItem,
       ];
     }
-    const { project, item } = menu;
+    const { project } = menu;
+    const item = answeredOutside(project, menu.item) ? { ...menu.item, busy: true } : menu.item;
     const items: ContextMenuItem[] = [];
     if (item.kind === 'savedAnswer') {
       // The whole answer, which its one line may cut.

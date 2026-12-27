@@ -63,6 +63,7 @@ import {
   forgetEarlyConnect,
   keepEarlyConnect,
 } from './earlyConnect';
+import { isSignInRefusal, noteAttemptEnded, noteAttemptFailed } from './signInRefusal';
 import { reachedOverTailscale, refuseWhileTailscaleOff, tailscaleOffFor, tailscaleOffNote } from './tailscaleOff';
 import { whereTheAppIs } from '../app/foregroundClock';
 
@@ -363,6 +364,8 @@ export function ensureConnected(
       // Refused before it dialled (Tailscale is off): the connect made at the start is not left running.
       void dropEarlyConnect(machine.id);
       const code = unansweredDialCode(error);
+      if (samePairing(machine.id, epoch)) noteAttemptFailed(machine.id, error);
+      if (revisions.get(machine.id) === revision) noteAttemptEnded(machine.id);
       const unnoticed = attempt.withinWait && dialWaitMs(machine.id) > 0;
       if (code !== null && !unnoticed && samePairing(machine.id, epoch)) {
         noteDialFailure(
@@ -659,6 +662,8 @@ async function connectEasyConnect(
     await steps.connect(config);
     return pairedAddress;
   }
+  const epoch = pairingEpoch(machine.id);
+  let refusal: unknown = null;
   for (let index = 0; ; index += 1) {
     const candidate = candidates[index]!;
     const next = candidates[index + 1] ?? null;
@@ -670,7 +675,12 @@ async function connectEasyConnect(
       // Replaced or paired again: the attempt ends here, and its failure is not reported as the address's.
       steps.assertCurrent();
       noteEasyConnectDial(machine.id, candidate, { ok: false, elapsedMs: Date.now() - startedAt, next, error });
-      if (next === null) throw error;
+      if (isSignInRefusal(error)) refusal = error;
+      if (next === null) {
+        // The last address's failure is the one told; one that refused the sign-in still counts as refused.
+        if (samePairing(machine.id, epoch)) noteAttemptFailed(machine.id, refusal);
+        throw error;
+      }
       // A half-built connection must not be what the next address's connect finds.
       await steps.disconnect().catch(() => undefined);
       continue;

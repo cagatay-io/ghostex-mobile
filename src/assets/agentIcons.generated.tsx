@@ -4,7 +4,7 @@
 // (the way codebuddy, kiro, muse, omp, openclaude, qoder, rovo-dev, zcode, freebuff, empryo, dsh,
 // claude-cloud, command-code, fx, acp and neon were added), tinted with the `color` prop unless the icon keeps its own colours.
 import * as React from 'react';
-import Svg, { Defs, G, LinearGradient, Path, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 export type AgentIconProps = { size: number; color: string };
 
@@ -26,8 +26,12 @@ function IconAntigravityCli({ size, color }: AgentIconProps) {
 
 function IconBrowser({ size, color }: AgentIconProps) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d="M 4.5 8.5 h 15" fill={color} />
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Rect x={4.5} y={5} width={15} height={14} rx={2.5} stroke={color} strokeWidth={1.8} />
+      <Path d="M4.5 8.5h15" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
+      <Circle cx={7.25} cy={6.85} r={0.85} fill={color} />
+      <Circle cx={10} cy={6.85} r={0.85} fill={color} />
+      <Circle cx={12.75} cy={6.85} r={0.85} fill={color} />
     </Svg>
   );
 }

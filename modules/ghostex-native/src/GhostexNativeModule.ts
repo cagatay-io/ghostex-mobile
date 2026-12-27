@@ -52,6 +52,12 @@ declare class GhostexNativeModule extends NativeModule<GhostexNativeEvents> {
   startTailcatForward(forwardId: string, address: string, remotePort: number): Promise<{ localPort: number }>;
 
   /**
+   * One more loopback port, through the tunnel the machine has or is connecting, to `remotePort` of the same computer.
+   * Rejects when there is no tunnel; the port closes with it. Missing in apps older than 14.3.0.
+   */
+  openTailcatPort?(machineId: string, remotePort: number): Promise<{ localPort: number }>;
+
+  /**
    * This phone's Easy Connect client key (`nodekey:…`), created on first use and kept in the
    * app's private storage. Every tunnel uses it, and pairing sends it so the computer can
    * allow-list this phone (CDXC:RemotePairing 2026-10-25 in apps/mobile/tailcat-bridge/bridge.go).
