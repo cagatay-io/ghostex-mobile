@@ -126,31 +126,37 @@ export default function SshPairingNotices() {
             {shown.some((pairing) => pairing.phase === 'pending' && pairing.pin === undefined) && (
               <Text style={styles.why}>{PairingCodeCopy.older}</Text>
             )}
-            {shown.map((pairing) => (
-              <View key={pairing.machineId} style={styles.row} testID="ssh-pairing-row">
-                <Text style={styles.rowName} numberOfLines={1}>
-                  {pairing.computer}
-                </Text>
-                {pairing.phase === 'pending' ? (
-                  <PairingCode pin={pairing.pin} words={pairing.words} size="small" testID="ssh-pairing-words" />
-                ) : (
-                  <View style={styles.rowStatus}>
-                    <Text style={styles.rowStatusText} numberOfLines={2}>
-                      {pairing.phase === 'lapsed'
-                        ? SshPairingCopy.lapsedRow
-                        : pairing.phase === 'paired'
-                          ? SshPairingCopy.pairedRow
-                          : pairing.phase === 'denied'
-                            ? SshPairingCopy.deniedRow
-                            : pairing.message !== undefined
-                              ? <Masked text={pairing.message} />
-                              : SshPairingCopy.failedTitle}
-                    </Text>
+            {shown.map((pairing) =>
+              pairing.phase === 'failed' ? (
+                <View key={pairing.machineId} style={styles.failedRow} testID="ssh-pairing-row">
+                  <View style={styles.failedTop}>
+                    <Text style={styles.rowName}>{pairing.computer}</Text>
                     {canAskAgain(pairing) && askAgainButton(pairing.machineId)}
                   </View>
-                )}
-              </View>
-            ))}
+                  <Text style={styles.why}>
+                    {pairing.message !== undefined ? <Masked text={pairing.message} /> : SshPairingCopy.failedTitle}
+                  </Text>
+                </View>
+              ) : (
+                <View key={pairing.machineId} style={styles.row} testID="ssh-pairing-row">
+                  <Text style={styles.rowName}>{pairing.computer}</Text>
+                  {pairing.phase === 'pending' ? (
+                    <PairingCode pin={pairing.pin} words={pairing.words} size="small" testID="ssh-pairing-words" />
+                  ) : (
+                    <View style={styles.rowStatus}>
+                      <Text style={styles.rowStatusText}>
+                        {pairing.phase === 'lapsed'
+                          ? SshPairingCopy.lapsedRow
+                          : pairing.phase === 'paired'
+                            ? SshPairingCopy.pairedRow
+                            : SshPairingCopy.deniedRow}
+                      </Text>
+                      {canAskAgain(pairing) && askAgainButton(pairing.machineId)}
+                    </View>
+                  )}
+                </View>
+              ),
+            )}
           </>
         )}
         {anyWaiting && <Text style={styles.why}>{SshPairingCopy.meanwhile}</Text>}
@@ -195,6 +201,15 @@ function createStyles(appearance: Appearance) {
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: appearance.border,
     },
+    /** Why it failed is a sentence: under the name, across the whole card. */
+    failedRow: {
+      gap: 4,
+      paddingTop: 8,
+      paddingBottom: 6,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: appearance.border,
+    },
+    failedTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
     rowName: { flexShrink: 1, fontSize: 14, fontWeight: '600', color: appearance.foreground },
     rowStatus: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
     rowStatusText: { flexShrink: 1, fontSize: 13, color: appearance.muted, textAlign: 'right' },

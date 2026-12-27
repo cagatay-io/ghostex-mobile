@@ -888,9 +888,7 @@ export default function AutomationsScreen({ navigation, route }: Props) {
 
       {notice !== null ? (
         <View style={styles.noticeCard} accessibilityRole="alert">
-          <Text style={styles.noticeText} numberOfLines={3}>
-            {masked(notice)}
-          </Text>
+          <Text style={styles.noticeText}>{masked(notice)}</Text>
           <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setNotice(null)}>
             <Glyph name="x" size={15} color={appearance.danger} />
           </Pressable>
@@ -1208,7 +1206,7 @@ const createStyles = (appearance: Appearance) =>
     },
     noticeCard: {
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'flex-start',
       gap: 8,
       marginHorizontal: 12,
       paddingHorizontal: 12,

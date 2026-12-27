@@ -364,7 +364,6 @@ export function ShareLinkSheet({
                       ]}
                     >
                       <Text
-                        numberOfLines={1}
                         style={[
                           styles.chipText,
                           {
@@ -511,18 +510,20 @@ const styles = StyleSheet.create({
   },
   chipTrack: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     padding: 3,
     borderRadius: 10,
     borderWidth: 1,
     gap: 4,
   },
+  // As wide as its words, and an equal share of the room left over.
   chip: {
-    flex: 1,
+    flexGrow: 1,
     minHeight: 34,
     borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 6,
+    paddingHorizontal: 8,
   },
   chipText: {
     fontSize: 12.5,

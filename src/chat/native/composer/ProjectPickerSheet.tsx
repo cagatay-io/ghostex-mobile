@@ -16,9 +16,10 @@
  *
  * CDXC:Worktrees 2026-12-08 DECISION:
  * User (decision page "Worktrees: hard to find", picked "List worktrees under each project in the picker"): with
- * `onPickWorktree` (the composer's Choose a project) each project's worktrees are listed under it, indented, with the
- * branch at the right, and the search finds them by name or branch (gx-core `project_picker_rows`, the desktop tray's
- * `draft_project_picker.rs`).
+ * `onPickWorktree` (the composer's Choose a project) each project's worktrees are listed under it, indented, and the
+ * search finds them by name or branch (gx-core `project_picker_rows`, the desktop tray's `draft_project_picker.rs`).
+ * On the phone the branch stands under the name since 2026-12-27, when the user picked "Choose a project: worktrees"
+ * from pictures of cut off text; it was at the right, where neither fit. The desktop keeps it at the right.
  */
 
 import { useMemo, useState, type ReactNode } from 'react';
@@ -291,14 +292,8 @@ export function ProjectPickerSheet({
                     away ? styles.away : null,
                   ]}
                 >
-                  <Text numberOfLines={1} style={styles.label}>
-                    {shownWorktree}
-                  </Text>
-                  {shownBranch !== null ? (
-                    <Text numberOfLines={1} ellipsizeMode="middle" style={styles.place}>
-                      {shownBranch}
-                    </Text>
-                  ) : null}
+                  <Text style={styles.worktreeName}>{shownWorktree}</Text>
+                  {shownBranch !== null ? <Text style={styles.detail}>{shownBranch}</Text> : null}
                 </Pressable>
               );
             }
@@ -376,7 +371,16 @@ const useStyles = themedStyles((P) => ({
   },
 
   /** Under its project's name, past the project's letter tile (20 wide, 2 margin, 10 gap). */
-  worktreeRow: { minHeight: 40, paddingLeft: 12 + 32 },
+  worktreeRow: {
+    minHeight: 40,
+    paddingLeft: 12 + 32,
+    paddingVertical: 7,
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    justifyContent: 'center',
+    gap: 1,
+  },
+  worktreeName: { color: P.primary, fontSize: 14 },
   detail: { color: P.muted, fontSize: 12 },
   place: { color: P.muted, fontSize: 12, maxWidth: 160 },
   away: { opacity: 0.45 },

@@ -99,9 +99,9 @@ export type QuestionReplyTarget = {
   /** Real-text twin of `name` (`realName`) for the chat box pill, and the title the Reply sheet masks while Broadcast mode is on. */
   realName?: string;
   /**
-   * The real title before it is cut, where the opener has it: the Reply sheet masks it whole, then cuts it
-   * (`cutReplyName`). CDXC:ScreenshotMode 2026-12-20 WHY: masking the already cut title left the start of a value the
-   * cut split (`alice@…`) readable (Astra review).
+   * The real title before it is cut, where the opener has it: the Reply sheet masks it whole and shows it whole.
+   * CDXC:ScreenshotMode 2026-12-20 WHY: masking the already cut title left the start of a value the cut split
+   * (`alice@…`) readable (Astra review).
    */
   realTitle?: string;
 };

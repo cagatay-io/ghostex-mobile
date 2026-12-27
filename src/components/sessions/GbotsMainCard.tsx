@@ -315,12 +315,8 @@ export function GbotsMainCard({
       {line.length > 0 ? <Text style={styles.line}>{line}</Text> : null}
       {rows.map(([name, state]) => (
         <View key={name} style={styles.botRow}>
-          <Text style={styles.botName} numberOfLines={1}>
-            {name}
-          </Text>
-          <Text style={styles.botState} numberOfLines={1}>
-            {state}
-          </Text>
+          <Text style={styles.botName}>{name}</Text>
+          <Text style={styles.botState}>{state}</Text>
         </View>
       ))}
       <View style={styles.buttons}>{buttons}</View>
@@ -484,9 +480,9 @@ const mainInkStyles = inkStyleSheets((ink) =>
     },
     title: { color: ink.text, fontSize: 15, fontWeight: '600' },
     line: { color: ink.muted, fontSize: 14, lineHeight: 19 },
-    botRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    botName: { flex: 1, color: ink.text, fontSize: 14 },
-    botState: { color: ink.muted, fontSize: 13 },
+    botRow: { gap: 1, marginTop: 2 },
+    botName: { color: ink.text, fontSize: 14 },
+    botState: { color: ink.muted, fontSize: 13, lineHeight: 18 },
     buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
     button: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 9, backgroundColor: inkWash(ink, 0.08) },
     buttonPrimary: { backgroundColor: ink.text },

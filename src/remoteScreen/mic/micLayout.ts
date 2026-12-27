@@ -1,6 +1,6 @@
 /** Line height of the line under the Voice panel's title (`MicHoldBar` styles `sub`). */
 export const MIC_SUBTITLE_LINE_HEIGHT = 18;
-/** The line under the title shows at most this many lines. */
+/** The line under the title always keeps room for this many lines; longer words take more. */
 export const MIC_SUBTITLE_LINES = 2;
 
 /**

@@ -16,7 +16,7 @@
  */
 
 import { useRef, type ReactNode } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Modal from '../../../components/common/AppModal';
@@ -30,10 +30,14 @@ import { useHoldAutoReload } from '../../../updates/reloadRestore';
 import { Glyph } from './icons';
 import { PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
 
+const TITLE_LINE = 20;
+
 export type SheetProps = {
   visible: boolean;
   onClose: () => void;
   title?: string;
+  /** The title is a question to answer: it takes the lines it needs, and scrolls past six. */
+  wholeTitle?: boolean;
   /** Shows a back arrow before the title (a nested page). */
   onBack?: () => void;
   /** Controls on the right of the title row. */
@@ -75,7 +79,8 @@ export function Sheet(props: SheetProps) {
   // What the panel shows: the live props, then the last ones while it slides away.
   const lastProps = useRef(props);
   if (visible) lastProps.current = props;
-  const { title, onBack, accessory, subtitle, children, backdrop, maxHeight = '80%' } = lastProps.current;
+  const { title, wholeTitle, onBack, accessory, subtitle, children, backdrop, maxHeight = '80%' } = lastProps.current;
+  const { fontScale } = useWindowDimensions();
   const drag = useGrabberDrag(visible, onClose);
   return (
     <Modal
@@ -128,9 +133,19 @@ export function Sheet(props: SheetProps) {
                   <Glyph name="chevron-left" size={18} color={P.primary} />
                 </Pressable>
               ) : null}
-              <Text style={styles.title} numberOfLines={1}>
-                {title ?? ''}
-              </Text>
+              {wholeTitle === true ? (
+                <ScrollView
+                  style={[styles.wholeTitle, { maxHeight: 6 * TITLE_LINE * fontScale }]}
+                  alwaysBounceVertical={false}
+                  keyboardShouldPersistTaps="handled"
+                >
+                  <Text style={styles.titleText}>{title ?? ''}</Text>
+                </ScrollView>
+              ) : (
+                <Text style={[styles.titleText, styles.title]} numberOfLines={1}>
+                  {title ?? ''}
+                </Text>
+              )}
               {accessory}
             </View>
           ) : null}
@@ -176,7 +191,9 @@ const useStyles = themedStyles((P) => ({
     minHeight: 32,
   },
   back: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
-  title: { flex: 1, color: P.foreground, fontSize: 15, fontWeight: '600' },
+  titleText: { color: P.foreground, fontSize: 15, lineHeight: TITLE_LINE, fontWeight: '600' },
+  title: { flex: 1 },
+  wholeTitle: { flex: 1 },
   /** The pill sheets' muted detail line (`AgentPanels.tsx` `MenuMeta`'s look), tucked under the title. */
   subtitle: { color: P.cardMuted, fontSize: PROSE_SIZE, paddingHorizontal: 16, marginTop: -4, paddingBottom: 8 },
 }));

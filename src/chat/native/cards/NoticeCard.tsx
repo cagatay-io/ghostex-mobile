@@ -386,12 +386,11 @@ export function NoticeCard({
           : null}
         {shownChoices.map((choice, index) => (
           <View key={`${num(choice, 'index') ?? index}`} style={choiceStyle}>
-            {/* CDXC:SessionChat 2026-09-26 DECISION: User: a notice card's choice must never wrap onto 2 lines; truncate it with "..." and show the whole label on hover. The phone has no hover, so pressing and holding shows it. SEE-ALSO: apps/desktop/src/app/native_chat/notice.rs */}
+            {/* CDXC:SessionChat 2026-12-27 DECISION: On the phone a notice card's choice wraps and is never cut: the user picked "An agent's own question" from pictures of cut off text, knowing they had asked for one line. Supersedes their 2026-09-26 "must never wrap onto 2 lines" for the phone; the desktop keeps it, with the whole label on hover. SEE-ALSO: apps/desktop/src/app/native_chat/notice.rs */}
             <ChoiceRow
               label={str(choice, collapsed ? 'collapsedLabel' : 'label')}
               selected={false}
               dense={collapsed}
-              singleLine
               disabled={busy}
               onPress={guard.press(() => dispatch({ type: 'answer', answer: asJson(obj(choice)?.answer) }))}
             />
@@ -999,8 +998,8 @@ function useDialogInput(dialog: Record<string, unknown> | null): DialogInput {
 
 /**
  * One numbered row of a live terminal dialog (option D, `dialog_rows.rs` in the chat core; desktop `dialog_choice`): the
- * question card's row sizes with the number at the start, filled on the row the terminal highlights, the name on one line
- * (whole while held), a muted suffix and detail, and the row's stats at the end. A row without a number is "More".
+ * question card's row sizes with the number at the start, filled on the row the terminal highlights, the whole name,
+ * a muted suffix and detail, and the row's stats at the end. A row without a number is "More".
  */
 function DialogChoiceRow({
   choice,
@@ -1015,7 +1014,6 @@ function DialogChoiceRow({
 }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
-  const [revealed, setRevealed] = useState(false);
   const highlighted = choice.highlighted === true;
   const number = num(choice, 'number');
   const suffix = str(choice, 'suffix');
@@ -1028,12 +1026,7 @@ function DialogChoiceRow({
       accessibilityState={{ selected: highlighted, disabled: disabled === true }}
       disabled={disabled === true}
       onPress={onPress}
-      onPressIn={ANSWER_TOUCH.onPressIn}
-      onLongPress={() => setRevealed(true)}
-      onPressOut={(event) => {
-        ANSWER_TOUCH.onPressOut(event);
-        setRevealed(false);
-      }}
+      {...ANSWER_TOUCH}
       style={({ pressed }) => [
         styles.dialogRow,
         P.light && { backgroundColor: P.background },
@@ -1049,10 +1042,7 @@ function DialogChoiceRow({
       </View>
       <View style={styles.dialogRowText}>
         <View style={styles.dialogRowTitleLine}>
-          <Text
-            style={[styles.dialogRowTitle, regularLabel && styles.dialogRowTitleRegular]}
-            {...(revealed ? {} : { numberOfLines: 1, ellipsizeMode: 'tail' as const })}
-          >
+          <Text style={[styles.dialogRowTitle, regularLabel && styles.dialogRowTitleRegular]}>
             {str(choice, 'title')}
           </Text>
           {suffix.length > 0 ? <Text style={styles.dialogRowSuffix}>{suffix}</Text> : null}

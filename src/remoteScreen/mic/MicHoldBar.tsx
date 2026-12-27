@@ -38,7 +38,7 @@ import {
   MicWaveform,
 } from './MicWaveform';
 import { computerHearing } from './micHearingModel';
-import { MIC_SUBTITLE_LINE_HEIGHT, MIC_SUBTITLE_LINES, micSubtitleHeight } from './micLayout';
+import { MIC_SUBTITLE_LINE_HEIGHT, micSubtitleHeight } from './micLayout';
 import { formatMicElapsed, isMacPlatform, type MicComputerPlatform, type MicShortcut } from './micShortcutsModel';
 import { PTT_RETENTION, type RemoteScreenMicDriverInfo } from './types';
 import type { UseRemoteScreenMicResult } from './useRemoteScreenMic';
@@ -122,6 +122,9 @@ export function MicHoldBar({
   const styles = useMemo(() => createStyles(appearance), [appearance]);
   const { fontScale } = useWindowDimensions();
   const subtitleHeight = micSubtitleHeight(Math.min(fontScale, REMOTE_SCREEN_LAYOUT.labelMaxScale));
+  // The words are never cut, so a long computer name can take a third line. The room it took stays: only the first such
+  // words move the talk pad (`micLayout.ts`), never the ones that come and go while you talk.
+  const [head, setHead] = useState({ height: 0, width: 0 });
   const fg55 = viewerFg55(appearance);
   const fg74 = viewerFg74(appearance);
 
@@ -452,14 +455,20 @@ export function MicHoldBar({
 
   return (
     <View testID={testID} style={styles.root}>
-      <View style={styles.head}>
-        <Text testID="mic-title" style={[styles.title, talking && styles.titleRed]} numberOfLines={1}>
+      <View
+        style={[styles.head, { minHeight: head.height }]}
+        onLayout={(event) => {
+          const { width, height } = event.nativeEvent.layout;
+          if (width !== head.width) setHead({ width, height: 0 });
+          else if (height > head.height) setHead({ width, height });
+        }}
+      >
+        <Text testID="mic-title" style={[styles.title, talking && styles.titleRed]}>
           {titleText}
         </Text>
         <Text
           testID="mic-subtitle"
-          style={[styles.sub, { height: subtitleHeight }]}
-          numberOfLines={MIC_SUBTITLE_LINES}
+          style={[styles.sub, { minHeight: subtitleHeight }]}
           maxFontSizeMultiplier={REMOTE_SCREEN_LAYOUT.labelMaxScale}
         >
           {subtitleText}
