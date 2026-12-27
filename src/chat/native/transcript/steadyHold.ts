@@ -8,6 +8,12 @@
  * (`GhostexSelectionMenuView.kt`), and this is the same distance for the holds it leaves to JS. Only
  * the hold is refused: a tap that drifts a little still opens the link. React Native's distance is
  * one number for the whole app, so it is not changed here.
+ *
+ * CDXC:SessionChat 2026-12-27 WHY: the message's own hold (`messageSelection.tsx`) asks here too. When a
+ * scroll starts, react-native-gesture-handler stops passing the touch down and cancels each view through
+ * `onTouchEvent` alone. A `TextView` listens there, but Android's message view times its hold in
+ * `dispatchTouchEvent`, so a hold that began beside words (an empty table cell, a code block's top line,
+ * a gap) still opened the menu in the middle of the scroll (issue 1921). React hears of that cancel.
  */
 import type { GestureResponderEvent } from 'react-native';
 
@@ -28,6 +34,24 @@ function touchMoved(event: GestureResponderEvent): void {
   const { identifier, pageX, pageY } = event.nativeEvent;
   if (landed === null || identifier !== landed.id) return;
   if (Math.abs(pageX - landed.x) > HOLD_DRIFT || Math.abs(pageY - landed.y) > HOLD_DRIFT) drifted = true;
+}
+
+/** The finger lifted, or a scroll took the touch over: a hold that answers after this is late. */
+function touchOver(): void {
+  drifted = true;
+}
+
+/** The touch props of the native view that times a message's own hold, which `heldStill` then judges. */
+export const MESSAGE_TOUCH = {
+  onTouchStart: touchStarted,
+  onTouchMove: touchMoved,
+  onTouchEnd: touchOver,
+  onTouchCancel: touchOver,
+};
+
+/** Whether the finger is still down where it landed. */
+export function heldStill(): boolean {
+  return !drifted;
 }
 
 export function steadyHold(run: () => void) {
