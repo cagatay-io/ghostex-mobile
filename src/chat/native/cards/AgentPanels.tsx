@@ -93,10 +93,10 @@ export function TaskRow({ row }: { row: unknown }) {
           <Glyph name="circle-dashed" size={13} color={P.muted} />
         )}
       </View>
-      <Text style={[styles.taskSubject, group === 'completed' && styles.taskDone]} numberOfLines={1}>
-        {str(row, 'subject')}
-      </Text>
-      {blocked.length > 0 ? <Text style={styles.blocked}>{blocked}</Text> : null}
+      <View style={styles.taskWords}>
+        <Text style={[styles.taskSubject, group === 'completed' && styles.taskDone]}>{str(row, 'subject')}</Text>
+        {blocked.length > 0 ? <Text style={styles.blocked}>{blocked}</Text> : null}
+      </View>
     </View>
   );
 }
@@ -613,19 +613,22 @@ const useStyles = themedStyles((P) => ({
   rows: {
     gap: 6,
   },
+  /** A subject takes the lines it needs, what it waits for under it; the marker stays on its first line. */
   taskRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 8,
+    paddingVertical: 2,
   },
+  taskWords: { flex: 1, minWidth: 0, gap: 1 },
   taskMarker: {
     width: 13,
     height: 13,
+    marginTop: 3,
     alignItems: 'center',
     justifyContent: 'center',
   },
   taskSubject: {
-    flexShrink: 1,
     color: P.prose,
     fontSize: PROSE_SIZE,
   },

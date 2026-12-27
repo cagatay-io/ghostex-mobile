@@ -50,12 +50,12 @@ export function ErrorCard({ card, actions }: { card: ErrorCardValue; actions?: R
         <View style={styles.tile}>
           <Glyph name={wait ? 'alert-triangle' : 'alert-circle'} size={SINGLE_LINE_CARD.tile.glyphSize} color={color} />
         </View>
-        <Text style={[SINGLE_LINE_TITLE, styles.title, { color: theme.foreground }]} numberOfLines={1}>
-          {card.title}
-        </Text>
-        {card.chip.length > 0 ? (
-          <SingleLinePill icon={wait ? 'clock' : 'alert-triangle'} label={card.chip} color={theme.muted} />
-        ) : null}
+        <View style={styles.words}>
+          <Text style={[SINGLE_LINE_TITLE, { color: theme.foreground }]}>{card.title}</Text>
+          {card.chip.length > 0 ? (
+            <SingleLinePill icon={wait ? 'clock' : 'alert-triangle'} label={card.chip} color={theme.muted} />
+          ) : null}
+        </View>
       </Pressable>
       {shown ? (
         <View style={[styles.opened, singleLineOpenBody(theme)]}>
@@ -73,11 +73,13 @@ export function ErrorCard({ card, actions }: { card: ErrorCardValue; actions?: R
 
 const styles = StyleSheet.create({
   card: { width: '100%', minWidth: 0 },
+  // The one-line cards' height while the message fits on a line; a longer one is never cut, its chip under it.
   row: {
-    height: SINGLE_LINE_HEADER_HEIGHT,
+    minHeight: SINGLE_LINE_HEADER_HEIGHT,
     paddingHorizontal: SINGLE_LINE_CARD.paddingX,
+    paddingVertical: (SINGLE_LINE_HEADER_HEIGHT - SINGLE_LINE_CARD.tile.size) / 2,
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 10,
   },
   tile: {
@@ -87,7 +89,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  title: { flex: 1, minWidth: 0 },
+  words: { flex: 1, minWidth: 0, gap: 6, alignItems: 'flex-start', paddingTop: 1 },
   opened: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, gap: 8 },
   detail: { fontSize: 13, lineHeight: 19.6 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

@@ -32,11 +32,11 @@ export function VoiceStopCard() {
 
   const names = (choice: VoiceStopChoice) => (
     <View style={styles.names}>
-      <Text style={styles.name} numberOfLines={one ? 2 : 1}>
+      <Text style={styles.name}>
         <Masked text={choice.title} chat />
       </Text>
       {choice.detail.length > 0 ? (
-        <Text style={styles.detail} numberOfLines={1}>
+        <Text style={styles.detail}>
           <Masked text={choice.detail} />
         </Text>
       ) : null}
@@ -108,9 +108,9 @@ const createStyles = (appearance: Appearance) =>
       gap: 10,
     },
     title: { color: appearance.foreground, fontSize: 16, fontWeight: '700' },
-    // Three and a half rows, so a longer list shows that it goes on.
-    choices: { maxHeight: 182, flexGrow: 0 },
-    choicesContent: { gap: 6 },
+    // Three and a half chats with their names on two lines, so a longer list shows that it goes on.
+    choices: { maxHeight: 320, flexGrow: 0 },
+    choicesContent: { gap: 14 },
     choice: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 46 },
     names: { flex: 1, gap: 2 },
     name: { color: appearance.foreground, fontSize: 16 },

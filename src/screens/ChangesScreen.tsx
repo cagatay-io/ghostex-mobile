@@ -53,6 +53,7 @@ import {
   repoCount,
   repoIndexOf,
   ROW_HEIGHTS,
+  rowHeight,
   rowOffsets,
   sliceSegments,
   withoutTestFiles,
@@ -882,14 +883,29 @@ export function ChangesView({ machineId, projectId, projectName, navigation, con
     () => (data === null || columns === 0 ? [] : buildRows(data, listOpen, folded, columns, selected)),
     [columns, data, listOpen, folded, selected],
   );
-  const offsets = useMemo(() => rowOffsets(rows), [rows]);
+  const [drawnHeights, setDrawnHeights] = useState<ReadonlyMap<string, number>>(() => new Map());
+  /** Rows are drawn several at a time: their heights go in together, on the next frame. */
+  const newHeights = useRef(new Map<string, number>());
+  const measureRow = useCallback((key: string, height: number) => {
+    if (newHeights.current.size === 0) {
+      requestAnimationFrame(() => {
+        const drawn = newHeights.current;
+        newHeights.current = new Map();
+        setDrawnHeights((known) =>
+          [...drawn].every(([row, tall]) => known.get(row) === tall) ? known : new Map([...known, ...drawn]),
+        );
+      });
+    }
+    newHeights.current.set(key, height);
+  }, []);
+  const offsets = useMemo(() => rowOffsets(rows, drawnHeights), [drawnHeights, rows]);
   const getItemLayout = useCallback(
     (_: ArrayLike<ChangesRow> | null | undefined, index: number) => ({
-      length: rows[index] === undefined ? 0 : ROW_HEIGHTS[rows[index].kind],
+      length: rows[index] === undefined ? 0 : rowHeight(rows[index], drawnHeights),
       offset: offsets[index] ?? 0,
       index,
     }),
-    [offsets, rows],
+    [drawnHeights, offsets, rows],
   );
   const stickyIndices = useMemo(
     () => rows.flatMap((row, index) => (row.kind === 'file' && !row.folded ? [index] : [])),
@@ -927,14 +943,25 @@ export function ChangesView({ machineId, projectId, projectName, navigation, con
     setPendingJump(path);
   }, []);
 
+  /** The header a jump goes to, until a finger takes the list or its rows change. */
+  const landing = useRef<ChangesRow | null>(null);
   useEffect(() => {
     if (pendingJump === null || data === null) return;
     setPendingJump(null);
     const index = rows.findIndex((row) => row.kind === 'file' && data.files[row.fileIndex]?.path === pendingJump);
     if (index >= 0) {
+      landing.current = rows[index];
       listRef.current?.scrollToOffset({ offset: offsets[index], animated: !data.paged });
     }
   }, [data, offsets, pendingJump, rows]);
+
+  // The rows a jump goes past are drawn, and so measured, on its way: its header moves with them, and the jump follows.
+  useEffect(() => {
+    if (landing.current === null || data === null) return;
+    const index = rows.indexOf(landing.current);
+    if (index < 0) landing.current = null;
+    else listRef.current?.scrollToOffset({ offset: offsets[index], animated: !data.paged });
+  }, [data, offsets, rows]);
 
   /** One commit per repo with changes (`runGitShipWorkflow`), then a fresh read of the diff. */
   const commitRepos = useCallback(
@@ -1013,17 +1040,25 @@ export function ChangesView({ machineId, projectId, projectName, navigation, con
             <Pressable
               accessibilityRole="button"
               onPress={() => jumpToFile(file.path)}
+              onLayout={(event) => measureRow(item.key, event.nativeEvent.layout.height)}
               style={({ pressed }) => [styles.listItem, pressed && { backgroundColor: theme.pressed }]}
             >
-              <Text style={[styles.badge, { color: colors.badge[file.status] }]}>{STATUS_LETTER[file.status]}</Text>
-              <Text numberOfLines={1} style={styles.listName}>
-                <Masked text={fileName(file.path)} />
+              <Text style={[styles.badge, styles.firstLine, { color: colors.badge[file.status] }]}>
+                {STATUS_LETTER[file.status]}
               </Text>
-              <Text numberOfLines={1} ellipsizeMode="head" style={styles.listFolder}>
-                <Masked text={folderOf(file.path)} />
-              </Text>
-              <View style={styles.spacer} />
-              <Counts file={file} colors={colors} />
+              <View style={styles.fileTitle}>
+                <Text style={styles.listName}>
+                  <Masked text={fileName(file.path)} />
+                </Text>
+                {folderOf(file.path).length > 0 ? (
+                  <Text style={styles.fileFolder}>
+                    <Masked text={folderOf(file.path)} />
+                  </Text>
+                ) : null}
+              </View>
+              <View style={styles.firstLine}>
+                <Counts file={file} colors={colors} />
+              </View>
             </Pressable>
           );
         }
@@ -1035,6 +1070,7 @@ export function ChangesView({ machineId, projectId, projectName, navigation, con
               accessibilityState={{ expanded: !item.folded }}
               accessibilityHint={item.folded ? ChangesCopy.unfoldFile : ChangesCopy.foldFile}
               onPress={() => toggleFold(file.path)}
+              onLayout={(event) => measureRow(item.key, event.nativeEvent.layout.height)}
               style={({ pressed }) => [
                 styles.fileHeader,
                 { backgroundColor: pressed ? colors.headerPressed : colors.header, borderColor: colors.hairline },
@@ -1043,11 +1079,11 @@ export function ChangesView({ machineId, projectId, projectName, navigation, con
               <Glyph name={item.folded ? 'chevron-right' : 'chevron-down'} size={13} color={theme.muted} />
               <Text style={[styles.badge, { color: colors.badge[file.status] }]}>{STATUS_LETTER[file.status]}</Text>
               <View style={styles.fileTitle}>
-                <Text numberOfLines={1} style={styles.fileName}>
+                <Text style={styles.fileName}>
                   <Masked text={fileName(file.path)} />
                 </Text>
                 {folderOf(file.path).length > 0 ? (
-                  <Text numberOfLines={1} ellipsizeMode="head" style={styles.fileFolder}>
+                  <Text style={styles.fileFolder}>
                     <Masked text={folderOf(file.path)} />
                   </Text>
                 ) : null}
@@ -1103,7 +1139,7 @@ export function ChangesView({ machineId, projectId, projectName, navigation, con
           );
       }
     },
-    [colors, columns, copyLine, data, jumpToFile, styles, theme, toggleFold],
+    [colors, columns, copyLine, data, jumpToFile, measureRow, styles, theme, toggleFold],
   );
 
   const noticeInset =
@@ -1235,6 +1271,9 @@ export function ChangesView({ machineId, projectId, projectName, navigation, con
         renderItem={renderRow}
         stickyHeaderIndices={empty === null ? stickyIndices : undefined}
         getItemLayout={getItemLayout}
+        onScrollBeginDrag={() => {
+          landing.current = null;
+        }}
         style={listEdges.scroll}
         contentContainerStyle={[listEdges.content, { paddingBottom: bottomInset + 24 }]}
         ListEmptyComponent={empty ?? undefined}
@@ -1424,17 +1463,18 @@ const useStyles = themedStyles((t) => ({
   },
   listHeadingText: { color: t.foreground, fontSize: 14, fontWeight: '600' },
   baseText: { color: t.muted, fontSize: 12.5, flexShrink: 1, minWidth: 0 },
+  // Grows with its words; the letter and the counts stay on the name's first line.
   listItem: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 8,
     paddingLeft: 35,
     paddingRight: 14,
-    height: ROW_HEIGHTS.listItem,
+    paddingVertical: 6,
     minWidth: 0,
   },
-  listName: { color: t.foreground, fontSize: FILE_LIST_NAME_SIZE, flexShrink: 0, maxWidth: '50%' },
-  listFolder: { color: t.muted, fontSize: FILE_LIST_DETAIL_SIZE, flexShrink: 1, minWidth: 0 },
+  firstLine: { marginTop: 3 },
+  listName: { color: t.foreground, fontSize: FILE_LIST_NAME_SIZE },
   badge: { fontFamily: MONO_FONT, fontSize: 12, fontWeight: '700', width: 12, textAlign: 'center' },
   spacer: { flex: 1 },
   counts: { flexDirection: 'row', gap: 5 },
@@ -1444,7 +1484,8 @@ const useStyles = themedStyles((t) => ({
     alignItems: 'center',
     gap: 8,
     paddingHorizontal: 14,
-    height: ROW_HEIGHTS.file,
+    minHeight: ROW_HEIGHTS.file,
+    paddingVertical: 6,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },

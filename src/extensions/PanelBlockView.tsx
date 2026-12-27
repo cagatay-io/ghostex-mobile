@@ -371,7 +371,7 @@ function BasePanelRow({
   const icon = row.icon ?? (row.project !== undefined ? 'folder' : row.session !== undefined ? 'message' : undefined);
   const content = (
     <>
-      <View style={styles.slot}>
+      <View style={[styles.slot, styles.rowSlot]}>
         {dot !== null ? (
           <View style={[styles.dot, { backgroundColor: dot }]} />
         ) : (
@@ -379,31 +379,33 @@ function BasePanelRow({
         )}
       </View>
       <View style={styles.texts}>
-        <Text style={[styles.title, missing ? styles.mutedText : null]} numberOfLines={1}>
+        <Text style={[styles.rowTitle, missing ? styles.mutedText : null]}>
           <Masked text={title} />
         </Text>
         {row.subtitle !== undefined ? (
-          <Text style={styles.subtitle} numberOfLines={1}>
+          <Text style={styles.subtitle}>
             <Masked text={row.subtitle} />
           </Text>
         ) : null}
       </View>
       {row.badge !== undefined ? (
-        <View style={styles.badge}>
+        <View style={[styles.badge, styles.rowEnd]}>
           <Text style={styles.badgeText}>
             <Masked text={row.badge} />
           </Text>
         </View>
       ) : null}
       {row.trailing !== undefined ? (
-        <Text style={styles.trailing} numberOfLines={1}>
+        <Text style={[styles.trailing, styles.rowEnd]}>
           <Masked text={row.trailing} />
         </Text>
       ) : null}
     </>
   );
   if (action === undefined && !hasMenu) {
-    return <View style={[styles.row, row.subtitle !== undefined ? styles.rowTall : null]}>{content}</View>;
+    return (
+      <View style={[styles.row, styles.rowWords, row.subtitle !== undefined ? styles.rowTall : null]}>{content}</View>
+    );
   }
   return (
     <Pressable
@@ -416,6 +418,7 @@ function BasePanelRow({
       }
       style={({ pressed }) => [
         styles.row,
+        styles.rowWords,
         row.subtitle !== undefined ? styles.rowTall : null,
         pressed ? styles.rowPressed : null,
       ]}
@@ -700,8 +703,19 @@ const blockInkStyles = inkStyleSheets((ink) =>
       gap: ds(8),
       borderRadius: ds(5),
     },
+    /* A row grows with its words; the icon, the badge and the time stay on its first line. */
+    rowWords: {
+      alignItems: 'flex-start',
+      paddingVertical: (TOUCH_ROW_HEIGHT - ds(20)) / 2,
+    },
     rowTall: {
-      paddingVertical: ds(4),
+      paddingVertical: ds(7),
+    },
+    rowSlot: {
+      height: ds(20),
+    },
+    rowEnd: {
+      marginTop: ds(2),
     },
     rowPressed: {
       backgroundColor: inkWash(ink, 0.06),
@@ -726,6 +740,13 @@ const blockInkStyles = inkStyleSheets((ink) =>
     texts: {
       flex: 1,
       minWidth: 0,
+    },
+    /* In a column over its second line: with `flex: 1` it gave up its height and the second line covered it. */
+    rowTitle: {
+      color: ink.text,
+      fontSize: ds(15.55),
+      fontWeight: '300',
+      lineHeight: ds(20),
     },
     title: {
       flex: 1,
@@ -755,6 +776,7 @@ const blockInkStyles = inkStyleSheets((ink) =>
     trailing: {
       flexShrink: 0,
       maxWidth: '40%',
+      textAlign: 'right',
       color: ink.muted,
       fontSize: ds(12.5),
       lineHeight: ds(16),

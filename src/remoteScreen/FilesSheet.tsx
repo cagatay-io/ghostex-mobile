@@ -568,15 +568,11 @@ export default function FilesSheet({
                       ) : (
                         <FileKindIcon name={entry.name} size={21} color={fg74} />
                       )}
-                      <Text style={styles.entryName} numberOfLines={1} ellipsizeMode="tail">
-                        {entry.name}
-                      </Text>
+                      <Text style={styles.entryName}>{entry.name}</Text>
                       {entry.dir ? (
                         <RemoteScreenIcon name="chevron-right" size={16} color={fg55} strokeWidth={2.2} />
                       ) : (
-                        <Text style={styles.entrySize} numberOfLines={1}>
-                          {formatSharedFileSize(entry.size)}
-                        </Text>
+                        <Text style={styles.entrySize}>{formatSharedFileSize(entry.size)}</Text>
                       )}
                     </Pressable>
                   </Fragment>
@@ -1111,17 +1107,18 @@ const createStyles = (appearance: Appearance) => {
       backgroundColor: appearance.border,
       marginLeft: 46,
     },
+    // A long name takes more lines; the icon and the size stay on its first.
     entryRow: {
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'flex-start',
       gap: 12,
       minHeight: 50,
-      paddingVertical: 8,
+      paddingVertical: 14,
       paddingHorizontal: 14,
     },
     entryRowLandscape: {
       minHeight: 42,
-      paddingVertical: 4,
+      paddingVertical: 10,
       paddingHorizontal: 12,
     },
     rowPressed: {
@@ -1136,6 +1133,7 @@ const createStyles = (appearance: Appearance) => {
       fontWeight: '500',
     },
     entrySize: {
+      marginTop: 1,
       color: fg74,
       fontSize: 13,
       lineHeight: 18,
