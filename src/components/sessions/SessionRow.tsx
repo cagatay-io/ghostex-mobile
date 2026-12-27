@@ -34,7 +34,6 @@ import {
   isWorker,
   showsWorkerWorkingDot,
   type CoordinatorBadge,
-  type FoldedStatus,
   type RowNesting,
 } from '../../contract/coordinatorTree';
 import type { MachineFoldInfo } from '../../contract/grouping';
@@ -130,7 +129,7 @@ const CHEVRON_EXTRA = 17;
  *
  * CDXC:SessionSleep 2026-11-27 DECISION: User: "I really want users to not worry about "sleeping"". A Native chat whose idle agent Ghostex stopped looks like any idle chat, as on the desktop (apps/desktop/src/app/gx_store/sidebar_snapshot.rs).
  */
-function looksAsleep(session: GhostexSession): boolean {
+export function looksAsleep(session: GhostexSession): boolean {
   return session.isSleeping && session.nonCliMode !== true;
 }
 
@@ -158,7 +157,7 @@ export function useRowLabelClock(session: GhostexSession): number {
  * row's opacity dips three times over three seconds, driven natively. Resting
  * progress is 1, which reads as full opacity.
  */
-function useCompletionFlash(session: GhostexSession): Animated.AnimatedInterpolation<number> {
+export function useCompletionFlash(session: GhostexSession): Animated.AnimatedInterpolation<number> {
   const progress = useRef(new Animated.Value(1)).current;
   const opacity = useMemo(
     () =>
@@ -198,7 +197,7 @@ const RENAME_SHAKE_STEP_MS = 60;
  * name the agent reports came back). A row that first appears with an old failure stays still.
  * SEE-ALSO: `title_with_rename_shake` in apps/desktop/src/app/native_sidebar/sessions.rs.
  */
-function useRenameShake(session: GhostexSession): Animated.Value {
+export function useRenameShake(session: GhostexSession): Animated.Value {
   const offset = useRef(new Animated.Value(0)).current;
   const previousFailedAt = useRef<string | null>(null);
   useEffect(() => {
@@ -226,7 +225,7 @@ function useRenameShake(session: GhostexSession): Animated.Value {
  * apps/desktop/src/app/native_sidebar/status.rs `activity_indicator`: one dot
  * centered in a 19x16 slot.
  */
-function ActivityDot({ kind }: { kind: 'approval' | 'failed' | 'working' | 'attention' | 'backgroundWork' }) {
+export function ActivityDot({ kind }: { kind: 'approval' | 'failed' | 'working' | 'attention' | 'backgroundWork' }) {
   return (
     <View style={styles.indicatorSlot}>
       <View
@@ -308,7 +307,7 @@ function ThreadConnector({
  * native_sidebar/agentbox.rs `agentbox_badge`: where a box session's agent runs, the provider's glyph
  * (a box for local Docker, a server for a remote Docker host, else a cloud) and its label.
  */
-function AgentboxBadge({ agentbox }: { agentbox: NonNullable<GhostexSession['agentbox']> }) {
+export function AgentboxBadge({ agentbox }: { agentbox: NonNullable<GhostexSession['agentbox']> }) {
   const ink = useSidebarInk();
   const label = agentbox.providerLabel.trim().length > 0 ? agentbox.providerLabel : agentbox.provider;
   const shownLabel = useWasmMaskedText(label);
@@ -347,7 +346,7 @@ export function WorktreeBadge({ label }: { label: string }) {
  * apps/desktop/src/app/voice_agent/sidebar_badge.rs: a small green headset on the row of the session
  * a voice call is about, while the call connects or runs (the phone's own call, src/voice/).
  */
-function VoiceCallBadge() {
+export function VoiceCallBadge() {
   return (
     <View accessible accessibilityLabel="Voice call about this session">
       <HeadsetGlyph size={ds(12)} color="#4ADE80" />
@@ -360,7 +359,7 @@ function VoiceCallBadge() {
  * question dot in the same 19x16 slot as every other indicator. CDXC:SessionStatus 2026-10-23 DECISION:
  * User: "also 1 more thing if there's question + working or question + done then show those 2 dots overlapping like we show it at the bottom of the space button". While the session is also working (orange) or done (blue), the pair overlaps through StatusDotStack, with a ring in the row's surface between them; the pair is centered in the slot. Since 2026-11-20 the pink dot is in front and the other behind it (sessionStatus.ts `statusStackColors`: the most urgent dot in front).
  */
-function QuestionIndicator({ activity, ringColor }: { activity: string; ringColor: string }) {
+export function QuestionIndicator({ activity, ringColor }: { activity: string; ringColor: string }) {
   const pair = activity === 'working' || activity === 'attention';
   return (
     <View style={styles.indicatorSlot}>
@@ -392,7 +391,7 @@ function sessionRowHeight(linesUnder: number): number {
 
 /** CDXC:SessionLinks 2026-12-22 DECISION: Coordinator links are off by default and
  * follow the computer's Sidebar flag (supersedes Q5597's unconditional badge hiding). */
-function rowLinks(
+export function rowLinks(
   session: GhostexSession,
   display: SessionLinksDisplay,
   showSuggestedBadge = true,

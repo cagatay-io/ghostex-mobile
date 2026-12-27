@@ -307,6 +307,15 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   // Sessions (formerly Sidebar & Sessions)
   {
     page: 'sessionsList',
+    section: 'settings:sessions-list:page',
+    group: 'Look',
+    title: 'Sessions page',
+    description: "The open Space's name on top, or every Space as an icon in a row.",
+    options: ['One title', 'Icon row'],
+    keywords: ['look', 'layout', 'header', 'spaces', 'swipe', 'classic'],
+  },
+  {
+    page: 'sessionsList',
     section: 'settings:sessions-list:sidebar',
     group: 'Layout',
     formerGroup: 'Sidebar',

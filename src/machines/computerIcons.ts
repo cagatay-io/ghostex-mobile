@@ -327,7 +327,10 @@ export function useComputerTabIcon(machineId: string): ComputerLook | undefined 
   });
 }
 
-/** The look at the end of a session row on that computer: only while more than one computer is connected. */
+/**
+ * The look a session row names its computer with: only while more than one computer is connected. The Sessions page's
+ * project list shows it only for a chat on another computer than its project's others (ChatRow.tsx).
+ */
 export function useSessionComputerIcon(machineId: string | undefined): ComputerLook | null {
   return useComputerIconsStore((state) => {
     if (machineId === undefined || state.connected.length < 2) return null;

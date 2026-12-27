@@ -9,13 +9,14 @@
  * the machine's projects.
  *
  * CDXC:Spaces 2026-11-12 DECISION: User: the phone's Space chips match the desktop's Spaces row:
- * icon-only tiles (no names), bigger icons, the desktop's tile style and order. Each tile is a
- * rounded square with a hairline outline and no fill, the Space's icon in the Space's own color
- * (the Gray Space in the list's muted ink, like the desktop's header grey), and the selected tile
- * is filled and outlined (dark: white at 12% and 16%; light: a raised white tile). The tiles share
- * the row's whole width as the desktop's do; when they cannot fit at their minimum width the row
- * scrolls instead. With no names on the tiles, a long press opens the Space's menu, titled with its
- * name, and each tile's accessibility label carries the name.
+ * icon-only tiles (no names), bigger icons, the desktop's order. Each tile holds the Space's icon in the Space's own
+ * color (the Gray Space in the list's muted ink, like the desktop's header grey). With no names on the tiles, a long
+ * press opens the Space's menu, titled with its name, and each tile's accessibility label carries the name.
+ *
+ * CDXC:Spaces 2026-12-27 DECISION: The user asked to keep this row as a choice of the Sessions page (Settings ›
+ * Sessions, "Icon row"; the other is SpacesTitle.tsx) in "the cleaned-up version, the one you showed me cleaned up":
+ * no outline round every tile, a fill only behind the open Space's, tiles of one width that scroll when they do not
+ * fit. This supersedes the outlined tiles that shared the row's whole width.
  *
  * Each tile shows the status of the sessions it holds with the desktop Space's one dot, the most
  * urgent state's colour (TileCornerDot; selectors.rs, CDXC:Spaces 2026-11-20 in grouping.ts), a
@@ -198,7 +199,6 @@ export default function SpaceTabs({
         const joinedStart =
           item.joinedWorkspaceName !== undefined && items[index - 1]?.joinedWorkspaceName === undefined;
         const star = item.spaceId === ACTIVE_SPACE_ID;
-        const Icon = COMMAND_ICONS[item.icon] ?? COMMAND_ICONS.stack;
         const sessionCounts = countsBySpaceId[item.spaceId];
         // The Space being shown has its sessions on screen, so only the other tiles carry a status dot (desktop `assemble.rs`).
         const counts = sessionCounts === undefined || selected ? undefined : sessionCounts;
@@ -228,20 +228,7 @@ export default function SpaceTabs({
             ]}
           >
             <View style={hasStatus ? styles.iconWithStatus : null}>
-              {star ? (
-                <StarGlyph size={SPACE_ICON_SIZE} color={ACTIVE_SPACE_COLOR} filled />
-              ) : (
-                <SpaceGlyph
-                  item={item}
-                  fallback={
-                    item.icon === SPACE_COLOR_TILE_ICON ? (
-                      <SpaceColorTile size={SPACE_LOGO_SIZE} color={spaceIconColor(item.color, ink)} />
-                    ) : (
-                      <Icon size={SPACE_ICON_SIZE} color={spaceIconColor(item.color, ink)} />
-                    )
-                  }
-                />
-              )}
+              <SpaceIcon item={item} size={SPACE_ICON_SIZE} />
             </View>
             {hasStatus ? (
               <TileCornerDot
@@ -265,6 +252,26 @@ export default function SpaceTabs({
   );
 }
 
+/** The plane of the Autopilot list. */
+export function AutopilotGlyph({ size, color }: { size: number; color: string }): ReactElement {
+  const Icon = COMMAND_ICONS.plane ?? COMMAND_ICONS.stack;
+  return <Icon size={size} color={color} />;
+}
+
+/** A Space as its tile and its row in the sheet draw it: the star, its project's icon or logo, else its own icon. */
+export function SpaceIcon({ item, size }: { item: SpaceRowItem; size: number }): ReactElement {
+  const ink = useSidebarInk();
+  if (item.spaceId === ACTIVE_SPACE_ID) return <StarGlyph size={size} color={ACTIVE_SPACE_COLOR} filled />;
+  const Icon = COMMAND_ICONS[item.icon] ?? COMMAND_ICONS.stack;
+  const color = spaceIconColor(item.color, ink);
+  return (
+    <SpaceGlyph
+      item={item}
+      fallback={item.icon === SPACE_COLOR_TILE_ICON ? <SpaceColorTile size={SPACE_LOGO_SIZE} color={color} /> : <Icon size={size} color={color} />}
+    />
+  );
+}
+
 /** The Autopilot tile: a Space tile with the plane (the desktop rail's Autopilot icon), selected while it is shown. */
 function AutopilotTile({
   autopilot,
@@ -275,7 +282,6 @@ function AutopilotTile({
   styles: ReturnType<typeof spaceStyles>;
   ink: SidebarInk;
 }): ReactElement {
-  const Icon = COMMAND_ICONS.plane ?? COMMAND_ICONS.stack;
   // Like a Space tile, its dot shows only while its rows are not on screen.
   const hasStatus = !autopilot.shown && tileStatusColor(autopilot.counts) !== null;
   const name = SessionCopy.autopilotKindLabel;
@@ -293,7 +299,7 @@ function AutopilotTile({
       ]}
     >
       <View style={hasStatus ? styles.iconWithStatus : null}>
-        <Icon size={SPACE_ICON_SIZE} color={ink.muted} />
+        <AutopilotGlyph size={SPACE_ICON_SIZE} color={ink.muted} />
       </View>
       {hasStatus ? (
         <TileCornerDot
@@ -310,7 +316,7 @@ function AutopilotTile({
  * Tile height, and with it the row's: fixed so content cannot resize it. The desktop's 28pt tile
  * and 16pt icon, grown for a finger.
  */
-export const SPACE_CHIP_HEIGHT = 34;
+export const SPACE_CHIP_HEIGHT = 40;
 const SPACE_ICON_SIZE = 20;
 /** The logo's side, a little larger than the desktop tile's 20pt logo (native_sidebar/space_drag.rs). */
 const SPACE_LOGO_SIZE = 22;
@@ -336,8 +342,8 @@ const logoStyles = StyleSheet.create({
   logo: { width: SPACE_LOGO_SIZE, height: SPACE_LOGO_SIZE, borderRadius: 4 },
 });
 
-/** The narrowest a tile gets before the row scrolls instead (the desktop's 28, grown with the tile). */
-const SPACE_TILE_MIN_WIDTH = 40;
+/** A tile's width: with more of them than fit, the row scrolls. */
+const SPACE_TILE_WIDTH = 42;
 
 const spaceStyles = inkStyleSheets((ink) =>
   StyleSheet.create({
@@ -348,43 +354,30 @@ const spaceStyles = inkStyleSheets((ink) =>
      * by definition, so it says so and opts out of shrinking.
      */
     scroll: {
-      marginTop: 6,
+      marginTop: 2,
       height: SPACE_CHIP_HEIGHT,
       flexGrow: 0,
       flexShrink: 0,
     },
-    /** At least the row's width, so the tiles stretch across it; wider, and the row scrolls. */
     row: {
-      flexGrow: 1,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
+      gap: 2,
     },
     tile: {
-      flexGrow: 1,
-      flexBasis: SPACE_TILE_MIN_WIDTH,
-      minWidth: SPACE_TILE_MIN_WIDTH,
+      width: SPACE_TILE_WIDTH,
       height: SPACE_CHIP_HEIGHT,
       alignItems: 'center',
       justifyContent: 'center',
-      borderRadius: 8,
-      borderWidth: GhostexStrokeWidth,
-      borderColor: ink.light ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.08)',
+      borderRadius: 12,
     },
     /** selectors.rs `space_tile_selected_colors`. */
     tileSelected: ink.light
       ? {
-          backgroundColor: '#FFFFFF',
-          borderColor: 'rgba(0,0,0,0.16)',
-          shadowColor: '#000000',
-          shadowOpacity: 0.08,
-          shadowRadius: 2,
-          shadowOffset: { width: 0, height: 1 },
-          elevation: 1,
+          backgroundColor: 'rgba(0,0,0,0.08)',
         }
       : {
           backgroundColor: 'rgba(255,255,255,0.12)',
-          borderColor: 'rgba(255,255,255,0.16)',
         },
     tilePressed: {
       backgroundColor: ink.light ? 'rgba(38,38,38,0.08)' : 'rgba(200,205,213,0.08)',

@@ -18,7 +18,8 @@ import { projectFolderLabels } from '../../screens/sessions-screen/sidebar-menus
 import { FoldersGlyph } from '../../session-menu/glyphs';
 import { useCollapseStore } from './collapseStore';
 import { FolderGlyph, StarGlyph } from './icons';
-import { ds, inkStyleSheets, inkWash, ROW_RADIUS, TOUCH_ROW_HEIGHT, useSidebarInk } from './rows';
+import { CHAT_ROW_HEIGHT, LIST_GAP, LIST_ICON, LIST_MARGIN } from './ChatRow';
+import { inkStyleSheets, inkWash, useSidebarInk } from './rows';
 
 /** The extra folders the header's chip and rows list; empty for a one-folder project. */
 function extraFoldersOf(header: ProjectHeaderItem): readonly string[] {
@@ -58,7 +59,7 @@ export function ProjectFoldersChip({
       accessibilityRole="button"
       accessibilityLabel={shown ? 'Hide folders' : 'Show folders'}
       accessibilityState={{ expanded: shown }}
-      hitSlop={{ top: ds(10), bottom: ds(10), left: ds(4), right: ds(4) }}
+      hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
       onPress={() => {
         const collapse = useCollapseStore.getState();
         if (header.collapsed) collapse.openProjectFolders(machineId, header.projectKey);
@@ -66,7 +67,7 @@ export function ProjectFoldersChip({
       }}
       style={({ pressed }) => [styles.chip, shown ? styles.chipOpen : null, pressed ? styles.chipPressed : null]}
     >
-      <FoldersGlyph size={ds(12)} color={ink.muted} />
+      <FoldersGlyph size={14} color={ink.muted} />
       <Text style={styles.count}>{extras.length + 1}</Text>
     </Pressable>
   );
@@ -96,7 +97,7 @@ export function ProjectFolderRows({
   if (!shown) return null;
   const folders: (string | null)[] = [null, ...extras];
   return (
-    <View style={styles.rows}>
+    <View>
       {folders.map((folder, index) => {
         const shownLabel = maskText(labels[index] ?? '');
         return (
@@ -111,9 +112,9 @@ export function ProjectFolderRows({
           >
             <View style={styles.icon}>
               {folder === null ? (
-                <StarGlyph size={ds(14)} color={ink.muted} />
+                <StarGlyph size={17} color={ink.muted} />
               ) : (
-                <FolderGlyph size={ds(14)} color={ink.muted} />
+                <FolderGlyph size={17} color={ink.muted} />
               )}
             </View>
             <Text style={styles.name} numberOfLines={1}>
@@ -134,12 +135,10 @@ const chipInkStyles = inkStyleSheets((ink) =>
       flexDirection: 'row',
       alignItems: 'center',
       flexShrink: 0,
-      gap: ds(3),
-      height: ds(18),
-      paddingHorizontal: ds(5),
-      borderRadius: ds(9),
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: ink.chipBorder,
+      gap: 4,
+      height: 22,
+      paddingHorizontal: 8,
+      borderRadius: 11,
       backgroundColor: ink.chipCard,
     },
     chipOpen: {
@@ -150,52 +149,26 @@ const chipInkStyles = inkStyleSheets((ink) =>
     },
     count: {
       color: ink.muted,
-      fontSize: ds(11),
-      lineHeight: ds(14),
+      fontSize: 13,
+      lineHeight: 18,
       fontVariant: ['tabular-nums'],
     },
   }),
 );
 
-/** A session row's geometry in a project's fold (SessionRow.tsx `inCard`: the icon 5dp in, the name 26dp in). */
+/** A chat's geometry in the project list (ChatRow.tsx): the icon on the list's margin, the name beside it. */
 const rowInkStyles = inkStyleSheets((ink) =>
   StyleSheet.create({
-    rows: {
-      paddingHorizontal: ds(3),
-    },
     row: {
-      height: TOUCH_ROW_HEIGHT,
+      minHeight: CHAT_ROW_HEIGHT.one,
       flexDirection: 'row',
       alignItems: 'center',
-      paddingLeft: ds(26),
-      paddingRight: ds(6),
-      gap: ds(6),
-      borderRadius: ds(ROW_RADIUS),
+      paddingHorizontal: LIST_MARGIN,
+      gap: LIST_GAP,
     },
-    rowPressed: {
-      backgroundColor: inkWash(ink, 0.06),
-    },
-    icon: {
-      position: 'absolute',
-      left: ds(5),
-      top: (TOUCH_ROW_HEIGHT - ds(15)) / 2,
-      width: ds(15),
-      height: ds(15),
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    name: {
-      flexShrink: 1,
-      color: ink.text,
-      fontSize: ds(15.5),
-      fontWeight: '300',
-      lineHeight: ds(20),
-    },
-    mainLabel: {
-      flexShrink: 0,
-      color: ink.muted,
-      fontSize: ds(11),
-      lineHeight: ds(14),
-    },
+    rowPressed: { backgroundColor: inkWash(ink, 0.06) },
+    icon: { width: LIST_ICON, alignItems: 'center' },
+    name: { flexShrink: 1, color: ink.text, fontSize: 17, lineHeight: 22 },
+    mainLabel: { flexShrink: 0, color: ink.muted, fontSize: 13, lineHeight: 18 },
   }),
 );

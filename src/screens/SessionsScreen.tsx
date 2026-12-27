@@ -154,7 +154,10 @@ import { agentChoicePlace, parseAgentChoiceScope, type AgentChoiceContext } from
 import { useLauncherStore } from '../components/sessions/launcherStore';
 import { expandedGroupBackground, inkWash, sidebarInk } from '../components/sessions/rows';
 import SessionSearchSheet, { type ProjectHistoryScope } from '../components/sessions/SessionSearchSheet';
-import DrawerBlockView, { type DrawerBlockActions } from './sessions-screen/DrawerBlockView';
+import { useProjectList, type ProjectListActions } from '../components/sessions/ProjectList';
+import { useLongPressHint } from '../components/sessions/longPressHint';
+import { titleProject } from '../components/sessions/projectListRows';
+import SpacesTitle, { ChatsLine } from '../components/sessions/SpacesTitle';
 import { useGbots } from './sessions-screen/use-gbots';
 import { useSearchTargets } from './sessions-screen/use-search-targets';
 import { gbotsOnIn, gbotsSpace, openedByChief, type GbotChatItem } from '../contract/gbots';
@@ -272,6 +275,8 @@ import InboxLine from './triage/InboxLine';
 import { sessionTagsOnIn } from '../sessions/sessionTagsSwitch';
 
 const NO_ENTRIES: DrawerBlock[] = [];
+/** A grey line under every chat's name in the project list (components/sessions/ChatRow.tsx). */
+const CHAT_LINES = 2;
 type Props = NativeStackScreenProps<RootStackParamList, 'Sessions'>;
 
 /** What Main Hub is, at the top of its menus (the desktop's hover card). */
@@ -834,7 +839,7 @@ export default function SessionsScreen({ navigation }: Props) {
   /*
    * The session wall: where the window has the fold's divisions (the iPhone Duo's inner display, flat or half
    * folded; the panes' rule in TerminalScreen) the list switches between rows and tiles. Folded, on other iPhones
-   * and on Android it is the list, and the stored choice waits. The classic list draws its tiles in `DrawerBlockView`,
+   * and on Android it is the list, and the stored choice waits. The classic list draws its tiles in `ProjectList`,
    * the Unified list in `useUnifiedList` (`wall`). The tiles' thumbnails are read only while the tiles are shown on
    * this screen in front (`useWallPreviews` adds the app being in the foreground), for the list that draws them.
    */
@@ -1596,7 +1601,7 @@ export default function SessionsScreen({ navigation }: Props) {
       : null,
   );
 
-  const blockActions: DrawerBlockActions = {
+  const blockActions: ProjectListActions = {
     toggleProject: (machineId, header) => collapse.toggleProject(machineId, header.projectKey),
     toggleCollection: (machineId, header) => collapse.toggleCollection(machineId, header.collectionId),
     toggleGroup: (machineId, item) => collapse.toggleGroup(machineId, item.groupCollapseKey),
@@ -1773,12 +1778,15 @@ export default function SessionsScreen({ navigation }: Props) {
   // Dark draws the hint in its light grey at 72%; light takes the text ink, since the muted ink at 72% fades into the page.
   // A computer short of disk or memory gets its notice at the bottom of the list, above the hint
   // (CDXC:Resources 2026-12-16 in src/machines/computerLoad.ts).
+  const longPressHint = useLongPressHint();
   const listFooter = (
     <>
       <ComputerLoadNotices active={isFocused} />
-      <Text style={[styles.longPressHint, listInk.light ? { color: listInk.text } : null]} numberOfLines={1}>
-        Long-press any item for more options.
-      </Text>
+      {longPressHint ? (
+        <Text style={[styles.longPressHint, listInk.light ? { color: listInk.text } : null]} numberOfLines={1}>
+          Long-press any item for more options.
+        </Text>
+      ) : null}
     </>
   );
   // The Inbox line above the bar: the last row scrolls clear of it, and the toasts stand above it.
@@ -1808,23 +1816,31 @@ export default function SessionsScreen({ navigation }: Props) {
       />
     ) : null;
 
-  const renderBlock = ({ item: block }: { item: DrawerBlock }) => (
-    <DrawerBlockView
-      block={block}
-      selectedSessionKey={selectedSessionKey}
-      appearance={sidebarAppearance}
-      rowSurface={neutralExpandedGroupSurface}
-      groupsOpacityPercent={sidebarGroupsOpacityPercent}
-      summary={inventoriesByMachineId[block.machineId]?.summary ?? null}
-      voiceCallSessionKey={voiceCallSessionKey}
-      primaryAgent={resolvePrimaryAgent}
-      // The machine notice's line above the search row says it.
-      hideStateCard={(item) => item.variant === 'failure' && machineById(block.machineId) !== null}
-      actions={blockActions}
-      tileColumns={tileColumns}
-      hideProjectIcons={hideProjectIcons && !autopilotOn}
-    />
-  );
+  /*
+   * The page's top (Settings › Sessions, `sessionsPageTop`): the open Space's name as its title, or the row of Space
+   * icons. A computer without Spaces has nothing to name, and the iPhone Duo's status band has no room for a title and a
+   * line, so both keep the icons' page.
+   */
+  const classicList = !extensionPanels.active && !gbotsShown && !gxAir && !unified.on;
+  const pageTop = useSettingsStore((state) => state.settings.sessionsPageTop);
+  const oneTitle =
+    pageTop === 'title' && classicList && machine !== null && spaceItems.length > 0 && headerPlacement.kind !== 'band';
+  const projectList = useProjectList({
+    blocks: visibleEntries.blocks,
+    oneTitle: oneTitle && !autopilotOn,
+    lines: CHAT_LINES,
+    selectedSessionKey,
+    appearance: sidebarAppearance,
+    groupsOpacityPercent: sidebarGroupsOpacityPercent,
+    summaryOf: (machineId) => inventoriesByMachineId[machineId]?.summary ?? null,
+    voiceCallSessionKey,
+    primaryAgent: resolvePrimaryAgent,
+    // The machine notice's line above the list says it.
+    hideStateCard: (machineId, item) => item.variant === 'failure' && machineById(machineId) !== null,
+    actions: blockActions,
+    tileColumns,
+    hideProjectIcons: hideProjectIcons && !autopilotOn,
+  });
 
   const moreButtonRef = useRef<ViewInstance | null>(null);
   // The header buttons without room in the band now, and those the open app menu lists: it keeps its rows while open.
@@ -2078,6 +2094,67 @@ export default function SessionsScreen({ navigation }: Props) {
   const bandTitleRoom =
     buttonsRoom + HEADER_GAP - BAND_ROW_PADDING - buttonsInRow * (HEADER_BAND_BUTTONS.size + HEADER_BAND_BUTTONS.gap);
   const titleWordShown = !inBand || (shortTitleWidth > 0 && bandTitleRoom >= shortTitleWidth);
+  const openMachineMenu = (): void => {
+    if (machine === null) return;
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    setOverlay({ kind: 'machineMenu', ctx: { machine } });
+  };
+  /** What stands at the right of the header, whichever title it has. */
+  const headerButtons = (
+    <>
+      {wallSwitchShown ? (
+        <WallSwitch view={sessionListView} appearance={sidebarAppearance} onChange={chooseListView} />
+      ) : null}
+      {/* Shown only while there is an update to take, in the side bar's poses too (CDXC:Updates 2026-11-12). */}
+      <UpdateButton onWidth={inBand ? setUpdateWidth : undefined} />
+      {modeButtons}
+      {gxAir && !inRail ? moreButton : null}
+      {inRail || !bandOverflow.shows(gbotsShown ? 'newGbot' : 'newSession') ? null : newButton}
+      {gxAir || inRail || !bandOverflow.shows('notifications') ? null : bellButton}
+      {gxAir || inRail ? null : moreButton}
+    </>
+  );
+  const noticeLine = noticeShown ? (
+    <MachineNoticeLine
+      entries={shownNotices}
+      now={noticeNow}
+      appearance={sidebarAppearance}
+      onPress={() => setOverlay({ kind: 'connections' })}
+    />
+  ) : statusLine.length > 0 && !gxAir ? (
+    <Text style={[styles.titleLine, { color: sidebarAppearance.muted }]} numberOfLines={1} ellipsizeMode="tail">
+      {statusLine}
+    </Text>
+  ) : null;
+  const workspaceTile =
+    showWorkspaceTile && selectedWorkspace !== null ? (
+      <WorkspaceTile
+        workspace={selectedWorkspace}
+        height={SPACE_CHIP_HEIGHT}
+        onSwitch={
+          workspaceSwitchTo === null
+            ? null
+            : () => selectWorkspace(machine?.id ?? '', workspaceSwitchTo.workspaceId)
+        }
+        onOpenMenu={() => {
+          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+          setWorkspaceMenuOpen(true);
+        }}
+      />
+    ) : undefined;
+  const autopilotTile =
+    autopilotStatus === null
+      ? undefined
+      : { shown: autopilotOn, counts: autopilotStatus, onPress: () => showAutopilot(!autopilotOn) };
+  const shownProject = oneTitle && !autopilotOn ? titleProject(visibleEntries.blocks) : null;
+  const computersRead = machines.filter((entry) => inventoriesByMachineId[entry.id]?.summary != null).length;
+  const projectsInSpace = (spaceId: string): string => {
+    const names = new Map((listSummary?.projects ?? []).map((project) => [project.projectId, project.name]));
+    const members = Object.values(machineSpaces.spaces).find((space) => space.spaceId === spaceId)?.memberProjectIds ?? [];
+    return members.flatMap((id) => names.get(id) ?? []).join(', ');
+  };
+  // The project list's page says it under its title; the other lists have a row for it.
+  const lineInTitle = classicList && !inBand;
   const appMenuOverflow = inBand ? bandButtons.entries.filter((entry) => appMenuKeys.includes(entry.key)) : [];
   const hasScreenArt = useHasScreenArtBackdrop(sidebarAppearance.light);
 
@@ -2094,82 +2171,94 @@ export default function SessionsScreen({ navigation }: Props) {
       edges={inRail ? [] : ['top']}
     >
       <ScreenArtBackdrop baseColor={sidebarAppearance.background} area="sidebar" lightOverride={sidebarAppearance.light} />
-      <View
-        style={[
-          styles.headerRow,
-          { overflow: 'hidden' },
-          headerPlacement.kind === 'band'
-            ? [styles.bandRow, bandRowFrame(headerPlacement.frame, SESSIONS_HEADER_HEIGHT)]
-            : null,
-        ]}
-      >
-        {hasScreenArt ? null : <HeaderBackdrop baseColor={sidebarAppearance.background} />}
-        {inBand ? (
-          <View
-            ref={shortTitleRef}
-            onLayout={onShortTitleLayout}
-            style={styles.shortTitle}
-            pointerEvents="none"
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          >
-            <Text style={styles.title} numberOfLines={1}>
-              {`${headerTitle.slice(0, 1)}…`}
-            </Text>
-          </View>
-        ) : null}
-        {/*
-          Manual refresh is pull-to-refresh on the list below, so the title has
-          the header row's leading space to itself. Long-pressing it opens the
-          selected machine's menu, the same menu a long press on its tab opens.
-        */}
-        {titleShown ? (
-          <Pressable
-            accessibilityRole="header"
-            accessibilityLabel={headerTitle}
-            accessibilityHint="Touch and hold for the machine menu"
-            onLongPress={() => {
-              if (machine === null) return;
-              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-              setOverlay({ kind: 'machineMenu', ctx: { machine } });
+      {oneTitle && machine !== null ? (
+        <View style={{ overflow: 'hidden' }}>
+          {hasScreenArt ? null : <HeaderBackdrop baseColor={sidebarAppearance.background} />}
+          <SpacesTitle
+            spaces={spaceRowOrder(spaceItems, activeProjects)}
+            selectedSpaceId={selectedSpaceId}
+            countsBySpaceId={spaceCounts}
+            // The tile of the list that shows takes it away again, as the row's does.
+            onSelect={(spaceId) => selectSpace(machine.id, spaceId)}
+            onSpaceMenu={openSpaceMenu}
+            project={shownProject}
+            onProjectMenu={() => {
+              if (shownProject !== null) blockActions.projectMenu(shownProject.machineId, shownProject.header);
             }}
-            style={styles.titlePressable}
-          >
-            {/* Beside Live Activities the status band has little room for the title: cut off there, never wrapped. */}
-            {titleWordShown ? (
-              <Text
-                style={[
-                  styles.title,
-                  gxAir && !inBand ? styles.airTitle : null,
-                  { color: sidebarAppearance.foreground },
-                ]}
-                numberOfLines={headerPlacement.kind === 'band' ? 1 : undefined}
-              >
-                {headerTitle}
-              </Text>
-            ) : null}
-          </Pressable>
-        ) : null}
-        {gbotsShown && !inRail ? (
-          <GbotsMainPill
-            status={gbotsMain.status}
-            run={gbotsMain.run}
-            onShowMain={(machineId) => selectMachine(machineId)}
-            onWidth={inBand ? setMainPillWidth : undefined}
-            room={mainPillRoom}
+            projectsIn={projectsInSpace}
+            autopilot={autopilotTile}
+            workspace={workspaceTile}
+            line={noticeLine ?? <ChatsLine blocks={visibleEntries.blocks} named={computersRead > 1} />}
+            onMenu={openMachineMenu}
+            buttons={headerButtons}
           />
-        ) : null}
-        {wallSwitchShown ? (
-          <WallSwitch view={sessionListView} appearance={sidebarAppearance} onChange={chooseListView} />
-        ) : null}
-        {/* Shown only while there is an update to take, in the side bar's poses too (CDXC:Updates 2026-11-12). */}
-        <UpdateButton onWidth={inBand ? setUpdateWidth : undefined} />
-        {modeButtons}
-        {gxAir && !inRail ? moreButton : null}
-        {inRail || !bandOverflow.shows(gbotsShown ? 'newGbot' : 'newSession') ? null : newButton}
-        {gxAir || inRail || !bandOverflow.shows('notifications') ? null : bellButton}
-        {gxAir || inRail ? null : moreButton}
-      </View>
+        </View>
+      ) : (
+        <View
+          style={[
+            styles.headerRow,
+            { overflow: 'hidden' },
+            headerPlacement.kind === 'band'
+              ? [styles.bandRow, bandRowFrame(headerPlacement.frame, SESSIONS_HEADER_HEIGHT)]
+              : null,
+          ]}
+        >
+          {hasScreenArt ? null : <HeaderBackdrop baseColor={sidebarAppearance.background} />}
+          {inBand ? (
+            <View
+              ref={shortTitleRef}
+              onLayout={onShortTitleLayout}
+              style={styles.shortTitle}
+              pointerEvents="none"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              <Text style={styles.title} numberOfLines={1}>
+                {`${headerTitle.slice(0, 1)}…`}
+              </Text>
+            </View>
+          ) : null}
+          {/*
+            Manual refresh is pull-to-refresh on the list below, so the title has
+            the header row's leading space to itself. Long-pressing it opens the
+            selected machine's menu, the same menu a long press on its tab opens.
+          */}
+          {titleShown ? (
+            <Pressable
+              accessibilityRole="header"
+              accessibilityLabel={headerTitle}
+              accessibilityHint="Touch and hold for the machine menu"
+              onLongPress={openMachineMenu}
+              style={styles.titlePressable}
+            >
+              {/* Beside Live Activities the status band has little room for the title: cut off there, never wrapped. */}
+              {titleWordShown ? (
+                <Text
+                  style={[
+                    styles.title,
+                    gxAir && !inBand ? styles.airTitle : null,
+                    { color: sidebarAppearance.foreground },
+                  ]}
+                  numberOfLines={headerPlacement.kind === 'band' ? 1 : undefined}
+                >
+                  {headerTitle}
+                </Text>
+              ) : null}
+              {lineInTitle ? noticeLine : null}
+            </Pressable>
+          ) : null}
+          {gbotsShown && !inRail ? (
+            <GbotsMainPill
+              status={gbotsMain.status}
+              run={gbotsMain.run}
+              onShowMain={(machineId) => selectMachine(machineId)}
+              onWidth={inBand ? setMainPillWidth : undefined}
+              room={mainPillRoom}
+            />
+          ) : null}
+          {headerButtons}
+        </View>
+      )}
       {tabsShown ? (
         <MachineTabs
           items={machineTabs}
@@ -2215,33 +2304,16 @@ export default function SessionsScreen({ navigation }: Props) {
           <Text style={{ color: sidebarAppearance.muted, fontSize: 13, lineHeight: 18 }}>{DemoCopy.banner}</Text>
         </View>
       ) : null}
-      {noticeShown || (statusLine.length > 0 && !gxAir) ? (
+      {noticeLine !== null && !lineInTitle ? (
         <View style={styles.statusRow}>
-          {noticeShown ? (
-            <View style={styles.statusPressable}>
-              <MachineNoticeLine
-                entries={shownNotices}
-                now={noticeNow}
-                appearance={sidebarAppearance}
-                onPress={() => setOverlay({ kind: 'connections' })}
-              />
-            </View>
-          ) : statusLine.length > 0 ? (
-            <Text
-              style={[styles.statusPressable, styles.statusLine, { color: sidebarAppearance.muted }]}
-              numberOfLines={1}
-              ellipsizeMode="tail"
-            >
-              {statusLine}
-            </Text>
-          ) : null}
+          <View style={styles.statusPressable}>{noticeLine}</View>
         </View>
       ) : null}
       {/*
         A machine with no Spaces has nothing to switch between — Other alone
         would be every project — so the row appears only once it has one.
       */}
-      {extensionPanels.active || gbotsShown || gxAir ? null : unified.on ? (
+      {extensionPanels.active || gbotsShown || gxAir || oneTitle ? null : unified.on ? (
         // The Unified list's header stands where the Workspace and Space tiles stand: its filter narrows by them.
         unified.header
       ) : machine !== null && (spaceItems.length > 0 || showWorkspaceTile || autopilotStatus !== null) ? (
@@ -2249,33 +2321,13 @@ export default function SessionsScreen({ navigation }: Props) {
           spaces={spaceItems}
           // While the Autopilot list shows, no Space is the one shown.
           selectedSpaceId={autopilotOn ? '' : selectedSpaceId}
-          autopilot={
-            autopilotStatus === null
-              ? undefined
-              : { shown: autopilotOn, counts: autopilotStatus, onPress: () => showAutopilot(!autopilotOn) }
-          }
+          autopilot={autopilotTile}
           countsBySpaceId={spaceCounts}
           onSelect={(spaceId) => selectSpace(machine.id, spaceId)}
           activeProjects={activeProjects}
           onSpaceMenu={openSpaceMenu}
           spacesShown={spaceItems.length > 0}
-          leading={
-            showWorkspaceTile && selectedWorkspace !== null ? (
-              <WorkspaceTile
-                workspace={selectedWorkspace}
-                height={SPACE_CHIP_HEIGHT}
-                onSwitch={
-                  workspaceSwitchTo === null
-                    ? null
-                    : () => selectWorkspace(machine.id, workspaceSwitchTo.workspaceId)
-                }
-                onOpenMenu={() => {
-                  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-                  setWorkspaceMenuOpen(true);
-                }}
-              />
-            ) : undefined
-          }
+          leading={workspaceTile}
         />
       ) : null}
       {spaceMenu !== null && machine !== null ? (
@@ -2491,15 +2543,13 @@ export default function SessionsScreen({ navigation }: Props) {
                 : null
             }
             classic={{
-              data: visibleEntries.blocks,
-              keyExtractor: (entry) => entry.listKey,
-              renderItem: renderBlock,
-              style: [styles.list, listEdges.scroll],
+              ...projectList,
+              style: [styles.list, styles.projectList, listEdges.scroll],
               contentContainerStyle: [styles.listContent, listEdges.content, listBottom],
               refreshControl: listRefreshControl,
-              ListHeaderComponent: <>{extensionPanels.sections('projectsTop')}</>,
+              ListHeaderComponent: <View style={styles.projectListEnds}>{extensionPanels.sections('projectsTop')}</View>,
               ListFooterComponent: (
-                <>
+                <View style={styles.projectListEnds}>
                   {visibleEntries.emptyProjects > 0 ? (
                     <Pressable
                       accessibilityRole="button"
@@ -2519,8 +2569,12 @@ export default function SessionsScreen({ navigation }: Props) {
                   ) : null}
                   {extensionPanels.sections('projectsBottom')}
                   {listFooter}
-                </>
+                </View>
               ),
+              // Rows of a project with 50 chats are drawn as they come into view.
+              initialNumToRender: 14,
+              maxToRenderPerBatch: 12,
+              windowSize: 9,
             }}
           />
         )}
