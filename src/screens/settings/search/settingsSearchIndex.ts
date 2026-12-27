@@ -21,6 +21,7 @@ import {
   NotificationChoicesCopy,
   NotificationSoundsCopy,
   NotificationsCopy,
+  PairingSyncCopy,
   SessionGroupsCopy,
 } from '../../../copy';
 import { CrashReportsSettingsCopy } from '../../../copy/crashReports';
@@ -1303,6 +1304,15 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     title: 'Carry settings between computers',
     description: 'This phone keeps a copy of Spaces and synced settings and passes changes on to each computer.',
     keywords: ['sync settings'],
+  },
+  {
+    page: 'sync',
+    section: '',
+    group: PairingSyncCopy.section,
+    title: PairingSyncCopy.section,
+    description: 'Pick which computers share settings through this phone.',
+    anchor: header(PairingSyncCopy.section),
+    keywords: ['stop syncing a computer', 'computer sync'],
   },
   {
     page: 'sync',

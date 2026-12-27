@@ -11,6 +11,11 @@
  * The way there stays the person's choice (CDXC:RemotePairing 2026-11-13 in easyConnectRoute.ts): a computer comes over
  * Easy Connect only when this phone was paired that way, or the person picked it for that computer.
  * SEE-ALSO: server/src/connected_computers/mesh/phone_page.rs in the Ghostex repo, phoneCard.ts, groupEntries.ts.
+ *
+ * CDXC:SettingsSync 2026-12-26 WHY:
+ * The one approval also answers "Sync settings with this computer?" (CDXC:SettingsSync 2026-12-24 DECISION in
+ * settingsSync.ts): a computer that comes with another one syncs when that one does. Which computer it is goes by a short
+ * id that the other one tells, so one that doesn't sync can't move or remove one that does.
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -36,7 +41,7 @@ import { cardSshKey, phoneCard } from './phoneCard';
 import { onPhonePaired } from './phonePaired';
 import { removeComputerFromPhone } from './removeComputer';
 import { sshPairingRunning, startSshPairing } from './sshPairing';
-import { useMachinesStore, type MachineRecord } from './store';
+import { machineSyncsSettings, useMachinesStore, type MachineRecord } from './store';
 
 /** What a computer lists when it answers `/api/computerPhones`. */
 const CAPABILITY = 'computerPhones';
@@ -154,6 +159,11 @@ export function readGroupView(result: unknown): GroupView | null {
 const saved = (machineId: string): MachineRecord | undefined =>
   useMachinesStore.getState().machines.find((entry) => entry.id === machineId);
 
+const syncs = (machineId: string): boolean => {
+  const machine = saved(machineId);
+  return machine !== undefined && machineSyncsSettings(machine);
+};
+
 /** This phone's computer that is `serverId`, however it was added. */
 export function machineOfServer(serverId: string): MachineRecord | undefined {
   const { facts } = useComputerIconsStore.getState();
@@ -196,6 +206,7 @@ async function add(source: MachineConnectionTarget, computer: GroupComputer, pic
     pairedAt: new Date().toISOString(),
     computerName: computer.name,
     gxserverPort: reach.port,
+    syncsSettings: syncs(source.id),
   });
   // Already saved here some other way.
   if (!result.ok) return;
@@ -281,6 +292,7 @@ async function followNow(source: MachineConnectionTarget, view: GroupView): Prom
     if (computer.here || !computer.ready || reach === null) continue;
     const entry = entries.get(serverId);
     const known = entry?.machineId ?? machineOfServer(serverId)?.id;
+    if (known !== undefined && syncs(known) && !syncs(source.id)) continue;
     if (known !== undefined) await endOpenTry(known);
     const machine = entry === undefined ? undefined : saved(entry.machineId);
     if (entry !== undefined && machine !== undefined) {
@@ -301,6 +313,7 @@ async function followNow(source: MachineConnectionTarget, view: GroupView): Prom
   const listed = new Set(view.computers.map((computer) => computer.serverId));
   for (const [serverId, entry] of [...entries]) {
     if (listed.has(serverId) || !entry.toldBy.includes(view.serverId)) continue;
+    if (syncs(entry.machineId) && !syncs(source.id)) continue;
     entries.delete(serverId);
     if (entry.removed !== true && saved(entry.machineId) !== undefined) await removeComputerFromPhone(entry.machineId);
   }

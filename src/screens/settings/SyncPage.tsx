@@ -1,19 +1,23 @@
+import { PairingSyncCopy } from '../../copy';
+import { isDemoMachine } from '../../demo/identity';
 import { machineIdOfServer } from '../../machines/computerIcons';
-import { useMachinesStore } from '../../machines/store';
+import { machineName, machineSyncsSettings, useMachinesStore } from '../../machines/store';
 import {
   pickMainComputer,
   useGroupComputers,
   usePrimaryComputer,
   usePrimaryFollowedLabels,
 } from '../../settingsSync/primary';
-import { useSettingsSyncStore } from '../../settingsSync/settingsSync';
+import { syncSoon, useSettingsSyncStore } from '../../settingsSync/settingsSync';
+import { useSettingsStore } from '../../settings/store';
 import {
+  Caption,
   PickerRow,
   SectionHeader,
   SettingsGroup,
   SettingsScreenLayout,
   SettingToggle,
-  ValueRow,
+  ToggleRow,
 } from './SettingsControls';
 
 function ago(at: number): string {
@@ -30,9 +34,16 @@ export default function SyncPage() {
   const primary = usePrimaryComputer();
   const followed = usePrimaryFollowedLabels();
   const group = useGroupComputers();
-  const computers = machines.filter(
-    (machine) => lastSyncAt[machine.id] !== undefined || refused[machine.id] !== undefined,
-  );
+  const setSyncs = useMachinesStore((state) => state.setMachineSyncsSettings);
+  const carrying = useSettingsStore((state) => state.settings.settingsSyncThroughPhone);
+  // Which computers sync only matters while this phone carries settings.
+  const computers = carrying ? machines.filter((machine) => !isDemoMachine(machine)) : [];
+  const stateOf = (machine: (typeof machines)[number]): string => {
+    if (!machineSyncsSettings(machine)) return PairingSyncCopy.off;
+    if (refused[machine.id] !== undefined) return PairingSyncCopy.removed;
+    const last = lastSyncAt[machine.id];
+    return last === undefined ? PairingSyncCopy.waiting : ago(last);
+  };
   return (
     <SettingsScreenLayout>
       <SettingsGroup>
@@ -70,18 +81,22 @@ export default function SyncPage() {
       </SettingsGroup>
       {computers.length > 0 ? (
         <>
-          <SectionHeader title="Last synced" />
+          <SectionHeader title={PairingSyncCopy.section} />
           <SettingsGroup>
             {computers.map((machine) => (
-              <ValueRow
+              <ToggleRow
                 key={machine.id}
-                label={machine.name}
-                value={
-                  refused[machine.id] !== undefined ? 'Removed this phone from sync' : ago(lastSyncAt[machine.id] ?? 0)
-                }
+                label={machineName(machine)}
+                detail={stateOf(machine)}
+                value={machineSyncsSettings(machine)}
+                onValueChange={(syncs) => {
+                  setSyncs(machine.id, syncs);
+                  syncSoon();
+                }}
               />
             ))}
           </SettingsGroup>
+          <Caption>{PairingSyncCopy.sectionCaption}</Caption>
         </>
       ) : null}
     </SettingsScreenLayout>

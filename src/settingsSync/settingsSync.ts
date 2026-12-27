@@ -10,6 +10,12 @@
  * categories it syncs, and the phone takes that answer for those categories and keeps the rest.
  * So the rules stay in gxserver (gx-core `settings_sync`). It only asks a computer whose link is
  * already open (`ChatMachineLink.current`), so syncing never wakes a connection.
+ *
+ * CDXC:SettingsSync 2026-12-24 DECISION:
+ * User (Q2693): a computer paired from now on syncs with the others only after one yes on the phone, right after the
+ * fingerprint; computers already paired keep syncing, without a question. Before the yes nothing goes either way. A no
+ * keeps the computer paired and usable without sync, and Settings › Sync on the phone changes it later. The answer is
+ * `MachineRecord.syncsSettings` (machines/store.ts), asked by scan-code/PairingSyncView.tsx and the computer form.
  * SEE-ALSO: server/src/settings_sync/exchange.rs (the phone's `phoneId`), gx-core settings_sync
  * `phone_member_id`.
  */
@@ -23,7 +29,7 @@ import { readStartupKey } from '../app/startupStorage';
 import { chatMachineLink } from '../chat/rust/machine-link';
 import { isCloudBoxMachineId } from '../cloudBoxes/types';
 import { pairingDeviceName } from '../machines/pairing';
-import { isMachineEnabled, useMachinesStore } from '../machines/store';
+import { isMachineEnabled, machineSyncsSettings, useMachinesStore } from '../machines/store';
 import { useInventoryStore } from '../inventory/store';
 import { useSettingsStore, type GhostexSettings } from '../settings/store';
 import {
@@ -227,12 +233,30 @@ function isSyncedPeer(state: Stored, machineId: string): boolean {
   return state.lastSyncAt[machineId] !== undefined && state.refused[machineId] === undefined;
 }
 
+/** Whether the person lets the computer trade settings, as the saved computers say now. */
+function mayExchange(machineId: string): boolean {
+  const machine = useMachinesStore.getState().machines.find((entry) => entry.id === machineId);
+  return machine !== undefined && machineSyncsSettings(machine);
+}
+
+/** A computer that doesn't trade settings (any more): what it synced and when says nothing now. */
+function forgetExchanges(state: Stored, machineId: string): void {
+  delete state.lastSyncAt[machineId];
+  delete state.refused[machineId];
+  delete state.categories[machineId];
+  delete state.serverIds[machineId];
+}
+
 function hasSyncedPeers(state: Stored | null): boolean {
   if (state === null) return false;
   return useMachinesStore
     .getState()
     .machines.some(
-      (machine) => !isCloudBoxMachineId(machine.id) && isMachineEnabled(machine) && isSyncedPeer(state, machine.id),
+      (machine) =>
+        !isCloudBoxMachineId(machine.id) &&
+        isMachineEnabled(machine) &&
+        machineSyncsSettings(machine) &&
+        isSyncedPeer(state, machine.id),
     );
 }
 
@@ -251,6 +275,10 @@ function round(): Promise<boolean> {
       const state = await load();
       for (const machine of useMachinesStore.getState().machines) {
         if (isCloudBoxMachineId(machine.id)) continue;
+        if (!mayExchange(machine.id)) {
+          forgetExchanges(state, machine.id);
+          continue;
+        }
         const peer = isMachineEnabled(machine) && isSyncedPeer(state, machine.id);
         const link = chatMachineLink(machine);
         if (link.current() !== 'socket') {
@@ -263,6 +291,11 @@ function round(): Promise<boolean> {
           { phoneId: state.phoneId, name: pairingDeviceName(), entries: Object.values(state.entries) },
           EXCHANGE_TIMEOUT_MS,
         );
+        // Turned off in Settings › Sync while it answered: its answer is not taken.
+        if (!mayExchange(machine.id)) {
+          forgetExchanges(state, machine.id);
+          continue;
+        }
         if (answer.error !== null) {
           // A computer that removed this phone says so; an older Ghostex has no settings sync.
           if (answer.error.code === 'syncRemoved') state.refused[machine.id] = answer.error.message;

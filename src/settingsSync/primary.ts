@@ -7,7 +7,9 @@
  * User (Q486 to Q492 and the note "when we set a primary it's set for all machines and the phone also"): the phone
  * shows which computer is the primary in Settings › Sync and "From <primary>" on the settings that follow it, and it
  * takes the primary's settings through the sync it already does. Only a computer can be the primary. Since
- * 2026-12-10 the primary is called the main computer, and the phone picks it too (`pickMainComputer`).
+ * 2026-12-10 the primary is called the main computer, and the phone picks it too (`pickMainComputer`). Since
+ * 2026-12-24 (Q2693, settingsSync.ts) "all machines" leaves out a computer paired from then on until the person says
+ * yes to syncing with it.
  * SEE-ALSO: packages/gx-core/src/settings_sync/primary.rs, server/src/settings_sync/primary.rs.
  */
 
