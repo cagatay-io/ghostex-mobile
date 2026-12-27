@@ -26,7 +26,7 @@ export const OPEN_STATUSES: ReadonlySet<string> = new Set(['waiting', 'unread', 
 
 /**
  * The action a row's For later button sends (the question cards' own `questionForLater`, so cards
- * and list agree): "For later" on an open form or page (`OPEN_STATUSES`), "Back to open" on one put off (the row's
+ * and list agree): "For later" on an open form or page (`OPEN_STATUSES`), "Not for later" on one put off (the row's
  * `status`, gx-chat-core `QuestionListRow`); none for any other row. Desktop: `questions_list.rs` `later_action`.
  */
 export function laterAction(
@@ -39,13 +39,13 @@ export function laterAction(
     return { label: 'For later', glyph: 'clock', action: { type: 'questionForLater', id, later: true } };
   }
   if (status === 'later') {
-    return { label: 'Back to open', glyph: 'arrow-back-up', action: { type: 'questionForLater', id, later: false } };
+    return { label: 'Not for later', glyph: 'arrow-back-up', action: { type: 'questionForLater', id, later: false } };
   }
   return null;
 }
 
 /**
- * The X a For later row offers beside Back to open: removes the question without answering it
+ * The X a For later row offers beside Not for later: removes the question without answering it
  * (`questionRemove`, gx-chat-core `questions/later.rs`). Only a put-off form or page gets it.
  * Desktop: `questions_list.rs` `remove_action`.
  */
