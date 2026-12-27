@@ -19,6 +19,7 @@ const { mergeComputers } = await import('../contract/mergedComputers');
 const { normalizeMobileSummary } = await import('../contract/mobileSummary');
 const { buildDrawerList } = await import('../components/sessions/drawerModel');
 const { listsOfOneComputer, oneEntryPerComputer } = await import('./sameServer');
+const { pushMachineId } = await import('../notifications/pushMessage');
 const { hideSameComputers, noteSameComputer, SAME_COMPUTER_STORAGE_KEY } = await import('./sameServerHeal');
 type MachineRecord = import('./store').MachineRecord;
 
@@ -130,7 +131,10 @@ test('at the next start the extra entry is hidden, keeps its login and hands its
   expect(stored.get('drafts:new:G1')).toBe('half a sentence');
   expect(JSON.parse(stored.get('machines.v1')!)).toEqual(next);
   // Shown again by the person: it stays.
-  expect(JSON.parse(stored.get(SAME_COMPUTER_STORAGE_KEY)!)).toEqual({ hide: {}, hidden: ['old'] });
+  expect(JSON.parse(stored.get(SAME_COMPUTER_STORAGE_KEY)!)).toEqual({ hide: {}, hidden: { old: 'new' } });
+  // A notification sent before that names the hidden entry: its tap opens the kept one.
+  expect(pushMachineId('old', [paired])).toBe('new');
+  expect(pushMachineId('gone', [paired])).toBe(null);
   expect(await hideSameComputers(machines, 'machines.v1', new Set())).toBe(machines);
 });
 

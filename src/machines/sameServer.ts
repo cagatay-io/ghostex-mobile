@@ -80,14 +80,29 @@ export function oneEntryPerComputer(
     if (first !== second) return first;
     return first ? place(a) < place(b) : readAt(a) > readAt(b);
   };
-  const kept: MachineRecord[] = [];
+  const shown: MachineRecord[] = [];
   for (const machine of machines) {
-    const at = kept.findIndex(({ id }) => listsOfOneComputer(lists[id]?.summary, lists[machine.id]?.summary));
-    if (at < 0) kept.push(machine);
-    else if (goesBefore(machine.id, kept[at]!.id)) kept[at] = machine;
+    const at = shown.findIndex(({ id }) => listsOfOneComputer(lists[id]?.summary, lists[machine.id]?.summary));
+    if (at < 0) shown.push(machine);
+    else if (goesBefore(machine.id, shown[at]!.id)) shown[at] = machine;
   }
-  return kept.length === machines.length ? (machines as MachineRecord[]) : kept;
+  return shown.length === machines.length ? (machines as MachineRecord[]) : shown;
 }
+
+/** By the entry hidden at a start as another one's double, the one kept (sameServerHeal.ts). */
+const kept = new Map<string, string>();
+
+export function setHiddenDoubles(hidden: Readonly<Record<string, string>>): void {
+  kept.clear();
+  for (const [hide, keep] of Object.entries(hidden)) kept.set(hide, keep);
+}
+
+/** The entry kept in place of the hidden entry `id`, if it is one. */
+export const keptEntryOf = (id: string): string | null => kept.get(id) ?? null;
+
+/** The entries hidden in favour of `id`. */
+export const hiddenDoublesOf = (id: string): string[] =>
+  [...kept].flatMap(([hide, keep]) => (keep === id ? [hide] : []));
 
 /**
  * Of two entries that both answer for one computer, the one to keep and the one to hide; null leaves both. `anywhere`:

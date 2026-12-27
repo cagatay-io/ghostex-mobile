@@ -15,7 +15,7 @@ import { invalidateStorageKeyCache } from '../chat/rust/storage';
 import { noteDuplicateEntries } from './duplicateNotice';
 import { adoptEasyConnectRoute } from './easyConnectAdopt';
 import { migrateMachineData } from './machineDataMigration';
-import { answers, entryToHide, listsOfOneComputer, type EntryList } from './sameServer';
+import { answers, entryToHide, listsOfOneComputer, setHiddenDoubles, type EntryList } from './sameServer';
 import type { MachineRecord } from './store';
 
 export const SAME_COMPUTER_STORAGE_KEY = 'machines.sameComputer.v1';
@@ -23,16 +23,16 @@ export const SAME_COMPUTER_STORAGE_KEY = 'machines.sameComputer.v1';
 type Saved = {
   /** Entry to hide → entry to keep, found while both answered. */
   hide: Record<string, string>;
-  /** Hidden here before: shown since means the person wants it. */
-  hidden: string[];
+  /** Hidden here before → the one kept; shown again since means the person wants both. */
+  hidden: Record<string, string>;
 };
 
 function parse(text: string | null): Saved {
   try {
     const { hide, hidden } = (JSON.parse(text ?? '{}') ?? {}) as Partial<Saved>;
-    return { hide: hide ?? {}, hidden: Array.isArray(hidden) ? hidden : [] };
+    return { hide: hide ?? {}, hidden: hidden ?? {} };
   } catch {
-    return { hide: {}, hidden: [] };
+    return { hide: {}, hidden: {} };
   }
 }
 
@@ -57,7 +57,7 @@ export async function noteSameComputer(
     const found = entryToHide(machine, other, anywhere);
     if (found === null) continue;
     const saved = parse(await AsyncStorage.getItem(SAME_COMPUTER_STORAGE_KEY).catch(() => null));
-    if (saved.hidden.includes(found.hide.id)) continue;
+    if (found.hide.id in saved.hidden) continue;
     saved.hide[found.hide.id] = found.keep.id;
     await AsyncStorage.setItem(SAME_COMPUTER_STORAGE_KEY, JSON.stringify(saved)).catch(() => undefined);
   }
@@ -70,6 +70,7 @@ export async function hideSameComputers(
   skipKeys: ReadonlySet<string>,
 ): Promise<MachineRecord[]> {
   const saved = parse(await readStartupKey(SAME_COMPUTER_STORAGE_KEY).catch(() => null));
+  setHiddenDoubles(saved.hidden);
   const pairs = Object.entries(saved.hide);
   if (pairs.length === 0) return machines;
   const next = [...machines];
@@ -99,7 +100,7 @@ export async function hideSameComputers(
       clearStartupStorageCache();
       invalidateStorageKeyCache();
     }
-    const hidden = [...new Set([...saved.hidden, ...moved.keys()])];
+    const hidden = { ...saved.hidden, ...Object.fromEntries(moved) };
     await AsyncStorage.multiSet([
       [machinesKey, JSON.stringify(next)],
       [SAME_COMPUTER_STORAGE_KEY, JSON.stringify({ hide: {}, hidden } satisfies Saved)],
@@ -108,6 +109,7 @@ export async function hideSameComputers(
     // Left as it was; the next start tries again.
     return machines;
   }
+  setHiddenDoubles({ ...saved.hidden, ...Object.fromEntries(moved) });
   for (const [hideId, keepId] of moved) {
     logAppEvent(`Your computers: ${hideId} is hidden, ${keepId} is the same computer`);
     await noteDuplicateEntries(keepId, 'same', [hideId]);
