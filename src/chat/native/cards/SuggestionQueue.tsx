@@ -13,7 +13,8 @@ import type { LayoutChangeEvent } from 'react-native';
 import { animateNextFold } from '../transcript/foldMotion';
 import { obj, str, type JsonRecord } from './json';
 
-const KEEP_HEIGHT_MS = 4000;
+/** Long enough to read the next one. */
+const KEEP_HEIGHT_MS = 8000;
 
 /** Whether any of the dock's `rows` can be queued. */
 export function queuesAny(rows: readonly unknown[]): boolean {
