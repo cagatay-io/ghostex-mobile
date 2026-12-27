@@ -313,7 +313,12 @@ function pairingGiveUpAt(expiresAtMs: number): number {
  * whose Ghostex is older than 14.4.0 doesn't know the ask, and one that can't be reached doesn't hear it: there the
  * request lapses by itself.
  */
-async function takeRequestBack(localPort: number, pendingId: string, timestampMs: number): Promise<boolean> {
+async function takeRequestBack(
+  localPort: number,
+  pendingId: string,
+  timestampMs: number,
+  lastAskUnanswered: boolean,
+): Promise<boolean> {
   try {
     const signature = await deviceKeySign(pairingCancelPayload(pendingId, timestampMs));
     const result = await postPairingRpc(
@@ -323,7 +328,11 @@ async function takeRequestBack(localPort: number, pendingId: string, timestampMs
       CANCEL_PAIRING_ASK_MS,
     );
     return result.cancelled !== false;
-  } catch {
+  } catch (error) {
+    // The unanswered ask may have finished the pairing there, so "cancelled" would be a guess.
+    if (lastAskUnanswered && error instanceof PairDeviceError && error.reason === 'unreachable') {
+      throw new PairDeviceError('notFinished', error.message);
+    }
     return true;
   }
 }
@@ -344,7 +353,7 @@ async function waitForApproval(
     const timestampMs = Math.max(Date.now(), lastTimestamp + 1);
     lastTimestamp = timestampMs;
     if (stop?.aborted) {
-      if (await takeRequestBack(localPort, pendingId, timestampMs)) {
+      if (await takeRequestBack(localPort, pendingId, timestampMs, unansweredSince !== null)) {
         throw new PairDeviceError('cancelled', 'Pairing was cancelled on this phone.');
       }
       // Too late to cancel: from here on only the computer's answer ends the wait.
