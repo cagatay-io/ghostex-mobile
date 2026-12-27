@@ -928,6 +928,7 @@ export class RustChatHost {
 
   /** One user gesture, as desktop's view sends it. */
   dispatch(action: UserAction): void {
+    if (['setDraftWorktree', 'setDraftCloudBox', 'switchDraftRunLocation'].includes(action.type)) this.composer.startIn(null);
     this.actedAt = Date.now();
     // The core's own command, which `UserAction` does not list.
     const { type, op } = action as { type: string; op?: unknown };
@@ -1159,7 +1160,16 @@ export class RustChatHost {
       await this.sendHeld(build, mode, options);
     } finally {
       this.held = false;
+      this.showKeptPlace();
     }
+  }
+
+  /** After a Send that stopped (a warning, a picture), the new chat's bar takes the place kept for the message: what it says is what is sent. */
+  private showKeptPlace(): void {
+    const mode = this.held ? undefined : this.composer.keptPlace()?.mode;
+    const tray = this.state.document?.worktreeTray;
+    if (mode === undefined || !tray?.segments?.some((segment) => segment.mode === mode)) return;
+    this.dispatch({ type: 'setDraftWorktree', mode });
   }
 
   /** A message waits for its chat's move, or is on its way out after it. Another Send would send the text twice. */
@@ -1174,6 +1184,7 @@ export class RustChatHost {
   private draftRead = false;
 
   private async sendHeld(build: (held: string) => string, mode: SubmitMode, options?: SubmitOptions): Promise<void> {
+    if (options?.worktree) this.composer.startIn(options.worktree);
     const ended = () => this.disposed || this.state.status === 'failed';
     const held = () => this.composer.heldText() ?? '';
     const waits = () =>
@@ -2339,6 +2350,7 @@ export class RustChatHost {
       markSessionOpen(this.openTraceKey, 'cachedPaint');
     this.state.stats.framesPublished += 1;
     this.update({ ...next, revision: frame.revision });
+    if (next.document) this.showKeptPlace();
   }
 
   private update(next: Partial<RustChatState>): void {

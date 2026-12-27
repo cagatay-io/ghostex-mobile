@@ -1117,7 +1117,8 @@ type PickerRowProps<Value extends string | number> = RowExtras & {
   label: string;
   /** The current choice; `null` (or a value no option has) shows none. */
   value: Value | null;
-  options: readonly { value: Value; label: string; detail?: string }[];
+  /** `machineId`: the saved computer a choice is, which draws its icon. */
+  options: readonly { value: Value; label: string; detail?: string; machineId?: string | undefined }[];
   onChange: (value: Value) => void;
   /** The sheet's title where the row's label alone reads poorly there (a row called "Style"). */
   sheetTitle?: string;
@@ -1175,6 +1176,7 @@ function PickerRowBody<Value extends string | number>({
         items={options.map((option) => ({
           key: String(option.value),
           label: t(option.label),
+          ...(option.machineId !== undefined ? { machineId: option.machineId } : {}),
           ...(option.detail !== undefined ? { detail: t(option.detail) } : {}),
           selected: option.value === value,
           onPress: () => {

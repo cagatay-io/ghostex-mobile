@@ -60,6 +60,7 @@ import {
   type SignInJob,
 } from './client';
 import { AgentReadsSection } from './AgentReadsSection';
+import { LongTokenSection } from './LongTokenSection';
 import { AntigravitySignInCard, type AntigravityCardState } from './AntigravitySignInCard';
 
 /** How often a running sign-in is asked for its progress, as desktop Settings › Accounts does. */
@@ -473,6 +474,9 @@ export default function AccountsScreen({ navigation, route }: Props) {
     <SafeAreaView style={{ flex: 1, backgroundColor: appearance.page }} edges={['bottom']}>
       <AccountsBody
         key={machineId}
+        longToken={(account) => (
+          <LongTokenSection key={account.id} machineId={machineId} computer={computer} account={account} />
+        )}
         onPreference={async (account, choice) => {
           const machine = machineTargetFor(machineId);
           if (!machine) return AccountsCopy.unreachableTitle(computer);
@@ -562,6 +566,7 @@ export default function AccountsScreen({ navigation, route }: Props) {
         subtitle={AccountsCopy.pickSubtitle}
         items={sorted.map((machine) => ({
           key: machine.id,
+          machineId: machine.id,
           label: machineDisplayLabel(machine),
           selected: machine.id === machineId,
           detail: probes[machine.id] ?? AccountsCopy.asking,
@@ -598,6 +603,7 @@ export function AccountsBody({
   opening = false,
   agentReads,
   onPreference,
+  longToken,
   signInsDenied = false,
   antigravity = null,
   antigravityBusy = false,
@@ -621,6 +627,8 @@ export function AccountsBody({
   onDone: () => void;
   onOpenCliProxy?: () => void;
   onPreference?: (account: ManagedAccount, choice: Preference) => Promise<string | null>;
+  /** A Claude account's Long-lasting token section. */
+  longToken?: (account: ManagedAccount) => ReactNode;
   opening?: boolean;
   agentReads?: ReactNode;
   /** Don't allow is chosen: Ghostex reads no account, so the list is left out. */
@@ -836,6 +844,7 @@ export function AccountsBody({
                 busy={saving}
                 onReconnect={() => onReconnect(selected)}
               />
+              {selected.provider === 'claude' && !selected.usageOnly ? longToken?.(selected) : null}
               {onPreference ? (
                 <>
                   <Text style={styles.sectionHeading}>Preferences</Text>

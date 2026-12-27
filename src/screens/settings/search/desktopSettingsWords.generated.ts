@@ -17,7 +17,21 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "title": "Permission level",
     "subtitle": "How every agent on this computer asks before acting. Ask for everything: agents ask before edits, commands and leaving plan mode. Ask for risky things (the default): agents edit, build and test in the project and trust its folders; risky commands still ask. Skip permissions: agents do everything without asking, delete commands are checked by the supervisor model first, and turning it on shows a notice and asks for Touch ID, Windows Hello or your password once. Changing a switch below shows Custom. Pairing, Easy Connect, Collab and private secret cards always ask. Agents can lower the level but never raise it.",
     "options": [],
-    "keywords": []
+    "keywords": [
+      "auto-approve",
+      "auto approve",
+      "permissions",
+      "approvals",
+      "skip permissions",
+      "bypass permissions",
+      "full permissions",
+      "full access",
+      "accept all",
+      "yolo",
+      "safe mode",
+      "guardrails",
+      "autonomous"
+    ]
   },
   "agentsInTerminal": {
     "title": "How often do you use agents in the terminal?",
@@ -164,6 +178,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "options": [],
     "keywords": [
       "privacy",
+      "broadcast",
+      "broadcast mode",
       "broadcast privacy",
       "screenshot mode",
       "screen sharing",
@@ -171,7 +187,10 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "live stream",
       "streamer mode",
       "streaming",
-      "obs"
+      "obs",
+      "redact",
+      "hide secrets",
+      "presentation mode"
     ]
   },
   "chatComposerContextRing": {
@@ -978,7 +997,14 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "title": "Read aloud voice",
     "subtitle": "The voice Read aloud speaks the agent's replies with: System voice, or one of the voices installed on this computer. Add voices in your computer's speech or accessibility settings. The phone has its own Voice in its Settings > Chat.",
     "options": [],
-    "keywords": []
+    "keywords": [
+      "tts",
+      "text to speech",
+      "speak",
+      "read replies",
+      "auto-read",
+      "voice output"
+    ]
   },
   "remoteScreenEnabled": {
     "title": "Allow remote screen",
@@ -996,6 +1022,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "options": [],
     "keywords": [
       "privacy",
+      "broadcast",
+      "broadcast mode",
       "broadcast privacy",
       "screenshot mode",
       "screen sharing",
@@ -1003,7 +1031,10 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "live stream",
       "streamer mode",
       "streaming",
-      "obs"
+      "obs",
+      "redact",
+      "hide secrets",
+      "presentation mode"
     ]
   },
   "sessionChatCustomTranscriptWidthEnabled": {
@@ -1159,6 +1190,12 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "reorder"
     ],
     "keywords": [
+      "tags",
+      "labels",
+      "tag sessions",
+      "categories",
+      "status tags",
+      "filter by tag",
       "sidebar tags"
     ]
   },
@@ -2473,6 +2510,14 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "title": "Worktree sessions",
     "subtitle": "In their repository: a session started in a worktree is listed under its repository's project, with the worktree's branch on its row; the session still works in the worktree's folder. Own project: each worktree shows as its own project under its repository. Shown while the Project sidebar is selected.",
     "options": [],
-    "keywords": []
+    "keywords": [
+      "git",
+      "branch",
+      "worktree",
+      "worktrees",
+      "git worktree",
+      "checkout",
+      "setup script"
+    ]
   }
 };

@@ -166,7 +166,7 @@ export function CoordinatorCopyFromMain({
       <PickerRow<string>
         label="Copy from…"
         value={null}
-        options={others.map((entry) => ({ value: entry.id, label: machineName(entry) }))}
+        options={others.map((entry) => ({ value: entry.id, label: machineName(entry), machineId: entry.id }))}
         onChange={(id) => {
           const picked = others.find((entry) => entry.id === id);
           if (picked) void start(picked);
