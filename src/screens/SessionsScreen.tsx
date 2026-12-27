@@ -195,18 +195,14 @@ import StoreUpdateCard from './sessions-screen/StoreUpdateCard';
 import { usePairingLanding } from './sessions-screen/use-pairing-landing';
 import { MachineNoticeLine, useNoticeClock, useShownNotices } from './sessions-screen/MachineNotice';
 import { useConnectionEntries } from '../components/sessions/useConnectionEntries';
+import { useComputersOnce } from '../machines/computersInUse';
 import { useConnectionHealth } from '../machines/connectionHealth';
 import { useJustPairedStore } from '../machines/justPaired';
 import { inventoryConnectionState } from '../machines/linkStatus';
+import { listsOfOneComputer } from '../machines/sameServer';
 import { machineNotice, machineShortName } from '../components/sessions/machineNotice';
 import { useInventoryStore } from '../inventory/store';
-import {
-  isMachineEnabled,
-  machineDisplayLabel,
-  selectedMachine,
-  useMachinesStore,
-  type MachineRecord,
-} from '../machines/store';
+import { machineDisplayLabel, selectedMachine, useMachinesStore, type MachineRecord } from '../machines/store';
 import {
   computerLook,
   forgetComputerIcon,
@@ -296,11 +292,16 @@ const SESSION_MENU_DISMISS_LIMIT_MS = 1500;
 export default function SessionsScreen({ navigation }: Props) {
   const headerPlacement = useHeaderPlacement();
   const isFocused = useIsFocused();
-  const savedMachines = useMachinesStore((state) => state.machines);
   // Only machines the user keeps visible reach the tab strip, the drawer, and
   // the polling loop; hidden ones stay in Machines and are never connected to.
-  const machines = useMemo(() => savedMachines.filter(isMachineEnabled), [savedMachines]);
-  const selectedComputer = useMachinesStore((state) => selectedMachine(state));
+  const machines = useComputersOnce();
+  const selectedEntry = useMachinesStore((state) => selectedMachine(state));
+  // A computer saved twice shows once (machines/sameServer.ts), so the selected entry can be the other one.
+  const selectedComputer = useInventoryStore((state) => {
+    if (selectedEntry === null || machines.some(({ id }) => id === selectedEntry.id)) return selectedEntry;
+    const listOf = (id: string) => state.inventoriesByMachineId[id]?.summary;
+    return machines.find(({ id }) => listsOfOneComputer(listOf(id), listOf(selectedEntry.id))) ?? selectedEntry;
+  });
   const selectMachine = useMachinesStore((state) => state.selectMachine);
   // Cloud Box sessions are listed inside their home project (cloudBoxes/listInventories.ts).
   const inventoriesByMachineId = useListInventories();

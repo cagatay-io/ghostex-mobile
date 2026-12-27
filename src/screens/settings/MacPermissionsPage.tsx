@@ -1,5 +1,5 @@
 /**
- * Settings › macOS Permissions: what macOS lets Ghostex do on the Mac picked at the top. Only to look at: macOS takes
+ * Settings › Permissions: what macOS lets Ghostex do on the Mac picked at the top. Only to look at: macOS takes
  * a permission at the Mac itself (settings/macPermissions.ts has the user's decision).
  */
 
