@@ -201,7 +201,6 @@ export type GhostexSession = {
   leadSessionId: string;
   /** The session leads others through lead links: its linked sessions nest and fold under it like a coordinator's threads, with the crew badge (`crewBadgeOf`). */
   isLead: boolean;
-  leadLinkCount: number;
   /**
    * An agent in another session opened it, so it folds under that session and never stands in the list by itself
    * (server/src/agents/subworker_links; gx-core `SessionRow::is_subworker`). Under a coordinator's worker its opener is in
