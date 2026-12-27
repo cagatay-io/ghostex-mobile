@@ -2,6 +2,10 @@
  * State machine behind the Scan code screen. Every barcode and every pasted
  * string goes through `readPairingCode`; the user never picks a code type.
  *
+ * Every code that reads stops at the question screen first (PairingConfirmView): nothing is sent, saved or opened
+ * until the person says it is their computer and passes the phone's own check (`confirmCode`). A computer the phone
+ * isn't paired with yet then asks whether to sync settings with it (PairingSyncView). After that:
+ *
  * - easyConnect → the waiting screen (`pairEasyConnect`: "Reaching…", then the
  *   three words), then Sessions and a ready chat on it; a failure stays on its own screen until the
  *   person picks Scan again or Paste a code.
@@ -16,25 +20,34 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Haptics from 'expo-haptics';
 
-import { ScanCopy } from '../../copy';
+import { PairingConfirmCopy, ScanCopy } from '../../copy';
 import { useOpenSessionsAfterPairing } from '../../machines/justPaired';
-import { pairEasyConnect, type EasyConnectPairingResult } from '../../machines/pairing';
-import {
-  tailscaleCodeAddress,
-  type EasyConnectCode,
-  type ReadPairingCodeResult,
-  type TailscaleCode,
-} from '../../machines/pairingCodes';
+import { alreadyPairedWith, pairEasyConnect, type EasyConnectPairingResult } from '../../machines/pairing';
+import { tailscaleCodeAddress, type EasyConnectCode, type TailscaleCode } from '../../machines/pairingCodes';
 import { useMachinesStore } from '../../machines/store';
 import type { RootStackParamList } from '../../navigation/types';
 import type { ScanFailure } from './pairingFailure';
+import { checkOwner } from '../../security/ownerCheck';
+import { computerInCode, type ConfirmableCode } from './codeComputer';
+import type { ConfirmProblem } from './PairingConfirmView';
 import { readScan } from './readScan';
 
 export type ScanPhase =
   | { kind: 'scanning' }
+  /** A code was read and waits for the person's yes; `checking` while the phone's own prompt is up, `fromLink` when a link brought it. */
+  | {
+      kind: 'confirm';
+      code: ConfirmableCode;
+      checking: boolean;
+      problem: ConfirmProblem | null;
+      unchecked: boolean;
+      fromLink: boolean;
+    }
+  /** The phone checked that it is them, and the computer is a new one: "Sync settings with this computer?". */
+  | { kind: 'sync'; code: ConfirmableCode }
   /** `pin` (or legacy `words`): the phone is Pending and this PIN must match the computer's. */
   | { kind: 'pairing'; code: EasyConnectCode; pin?: string; words?: string[]; giveUpAtMs?: number }
-  | { kind: 'tailscale'; code: TailscaleCode }
+  | { kind: 'tailscale'; code: TailscaleCode; syncsSettings: boolean }
   /** A pairing that did not finish: its screen stays until Scan again or Paste a code. */
   | { kind: 'failed'; failure: ScanFailure };
 
@@ -45,6 +58,13 @@ export type ScanSheet = 'none' | 'paste' | 'wontScan';
 const TOAST_MS = 3500;
 /** The camera re-reads the same foreign QR many times a second; one toast per code. */
 const REPEAT_REJECT_MS = 4000;
+/**
+ * A phone with nothing to check with (`unavailable`, never a cancelled or failed check) may connect after a second
+ * question. False: it can't connect until it has a screen lock.
+ */
+const CONNECTS_UNCHECKED = true;
+/** The second question's button sits where the first one's was; a double tap must not answer both. */
+const SECOND_TAP_AFTER_MS = 800;
 
 type ScanNavigation = NativeStackNavigationProp<RootStackParamList, 'ScanCode'>;
 
@@ -63,6 +83,7 @@ export function useScanController(
   const lastRejected = useRef<{ payload: string; at: number } | null>(null);
   const mounted = useRef(true);
   const pairingAbort = useRef<AbortController | null>(null);
+  const uncheckedAskedAt = useRef(0);
 
   useEffect(() => {
     mounted.current = true;
@@ -96,15 +117,15 @@ export function useScanController(
   const finish = useOpenSessionsAfterPairing(navigation, { landInChat: rePairMachineId === null });
 
   const runEasyConnect = useCallback(
-    async (code: EasyConnectCode): Promise<void> => {
+    async (code: EasyConnectCode, syncsSettings: boolean | undefined): Promise<void> => {
       movePhase({ kind: 'pairing', code });
-      haptic(Haptics.NotificationFeedbackType.Success);
       let result: EasyConnectPairingResult;
       const abort = new AbortController();
       pairingAbort.current = abort;
       try {
         result = await pairEasyConnect(code, {
           rePairMachineId: rePairMachineId ?? undefined,
+          syncsSettings,
           signal: abort.signal,
           onPending: ({ pin, words, giveUpAtMs }) => {
             if (mounted.current && !abort.signal.aborted) movePhase({ kind: 'pairing', code, pin, words, giveUpAtMs });
@@ -138,18 +159,27 @@ export function useScanController(
     [finish, movePhase, rePairMachineId],
   );
 
-  /** Route an already-decoded code (from the camera or the paste sheet). */
+  /** An already-decoded code (from the camera, a link or the paste sheet): ask about it before anything else. */
   const routeCode = useCallback(
-    (parsed: Exclude<ReadPairingCodeResult, null>): void => {
+    (parsed: ConfirmableCode, fromLink = false): void => {
       if (phaseRef.current.kind !== 'scanning') return;
       setSheet('none');
+      haptic(Haptics.NotificationFeedbackType.Success);
+      movePhase({ kind: 'confirm', code: parsed, checking: false, problem: null, unchecked: false, fromLink });
+    },
+    [movePhase],
+  );
+
+  /** The person said yes to this code and the phone checked that it is them; no `syncsSettings` when it wasn't asked. */
+  const startWithCode = useCallback(
+    (parsed: ConfirmableCode, syncsSettings?: boolean): void => {
       if (parsed.kind === 'easyConnect') {
-        void runEasyConnect(parsed.code);
+        void runEasyConnect(parsed.code, syncsSettings);
       } else if (parsed.kind === 'tailscale') {
-        haptic(Haptics.NotificationFeedbackType.Success);
         setTailscaleError(null);
-        movePhase({ kind: 'tailscale', code: parsed.code });
+        movePhase({ kind: 'tailscale', code: parsed.code, syncsSettings: syncsSettings === true });
       } else {
+        movePhase({ kind: 'scanning' });
         navigation.navigate({
           name: 'MachineForm',
           params: { tailcatToken: parsed.address },
@@ -161,11 +191,59 @@ export function useScanController(
   );
 
   /**
+   * "Yes, connect" on the question screen: the phone's own prompt, then the code is used. A phone with nothing to
+   * check with is asked once more; that answer checks again, in case it has a screen lock by then.
+   */
+  const confirmCode = useCallback(async (): Promise<void> => {
+    const asked = phaseRef.current;
+    if (asked.kind !== 'confirm' || asked.checking) return;
+    if (asked.unchecked && Date.now() - uncheckedAskedAt.current < SECOND_TAP_AFTER_MS) return;
+    const { code } = asked;
+    const checking: ScanPhase = { ...asked, checking: true, problem: null };
+    movePhase(checking);
+    const result = await checkOwner(PairingConfirmCopy.reason(computerInCode(code).name)).catch(
+      () => 'notConfirmed' as const,
+    );
+    const mayConnect = result === 'passed' || (CONNECTS_UNCHECKED && result === 'unavailable' && asked.unchecked);
+    // A bare address goes on to the computer form, which asks about sync itself when it saves.
+    const asksSync =
+      mayConnect &&
+      code.kind !== 'legacyAddress' &&
+      !(
+        code.kind === 'easyConnect' && (await alreadyPairedWith(code.code.address, rePairMachineId).catch(() => false))
+      );
+    // Only the question this prompt was shown for may go on.
+    if (!mounted.current || phaseRef.current !== checking) return;
+    if (mayConnect) {
+      if (asksSync) movePhase({ kind: 'sync', code });
+      else startWithCode(code);
+      return;
+    }
+    haptic(Haptics.NotificationFeedbackType.Warning);
+    const unchecked = CONNECTS_UNCHECKED && result === 'unavailable';
+    if (unchecked) uncheckedAskedAt.current = Date.now();
+    movePhase({ ...asked, checking: false, problem: unchecked ? null : result, unchecked });
+  }, [movePhase, rePairMachineId, startWithCode]);
+
+  /** The answer to "Sync settings with this computer?": pairing goes on either way. */
+  const answerSync = useCallback(
+    (syncs: boolean): void => {
+      if (phaseRef.current.kind === 'sync') startWithCode(phaseRef.current.code, syncs);
+    },
+    [startWithCode],
+  );
+
+  /** "No, not mine": the code is dropped. */
+  const declineCode = useCallback((): void => {
+    if (phaseRef.current.kind === 'confirm' && !phaseRef.current.checking) movePhase({ kind: 'scanning' });
+  }, [movePhase]);
+
+  /**
    * Route a barcode's payloads (the scanner's raw text first, then its display text); a code
    * none of them reads as shows the red toast and scanning continues.
    */
-  const handlePayload = useCallback(
-    (...payloads: (string | undefined)[]): void => {
+  const takePayloads = useCallback(
+    (payloads: (string | undefined)[], fromLink: boolean): void => {
       if (phaseRef.current.kind !== 'scanning') return;
       const read = readScan(payloads);
       if (read.kind === 'rejected') {
@@ -180,10 +258,16 @@ export function useScanController(
         }
         return;
       }
-      routeCode(read.parsed);
+      routeCode(read.parsed, fromLink);
     },
     [routeCode, showToast],
   );
+  const handlePayload = useCallback(
+    (...payloads: (string | undefined)[]): void => takePayloads(payloads, false),
+    [takePayloads],
+  );
+  /** A pairing link that opened the app (the phone's own camera, or another app). */
+  const handleLink = useCallback((payload: string): void => takePayloads([payload], true), [takePayloads]);
 
   const saveTailscale = useCallback(
     async (password: string): Promise<void> => {
@@ -191,7 +275,7 @@ export function useScanController(
       if (current.kind !== 'tailscale' || tailscaleBusy) return;
       setTailscaleBusy(true);
       setTailscaleError(null);
-      const { code } = current;
+      const { code, syncsSettings } = current;
       try {
         const result = await useMachinesStore.getState().addMachine({
           name: code.name,
@@ -201,6 +285,7 @@ export function useScanController(
           savePassword: true,
           password,
           transport: 'ssh',
+          syncsSettings,
         });
         if (!mounted.current) return;
         setTailscaleBusy(false);
@@ -245,7 +330,11 @@ export function useScanController(
     sheet,
     setSheet,
     handlePayload,
+    handleLink,
     routeCode,
+    confirmCode,
+    answerSync,
+    declineCode,
     tailscaleBusy,
     tailscaleError,
     saveTailscale,

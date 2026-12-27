@@ -6,7 +6,9 @@
  * in scan-code/ScannerOverlay.
  *
  * Camera permission denied → the paste sheet opens directly with a line that
- * says why. Once a code is read, the screen becomes the waiting screen
+ * says why. Once a code is read, the screen asks "Is this your computer?"
+ * (scan-code/PairingConfirmView), for a new computer then whether to sync settings with it
+ * (scan-code/PairingSyncView), then becomes the waiting screen
  * (scan-code/PairingWaitView), and a pairing that fails stays on its failure
  * screen (scan-code/PairingFailureView). Back is disabled while pairing is in flight.
  *
@@ -42,8 +44,11 @@ import TailscalePasswordSheet from '../components/onboarding/TailscalePasswordSh
 import { remindSecurityNoticeLater, securityNoticeText } from '../app/securityNotice';
 import { ScanCopy } from '../copy';
 import { tailscaleCodeAddress } from '../machines/pairingCodes';
+import { machineName, useMachinesStore } from '../machines/store';
 import type { RootStackParamList } from '../navigation/types';
 
+import PairingConfirmView from './scan-code/PairingConfirmView';
+import PairingSyncView from './scan-code/PairingSyncView';
 import PairingFailureView from './scan-code/PairingFailureView';
 import PairingWaitView from './scan-code/PairingWaitView';
 import { failureText } from './scan-code/pairingFailure';
@@ -77,7 +82,11 @@ export default function ScanCodeScreen({ navigation, route }: Props) {
     sheet,
     setSheet,
     handlePayload,
+    handleLink,
     routeCode,
+    confirmCode,
+    answerSync,
+    declineCode,
     tailscaleBusy,
     tailscaleError,
     saveTailscale,
@@ -88,6 +97,8 @@ export default function ScanCodeScreen({ navigation, route }: Props) {
   } = useScanController(navigation, rePairMachineId, pasteFirst ? 'paste' : 'none');
 
   const granted = permission?.granted === true;
+  const replaced = useMachinesStore((state) => state.machines.find((machine) => machine.id === rePairMachineId));
+  const replaces = replaced === undefined ? null : machineName(replaced);
   const pairing = phase.kind === 'pairing';
   const systemScanner = useSystemScanner(handlePayload);
   // Apple's scanner does not jump over the screen after the paste sheet it opened on is closed.
@@ -101,9 +112,9 @@ export default function ScanCodeScreen({ navigation, route }: Props) {
     systemScanner.open();
   }, [systemScanner, granted, phase.kind, sheet, incomingCode]);
 
-  // A pairing link the system camera opened the app with pairs like a scanned QR.
+  // A pairing link the system camera or another app opened the app with is read, and asked about, like a scanned QR.
   useEffect(() => {
-    if (incomingCode !== undefined) handlePayload(incomingCode.payload);
+    if (incomingCode !== undefined) handleLink(incomingCode.payload);
     // Only a new opening (a new `at`) routes again; the payload alone repeats for the same QR.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [incomingCode?.at]);
@@ -129,7 +140,11 @@ export default function ScanCodeScreen({ navigation, route }: Props) {
   }, [permission, requestPermission, setSheet, phase.kind, cameraWanted, pasteFirst]);
 
   // The three words get a screen of their own, as does a failure; until then the screen keeps its title.
-  const ownScreen = (phase.kind === 'pairing' && phase.words !== undefined) || phase.kind === 'failed';
+  const ownScreen =
+    (phase.kind === 'pairing' && phase.words !== undefined) ||
+    phase.kind === 'confirm' ||
+    phase.kind === 'sync' ||
+    phase.kind === 'failed';
   useLayoutEffect(() => {
     navigation.setOptions({
       title: ownScreen ? '' : ScanCopy.title,
@@ -216,6 +231,22 @@ export default function ScanCodeScreen({ navigation, route }: Props) {
           giveUpAtMs={phase.giveUpAtMs}
           onCancel={cancelPairing}
         />
+      ) : phase.kind === 'confirm' ? (
+        <PairingConfirmView
+          code={phase.code}
+          replaces={replaces}
+          checking={phase.checking}
+          problem={phase.problem}
+          unchecked={phase.unchecked}
+          onConnect={() => void confirmCode()}
+          onDecline={() => {
+            // A link's code opened this screen: saying no goes back to where the person was.
+            if (phase.fromLink && navigation.canGoBack()) navigation.goBack();
+            else declineCode();
+          }}
+        />
+      ) : phase.kind === 'sync' ? (
+        <PairingSyncView code={phase.code} onAnswer={answerSync} />
       ) : phase.kind === 'failed' ? (
         <PairingFailureView
           text={failureText(phase.failure)}
@@ -306,7 +337,7 @@ export default function ScanCodeScreen({ navigation, route }: Props) {
           setSheet('none');
           setCameraWanted(true);
         }}
-        onCode={routeCode}
+        onCode={(parsed) => routeCode(parsed)}
       />
       <SetupStepsSheet
         visible={sheet === 'wontScan'}

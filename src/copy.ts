@@ -157,6 +157,49 @@ export const ScanCopy = localized({
   },
 } as const);
 
+/** The question every pairing code meets before anything connects (screens/scan-code/PairingConfirmView.tsx). */
+export const PairingConfirmCopy = localized({
+  title: 'Is this your computer?',
+  /** A bare pairing address carries no name. */
+  noName: 'This code has no computer name',
+  username: 'Username',
+  address: 'Address',
+  replaces: 'Replaces',
+  body: "Connect only if the code is on your own computer's screen. The name comes from the code, so it proves nothing.",
+  connect: 'Yes, connect',
+  decline: 'No, not mine',
+  /** Asked after Connect on a phone with nothing to check with. */
+  unchecked: {
+    title: 'Connect without a check?',
+    body: "This phone can't check that it's you. Connect only if the code is on your own computer's screen. A screen lock makes this safer.",
+    connect: 'Connect anyway',
+  },
+  /** The line in the phone's own fingerprint, face or passcode prompt. */
+  reason: (computer: string | null) =>
+    computer === null
+      ? t('Connect to this computer')
+      : t('Connect to {computer}').replace('{computer}', () => computer),
+  problem: {
+    notConfirmed: "That wasn't confirmed, so nothing was sent. Try again, or set a passcode if this phone has none.",
+    unavailable:
+      "This phone couldn't check that it's you, so nothing was sent. Set a screen lock or fingerprint in its settings, then try again.",
+  },
+} as const);
+
+/** Asked once for each newly paired computer (scan-code/PairingSyncView.tsx, the computer form), and Settings › Sync. */
+export const PairingSyncCopy = localized({
+  title: 'Sync settings with this computer?',
+  body: 'It would share settings such as Spaces, Boosts and agents with your other computers and this phone. You can change this later in Settings > Sync.',
+  yes: 'Yes, sync settings',
+  no: "No, don't sync",
+  section: 'Computers that sync',
+  sectionCaption:
+    "A computer you turn off here still works as before. It just doesn't share settings through this phone.",
+  off: 'Not syncing',
+  waiting: 'Not synced yet',
+  removed: 'Removed this phone from sync',
+} as const);
+
 /** Under a pairing PIN, and why words show instead while one of the two is older (`PairingCode.tsx`). */
 export const PairingCodeCopy = localized({
   hidden: 'PIN hidden in Broadcast mode',
