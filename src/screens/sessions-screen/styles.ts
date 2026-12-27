@@ -43,6 +43,10 @@ export const styles = StyleSheet.create({
     paddingHorizontal: BAND_ROW_PADDING,
   },
   /** Owns the header row's leading space so the title can be long-pressed. */
+  /** On the project list's left edge (components/sessions/ChatRow.tsx `LIST_MARGIN`). */
+  listTitle: {
+    paddingLeft: 4,
+  },
   titlePressable: {
     flex: 1,
     minWidth: 0,
@@ -73,8 +77,8 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  /** Its width is `barLayout`'s (BottomBar.tsx). */
   bottomItem: {
-    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
@@ -91,6 +95,11 @@ export const styles = StyleSheet.create({
     lineHeight: 14,
     fontWeight: '500',
   },
+  /** Under the page's title, where a notice about a computer or a status stands. */
+  titleLine: {
+    fontSize: 13,
+    lineHeight: 18,
+  },
   statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -102,10 +111,6 @@ export const styles = StyleSheet.create({
     minWidth: 0,
     // Keeps the Show logs tap target while the notice says the state and the line is empty.
     minHeight: 16,
-  },
-  statusLine: {
-    color: GhostexPalette.MUTED,
-    fontSize: 12,
   },
   /*
    * The list owns every point the header, the machine strip, and the Space row
@@ -129,7 +134,13 @@ export const styles = StyleSheet.create({
   list: {
     flex: 1,
   },
-  /** The workspace tile, then the Space row; fixed height so the list cannot squeeze it. */
+  /** The project list's rows run from edge to edge; what an extension or the page adds keeps the other lists' inset. */
+  projectList: {
+    marginHorizontal: -6,
+  },
+  projectListEnds: {
+    paddingHorizontal: 6,
+  },
   listContent: {
     paddingBottom: 24,
   },

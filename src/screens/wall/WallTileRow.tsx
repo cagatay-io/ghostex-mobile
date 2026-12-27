@@ -1,5 +1,5 @@
 /**
- * One grid row of the session wall, in the classic list (`DrawerBlockView`) and in the Unified list
+ * One grid row of the session wall, in the classic list (`ProjectList`) and in the Unified list
  * (`use-unified-list.tsx`): its tiles, then empty places so every tile keeps the column's width.
  */
 
