@@ -1,8 +1,8 @@
 /**
- * The way to Catch up: one line right above the Sessions screen's bottom bar that says what waits in the Inbox of every
- * project ("3 blocked, 4 pings", or its title when it is one thing). A tap starts the main Catch up at its first item,
- * without the start sheet of the Inbox. A swipe down hides it until something new waits. The list runs behind it and
- * scrolls clear of it.
+ * The way to Catch up: a bar right above the Sessions screen's bottom bar that says what waits now in the Inbox of every
+ * project ("3 blocked, 4 pings", or its title when it is one thing), then how much more there is ("+83"), whose tap opens
+ * the Inbox. A tap anywhere else starts the main Catch up at its first item, without the start sheet of the Inbox. A
+ * swipe down hides it until something new waits. The list runs behind it and scrolls clear of it.
  *
  * Its counts are those of the Catch up it opens (`inbox/list.ts` `inboxInOrder`), which goes past answers that were not
  * sent: with only those left the line says so and opens the Inbox. Sessions that wait with nothing in the
@@ -15,6 +15,14 @@
  * more buttons, a button in the bar, a round button, a line that pulls up, only the bell and a Catch up that opens by
  * itself, and asked for "usful text on the inbox line (like 3 blocked, 4 pings, etc...". It supersedes the card
  * stack of 2026-12-23 to 2026-12-25, and the Live page that grew out of a card. The Inbox itself is in the ☰ menu. The desktop keeps its row.
+ *
+ * CDXC:Inbox 2026-12-27 DECISION: User, of all four counts shrunk onto one line: "the text is so tiny. This should never
+ * happen, and we should also try to never truncate the text". They picked "Only what matters now" (Q3237) over two lines,
+ * icons, numbers over words, chips and one number: what waits now in words, the rest as one number. So its words wrap and
+ * the bar grows with them (`onHeight`).
+ *
+ * CDXC:Inbox 2026-12-27 WHY: never `adjustsFontSizeToFit` here: React Native 0.88 drops `minimumFontScale` on both
+ * phones, so the text shrinks down to 4 points.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -46,11 +54,12 @@ import { FloatingGlass, SIDE_GAP, useAboveBottomBar, useFloatingFrame } from '..
 import { sessionTitle } from '../sessions-screen/session-actions';
 import { hideLine, useHiddenLine } from './hiddenLine';
 import { cardPlace, foldInSection } from './layout';
-import { isHidden, lineCounts, type HiddenLine } from './lineRules';
+import { isHidden, lineCounts, lineParts, type HiddenLine, type LineCounts, type LineKind } from './lineRules';
 import { waitSignature, withoutInbox, type TriageWait } from './model';
 
 /** The corners of your sent messages, whose look the line takes. */
 const RADIUS = GhostexUiScale.chat;
+/** Its height with one line of words. */
 const LINE_HEIGHT = 48;
 /** The room between the line and the bar. */
 const GAP = 8;
@@ -83,7 +92,22 @@ export type InboxLineProps = {
   onHeight: (height: number) => void;
 };
 
-type Line = { words: string; way: string; muted: boolean; waits: HiddenLine | null; open: () => void };
+type Line = {
+  words: string;
+  /** What is said in grey after the words, or under them where it does not fit. */
+  way: string;
+  /** The number of the rest, which opens the Inbox, and what it holds for a screen reader. */
+  more: { count: number; label: string } | null;
+  /** Whether a tap starts Catch up, which the round play mark stands for. */
+  catchUp: boolean;
+  muted: boolean;
+  waits: HiddenLine | null;
+  open: () => void;
+};
+
+/** "2 blocked, 20 pings": a line may break after a comma, never between a number and its word. */
+const saidOf = (kinds: readonly LineKind[], counts: LineCounts): string =>
+  kinds.map((kind) => InboxCopy.waits[kind](counts[kind]).replaceAll(' ', '\u00a0')).join(', ');
 
 const printOf = (entries: readonly InboxEntry[]): HiddenLine =>
   Object.fromEntries(entries.map(({ project, item }) => [inboxItemKey(project.machineId, item), item.offer]));
@@ -119,23 +143,36 @@ export default function InboxLine({
 
   const current = ((): Line | null => {
     if (entries.length > 0) {
-      const { blocked, pings, review, suggestions } = lineCounts(entries);
+      const counts = lineCounts(entries);
+      const { said, rest, restCount } = lineParts(counts);
       return {
-        words: one.length > 0 ? masked(one) : InboxCopy.waits(blocked, pings, review, suggestions),
-        way: InboxCopy.catchUp,
+        words: one.length > 0 ? masked(one) : saidOf(said, counts),
+        way: '',
+        more: restCount > 0 ? { count: restCount, label: `${InboxCopy.title}: ${saidOf(rest, counts)}` } : null,
+        catchUp: true,
         muted: false,
         waits: printOf(entries),
         open: onCatchUp,
       };
     }
     if (unsent.length > 0) {
-      return { words: InboxCopy.unsent(unsent.length), way: '', muted: false, waits: printOf(unsent), open: onInbox };
+      return {
+        words: InboxCopy.unsent(unsent.length),
+        way: '',
+        more: null,
+        catchUp: false,
+        muted: false,
+        waits: printOf(unsent),
+        open: onInbox,
+      };
     }
     const first = waiting[0];
     if (first !== undefined) {
       return {
         words: waiting.length === 1 ? sessionTitle(first.session) : TriageCopy.waiting(waiting.length),
         way: waiting.length === 1 ? TriageCopy.waitsForYou : '',
+        more: null,
+        catchUp: false,
         muted: false,
         waits: Object.fromEntries(
           waiting.map(({ machine, session, capabilities }) => [
@@ -150,6 +187,8 @@ export default function InboxLine({
     return {
       words: InboxCopy.emptyTitle,
       way: InboxCopy.finishedToSee(inbox.finished),
+      more: null,
+      catchUp: false,
       muted: true,
       waits: null,
       open: onFinished,
@@ -159,9 +198,10 @@ export default function InboxLine({
   const line = current === null || (current.waits !== null && (!read || isHidden(hidden, current.waits))) ? null : current;
 
   const shows = line !== null;
+  const [height, setHeight] = useState(LINE_HEIGHT);
   const report = useRef(onHeight);
   report.current = onHeight;
-  useEffect(() => report.current(shows ? LINE_HEIGHT + GAP : 0), [shows]);
+  useEffect(() => report.current(shows ? height + GAP : 0), [height, shows]);
   useEffect(() => () => report.current(0), []);
 
   const bottom = useAboveBottomBar();
@@ -191,7 +231,9 @@ export default function InboxLine({
           appearance={appearance}
           bottom={bottom}
           place={place}
-          frame={frame === null ? null : { ...frame, x: frame.x + place.left, y: frame.y - LINE_HEIGHT }}
+          frame={frame === null ? null : { ...frame, x: frame.x + place.left, y: frame.y - height }}
+          onHeight={setHeight}
+          onInbox={onInbox}
         />
       )}
     </>
@@ -204,13 +246,18 @@ function Shown({
   bottom,
   place,
   frame,
+  onHeight,
+  onInbox,
 }: {
   line: Line;
   appearance: SidebarAppearance;
   bottom: number;
   place: { left: number; width: number };
   frame: ReturnType<typeof useFloatingFrame>['frame'];
+  onHeight: (height: number) => void;
+  onInbox: () => void;
 }) {
+  const [pressed, setPressed] = useState(false);
   // Under the glass, and all there is without an artwork.
   const solid = useScreenGlassFills(useAppearanceIsLight()).solid.userBubble;
   const reduceMotion = useReducedMotion();
@@ -248,10 +295,13 @@ function Shown({
   }));
   /** The artwork stays with the screen's while the line moves over it. */
   const slide = useAnimatedStyle(() => ({ transform: [{ translateY: -Math.min(down.value, GAP) }] }));
-  const label = line.way.length > 0 ? `${line.words}, ${line.way}` : line.words;
+  const label = [line.words, line.way, line.catchUp ? InboxCopy.catchUp : ''].filter((part) => part.length > 0).join(', ');
+  // The whole bar is one button, and the words are the one a screen reader finds, so it reaches the number beside them too.
+  const button = { onPress: line.open, onPressIn: () => setPressed(true), onPressOut: () => setPressed(false) };
   return (
     <GestureDetector gesture={pan}>
       <Animated.View
+        onLayout={(event) => onHeight(event.nativeEvent.layout.height)}
         style={[
           styles.line,
           { bottom, left: SIDE_GAP + place.left, width: place.width, backgroundColor: solid },
@@ -261,31 +311,52 @@ function Shown({
       >
         <FloatingGlass frame={frame} slide={slide} border={1} />
         <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          accessibilityActions={line.waits !== null ? [{ name: 'hide', label: InboxCopy.hideLine }] : []}
-          onAccessibilityAction={({ nativeEvent }) => {
-            if (nativeEvent.actionName === 'hide') hide();
-          }}
-          testID="inbox-line"
-          onPress={line.open}
-          style={({ pressed }) => [styles.row, pressed ? { backgroundColor: appearance.cardActive } : null]}
+          {...button}
+          accessible={false}
+          style={[styles.row, pressed ? { backgroundColor: appearance.cardActive } : null]}
         >
-          <Glyph name="inbox" size={18} color={line.muted ? appearance.muted : appearance.foreground} />
-          <Text
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.8}
-            style={[styles.words, { color: appearance.foreground }]}
-          >
-            {line.words}
-          </Text>
-          {line.way.length > 0 ? (
-            <Text numberOfLines={1} style={[styles.way, { color: appearance.muted }]}>
-              {line.way}
-            </Text>
-          ) : null}
-          <ChevronRightGlyph size={14} color={appearance.mutedGlyph} />
+          <Glyph name="inbox" size={20} color={line.muted ? appearance.muted : appearance.foreground} />
+          <View style={styles.text}>
+            <Pressable
+              {...button}
+              accessibilityRole="button"
+              accessibilityLabel={label}
+              accessibilityActions={line.waits !== null ? [{ name: 'hide', label: InboxCopy.hideLine }] : []}
+              onAccessibilityAction={({ nativeEvent }) => {
+                if (nativeEvent.actionName === 'hide') hide();
+              }}
+              testID="inbox-line"
+              style={styles.said}
+            >
+              <Text style={[styles.words, { color: appearance.foreground }]}>{line.words}</Text>
+              {line.way.length > 0 ? <Text style={[styles.way, { color: appearance.muted }]}>{line.way}</Text> : null}
+            </Pressable>
+            {line.more === null ? null : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={line.more.label}
+                testID="inbox-line-more"
+                hitSlop={12}
+                onPress={onInbox}
+                style={({ pressed: held }) => [
+                  styles.pill,
+                  { borderColor: appearance.border },
+                  held ? { backgroundColor: appearance.cardActive } : null,
+                ]}
+              >
+                <Text style={[styles.way, { color: appearance.muted }]}>+{line.more.count}</Text>
+              </Pressable>
+            )}
+          </View>
+          {line.catchUp ? (
+            <View style={[styles.play, { backgroundColor: appearance.projectBorder }]}>
+              <Glyph name="player-play" size={16} color={appearance.foreground} />
+            </View>
+          ) : (
+            <View style={styles.chevron}>
+              <ChevronRightGlyph size={14} color={appearance.mutedGlyph} />
+            </View>
+          )}
         </Pressable>
       </Animated.View>
     </GestureDetector>
@@ -294,8 +365,13 @@ function Shown({
 
 const styles = StyleSheet.create({
   foot: { position: 'absolute', left: SIDE_GAP, right: SIDE_GAP },
-  line: { position: 'absolute', height: LINE_HEIGHT, borderRadius: RADIUS, borderWidth: 1, overflow: 'hidden' },
-  row: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14 },
-  words: { flex: 1, minWidth: 0, marginLeft: 4, fontSize: 15, fontWeight: '500' },
+  line: { position: 'absolute', minHeight: LINE_HEIGHT, borderRadius: RADIUS, borderWidth: 1, overflow: 'hidden' },
+  row: { flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 16, paddingRight: 8, paddingVertical: 7 },
+  text: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 4 },
+  said: { maxWidth: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10 },
+  words: { fontSize: 15, fontWeight: '500' },
   way: { fontSize: 13 },
+  pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1 },
+  play: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  chevron: { paddingRight: 6 },
 });
