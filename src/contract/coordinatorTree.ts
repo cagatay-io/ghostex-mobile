@@ -463,6 +463,55 @@ export type NestedSessions<S> = {
   nesting: Map<string, RowNesting>;
 };
 
+/** The row each row goes under in one list, by index: its coordinator's or lead's, or null for a row of its own. */
+function parentRows(
+  sessions: readonly GhostexSession[],
+  keys: readonly string[],
+  sections: readonly unknown[],
+): (number | null)[] {
+  const parentOf: (number | null)[] = sessions.map(() => null);
+  const coordinators = new Map<string, number>();
+  sessions.forEach((session, index) => {
+    if (session.isCoordinator || session.isLead === true) coordinators.set(keys[index], index);
+  });
+  if (coordinators.size === 0) return parentOf;
+  sessions.forEach((session, index) => {
+    if (!isNestableThread(session, sections[index])) return;
+    const parent = coordinators.get(parentKey(session) ?? '');
+    if (parent !== undefined && parent !== index) parentOf[index] = parent;
+  });
+  // A cycle (two coordinators that are each other's thread) never reaches a root; such rows stay top-level.
+  const reachesRoot = (start: number): boolean => {
+    let index = start;
+    for (let step = 0; step <= parentOf.length; step += 1) {
+      const parent = parentOf[index];
+      if (parent === null) return true;
+      index = parent;
+    }
+    return false;
+  };
+  for (let index = 0; index < sessions.length; index += 1) {
+    if (parentOf[index] !== null && !reachesRoot(index)) parentOf[index] = null;
+  }
+  return parentOf;
+}
+
+/**
+ * The rows of one list that stand on their own, by coordinatorRowKey: what every number of sessions beside a heading,
+ * a project or a group counts. `sectionOf` gives the section a row has by itself.
+ *
+ * CDXC:Sidebar 2026-12-27 SEE-ALSO: the user's decision in packages/gx-core/src/sidebar_view/own_rows.rs ("just 1 for
+ * the top level coordinator the workers shouldnt count"). Status dots and their numbers keep their own rule.
+ */
+export function ownRowKeys(
+  sessions: readonly GhostexSession[],
+  sectionOf: (session: GhostexSession) => unknown,
+): Set<string> {
+  const keys = sessions.map(coordinatorRowKey);
+  const parentOf = parentRows(sessions, keys, sessions.map(sectionOf));
+  return new Set(keys.filter((_, index) => parentOf[index] === null));
+}
+
 /**
  * Reorders one list's rows (already in display order) so each thread follows its coordinator, its
  * recent threads before its older ones. A pinned coordinator takes its threads to Pinned, a parked
@@ -486,41 +535,12 @@ export function nestCoordinatorThreads<S>(
     sections: new Map(keys.map((key, index) => [key, baseSections[index]])),
     nesting: new Map(),
   });
-  const coordinators = new Map<string, number>();
-  sessions.forEach((session, index) => {
-    if (session.isCoordinator || session.isLead === true) coordinators.set(keys[index], index);
-  });
-  if (coordinators.size === 0) return flat();
-
+  const parentOf = parentRows(sessions, keys, baseSections);
   const children = new Map<number, number[]>();
-  const parentOf: (number | null)[] = sessions.map(() => null);
-  sessions.forEach((session, index) => {
-    if (!isNestableThread(session, baseSections[index])) return;
-    const parent = coordinators.get(parentKey(session) ?? '');
-    if (parent === undefined || parent === index) return;
-    children.set(parent, [...(children.get(parent) ?? []), index]);
-    parentOf[index] = parent;
+  parentOf.forEach((parent, index) => {
+    if (parent !== null) children.set(parent, [...(children.get(parent) ?? []), index]);
   });
   if (children.size === 0) return flat();
-
-  // A cycle (two coordinators that are each other's thread) never reaches a root; such rows stay top-level.
-  const reachesRoot = (start: number): boolean => {
-    let index = start;
-    for (let step = 0; step <= parentOf.length; step += 1) {
-      const parent = parentOf[index];
-      if (parent === null) return true;
-      index = parent;
-    }
-    return false;
-  };
-  for (let index = 0; index < sessions.length; index += 1) {
-    if (parentOf[index] !== null && !reachesRoot(index)) parentOf[index] = null;
-  }
-  for (const [parent, list] of children) {
-    const kept = list.filter((child) => parentOf[child] !== null);
-    if (kept.length === 0) children.delete(parent);
-    else children.set(parent, kept);
-  }
 
   const isOlder = sessions.map((session) => !isRecentThread(session, nowMs, capabilities));
   for (const [parent, list] of children) {
