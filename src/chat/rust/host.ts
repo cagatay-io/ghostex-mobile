@@ -94,6 +94,8 @@ import { checkComputer, HELD_SEND_METHODS, heldSendRpc, sessionComputer, subscri
 import { coreUnavailableMessage, PAGE_COPY_FAILED_CODE } from './wasm-core/pageLoad';
 import { answerOwnerAsk } from './ownerAsks';
 import { AttachmentCarrier } from './carryAttachments';
+import { useInventoryStore } from '../../inventory/store';
+import { jsonValuesEqual } from '../../inventory/keepUnchanged';
 import { SessionChatStream, sessionChatRpc, type RpcAnswer } from './transport';
 import { markSessionOpen } from '../../terminal/openTiming';
 import { arr, asJson, obj, str } from '../native/cards/json';
@@ -194,6 +196,8 @@ let longPasteCount = 0;
 const BOOT_READ_FAILURE = 'Chat could not read its saved drafts and settings on this phone.';
 /** How deep an immediate answer may feed back into the core in one burst (desktop's cap). */
 const MAX_SETTLE_ROUNDS = 12;
+/** The rows of a chat's first read (`INITIAL_LIMIT` in gx-chat-core `session/constants.rs`). */
+const FIRST_READ_LIMIT = 300;
 /** View requests kept for a screen that has not subscribed yet. */
 const MAX_HELD_VIEW_REQUESTS = 128;
 /**
@@ -278,6 +282,12 @@ function fileName(uri: string): string {
   } catch {
     return segment;
   }
+}
+
+/** Whether the lists say this session's agent is not up. */
+function sessionAsleep({ machine, projectId, sessionId }: RustChatTarget): boolean {
+  const sessions = useInventoryStore.getState().inventoriesByMachineId[machine.id]?.summary?.sessions;
+  return sessions?.find((entry) => entry.sessionId === sessionId && entry.projectId === projectId)?.isSleeping === true;
 }
 
 /** How many times a picked file's upload is tried before it shows as failed: once more by itself (Q3274 A). */
@@ -390,6 +400,8 @@ export class RustChatHost {
   /** Boot + retained snapshot reads kicked off in parallel with `start` so disk/AsyncStorage overlap WASM IPC. */
   private prefetchedBoot: Promise<ComposerBootRead | null> | null = null;
   private prefetchedSnapshot: Promise<string | null> | null = null;
+  /** The chat's first read, sent as it opened (`start`); the core asks for it once it has started. */
+  private prefetchedRead: { params: Record<string, unknown>; answer: Promise<RpcAnswer> } | null = null;
   /** Backfills `theme` / `transparent` / `format` when running against an older bundled `gx-chat-wasm` core. */
   private readonly pageThumbnailRequestedTheme = new Map<string, PageThumbnailTheme>();
   private readonly pageThumbnailRpcMeta = new Map<
@@ -460,6 +472,24 @@ export class RustChatHost {
     // Warm the chat WebSocket in parallel with boot storage + WASM start so the WS snapshot arrives
     // immediately and `lightSeed` avoids a duplicate 300-row HTTP `readSessionChat` on first open.
     if (link.current() === 'socket' && !link.socketUp()) link.warmSocket();
+    /*
+     * CDXC:SessionChat 2026-12-27 WHY: gxserver streams only chats whose session is up
+     * (`is_session_chat_followable_session`). A sleeping one opened with `lightSeed` waited 2.5 s for a snapshot that
+     * never came before it read its messages. Its messages are asked for here, while the core still starts.
+     */
+    const asleep = sessionAsleep(this.target);
+    const lightSeed = socketRouteReady && !asleep;
+    const cutToolOutputs = link.capabilities()?.includes(TOOL_OUTPUT_CUT_CAPABILITY) === true;
+    this.prefetchedRead = null;
+    if (this.target.pageBox === undefined && !lightSeed && link.current() !== 'legacy') {
+      const params = {
+        projectId: this.target.projectId,
+        sessionId: this.target.sessionId,
+        limit: FIRST_READ_LIMIT,
+        ...(cutToolOutputs ? { cutToolOutputs: true } : {}),
+      };
+      this.prefetchedRead = { params, answer: sessionChatRpc(this.target.machine, 'readSessionChat', params) };
+    }
     const bootNowMs = Date.now();
     this.prefetchedBoot = readComposerBoot(this.sessionKey, bootNowMs).catch(() => null);
     this.prefetchedSnapshot = readRetainedSnapshot(this.retainedKey, bootNowMs).catch(() => null);
@@ -479,11 +509,9 @@ export class RustChatHost {
         // The warm socket is up (or its socket route is already established and warming in parallel),
         // so its WS snapshot brings the transcript once and the seed read asks for 1 row for metadata
         // (with automatic 2.5s core fallback to full seed if no WS frame arrives).
-        ...(socketRouteReady ? { lightSeed: true } : {}),
+        ...(lightSeed ? { lightSeed: true } : {}),
         // Long tool outputs come cut on this computer's socket; the chat's reads ask for the same cut.
-        ...(link.capabilities()?.includes(TOOL_OUTPUT_CUT_CAPABILITY) === true
-          ? { cutToolOutputs: true }
-          : {}),
+        ...(cutToolOutputs ? { cutToolOutputs: true } : {}),
         ...(initialPresentation !== undefined ? { initialPresentation } : {}),
       },
     });
@@ -726,6 +754,7 @@ export class RustChatHost {
     this.pageThumbnailRpcMeta.clear();
     this.prefetchedBoot = null;
     this.prefetchedSnapshot = null;
+    this.prefetchedRead = null;
     // Last: what this core still answers is applied by nobody now (`drive`), so its recordings
     // can be asked for again.
     this.endDictationRequests();
@@ -2103,7 +2132,8 @@ export class RustChatHost {
       }
     }
     const liveRead = method === 'readSessionChat' && fields.beforeOffset === undefined && fields.subagent === undefined;
-    const pending = sessionChatRpc(this.target.machine, method, fields);
+    const pending =
+      (liveRead ? this.takePrefetchedRead(fields) : null) ?? sessionChatRpc(this.target.machine, method, fields);
     // An exec long poll starts from this read's fingerprint instead of reading it all again.
     if (liveRead) this.poll.seed(pending);
     void pending.then((answer) => {
@@ -2134,6 +2164,13 @@ export class RustChatHost {
       if (method === 'setSessionChatDraft') this.settleDraftSave(requestId, answer);
       this.settle(requestId, answer);
     });
+  }
+
+  /** The read `start` sent ahead, when it is the one the core asks for. */
+  private takePrefetchedRead(fields: Record<string, unknown>): Promise<RpcAnswer> | null {
+    const ahead = this.prefetchedRead;
+    this.prefetchedRead = null;
+    return ahead !== null && jsonValuesEqual(ahead.params, fields) ? ahead.answer : null;
   }
 
   private settle(requestId: number, answer: RpcAnswer): void {
