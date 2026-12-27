@@ -4895,5 +4895,15 @@
  "Everywhere": "Partout",
  "Not yet": "Pas encore",
  "Post on X": "Publier sur X",
- "Secret": "Secret"
+ "Secret": "Secret",
+ "{count} blocked": "Bloqués : {count}",
+ "1 ping": "1 ping",
+ "{count} pings": "{count} pings",
+ "{count} to review": "{count} à examiner",
+ "1 suggestion": "1 suggestion",
+ "{count} suggestions": "{count} suggestions",
+ "1 answer not sent": "1 réponse non envoyée",
+ "{count} answers not sent": "{count} réponses non envoyées",
+ "{count} finished to look at": "{count} terminés à regarder",
+ "{count} waiting": "{count} en attente"
 }

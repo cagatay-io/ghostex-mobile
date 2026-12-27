@@ -4897,5 +4897,15 @@
  "Everywhere": "Wszędzie",
  "Not yet": "Jeszcze nie",
  "Post on X": "Opublikuj na X",
- "Secret": "Sekret"
+ "Secret": "Sekret",
+ "{count} blocked": "Zablokowane: {count}",
+ "1 ping": "1 ping",
+ "{count} pings": "Pingi: {count}",
+ "{count} to review": "Do przejrzenia: {count}",
+ "1 suggestion": "1 sugestia",
+ "{count} suggestions": "Sugestie: {count}",
+ "1 answer not sent": "1 odpowiedź niewysłana",
+ "{count} answers not sent": "Niewysłane odpowiedzi: {count}",
+ "{count} finished to look at": "Zakończone do obejrzenia: {count}",
+ "{count} waiting": "Oczekujące: {count}"
 }

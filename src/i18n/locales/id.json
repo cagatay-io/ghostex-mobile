@@ -4897,5 +4897,15 @@
  "Everywhere": "Di mana saja",
  "Not yet": "Belum",
  "Post on X": "Posting di X",
- "Secret": "Rahasia"
+ "Secret": "Rahasia",
+ "{count} blocked": "{count} terblokir",
+ "1 ping": "1 ping",
+ "{count} pings": "{count} ping",
+ "{count} to review": "{count} untuk ditinjau",
+ "1 suggestion": "1 saran",
+ "{count} suggestions": "{count} saran",
+ "1 answer not sent": "1 jawaban belum terkirim",
+ "{count} answers not sent": "{count} jawaban belum terkirim",
+ "{count} finished to look at": "{count} selesai untuk dilihat",
+ "{count} waiting": "{count} menunggu"
 }

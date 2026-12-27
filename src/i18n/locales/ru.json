@@ -4897,5 +4897,15 @@
  "Everywhere": "Везде",
  "Not yet": "Пока нет",
  "Post on X": "Написать в X",
- "Secret": "Секрет"
+ "Secret": "Секрет",
+ "{count} blocked": "Заблокировано: {count}",
+ "1 ping": "1 пинг",
+ "{count} pings": "Пинги: {count}",
+ "{count} to review": "На проверку: {count}",
+ "1 suggestion": "1 предложение",
+ "{count} suggestions": "Предложения: {count}",
+ "1 answer not sent": "1 ответ не отправлен",
+ "{count} answers not sent": "Не отправлено ответов: {count}",
+ "{count} finished to look at": "Завершено, можно посмотреть: {count}",
+ "{count} waiting": "Ждут вас: {count}"
 }

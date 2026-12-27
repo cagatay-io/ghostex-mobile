@@ -4897,5 +4897,15 @@
  "Everywhere": "所有位置",
  "Not yet": "还没有",
  "Post on X": "在 X 上发帖",
- "Secret": "机密"
+ "Secret": "机密",
+ "{count} blocked": "{count} 个已阻塞",
+ "1 ping": "1 个 ping",
+ "{count} pings": "{count} 个 ping",
+ "{count} to review": "{count} 个待审核",
+ "1 suggestion": "1 条建议",
+ "{count} suggestions": "{count} 条建议",
+ "1 answer not sent": "1 个回答未发送",
+ "{count} answers not sent": "{count} 个回答未发送",
+ "{count} finished to look at": "{count} 个已完成，可查看",
+ "{count} waiting": "{count} 个在等待"
 }
