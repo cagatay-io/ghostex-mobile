@@ -11,6 +11,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as Clipboard from 'expo-clipboard';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { inboxAnswerSignsIn } from '../../accounts/relayedSignIn';
 import { CatchUpBackdrop, CatchUpDeckCover, DeckPageCard } from '../../chat/native/cards';
 import { forAgentsRow } from '../../chat/native/cards/InboxStatuses';
 import { askColor } from '../../chat/native/cards/askCard';
@@ -196,6 +197,9 @@ function Run({
     const entry = step?.entries[0];
     // Seen, like Next, tells nobody anything: it takes every tap, however fast they come.
     move(() => {
+      const project = entry === undefined ? undefined : run?.project(entry.project);
+      if (step?.entries.length === 1 && entry !== undefined && project !== undefined)
+        if (inboxAnswerSignsIn(project, entry.item, command(entry.item))) return;
       answerInInboxRun(id, mark, label, command, opensChat);
       if (opensChat === true && entry !== undefined) openChat(run, entry, false);
     }, mark === 'read');
