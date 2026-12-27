@@ -497,12 +497,6 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "options": [],
     "keywords": []
   },
-  "coordinatorUseV2": {
-    "title": "Use Coordinator v2",
-    "subtitle": "New coordinators start on Coordinator v2: work items, an Inbox for what needs you, and Live pages for status. Off, they start on v1. Coordinators you already have keep their version; while this is on, a v1 coordinator shows Coordinator v2 is out! above its chat box.",
-    "options": [],
-    "keywords": []
-  },
   "coordinatorWork-focused": {
     "title": "Hard, focused work",
     "subtitle": "The agent, model and effort for hard, focused work, the usual kind. Also ghostex coordinator start-thread --work focused.",
@@ -1307,7 +1301,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "terminalGhosttyLightTheme": {
     "title": "Terminal palette in light mode",
-    "subtitle": "Uses the light theme set in Ghostex's terminal config, or GitHub Light when none is set.",
+    "subtitle": "Uses the light theme set in Ghostex's terminal config, or Ghostex Everforest Light when none is set.",
     "options": [
       "0x96f",
       "12-bit Rainbow",
@@ -1825,7 +1819,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "terminalGhosttyTheme": {
     "title": "Terminal palette in dark mode",
-    "subtitle": "Uses the dark theme set in Ghostex's terminal config, or Ghostex Kanagawa Dragon when none is set.",
+    "subtitle": "Uses the dark theme set in Ghostex's terminal config, or Ghostex Nord when none is set.",
     "options": [
       "Use terminal config file",
       "__ghostex_ghostty_theme_unmanaged__",
