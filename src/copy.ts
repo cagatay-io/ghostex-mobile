@@ -2015,14 +2015,24 @@ export const LongTokenCopy = localized({
             ? 'No token made'
             : 'No token yet',
   detail: (
-    token: { state: string; madeAt: string; endsAt: string; detail: string; boxes: boolean },
+    token: { state: string; madeAt: string; addedAt: string; endsAt: string; detail: string; boxes: boolean },
     computer: string,
   ) =>
     token.state === 'ready'
-      ? `Made ${tokenDay(token.madeAt)}, ends ${tokenDay(token.endsAt)}.${token.boxes ? ' Cloud boxes use it too.' : ''} claude.ai connectors and Remote Control don't work with it.`
+      ? `${token.endsAt ? `Made ${tokenDay(token.madeAt)}, ends ${tokenDay(token.endsAt)}.` : `${token.addedAt ? `Added ${tokenDay(token.addedAt)}. ` : ''}Ghostex doesn't know its end day, so it can't remind you.`}${token.boxes ? ' Cloud boxes use it too.' : ''} claude.ai connectors and Remote Control don't work with it.`
       : token.state === 'waiting'
         ? `Approve it in the browser on ${computer}.`
-        : `${token.state === 'error' && token.detail ? `${token.detail} ` : ''}Make one on ${computer}, in Settings › Accounts on this account's page.`,
+        : `${token.state === 'error' && token.detail ? `${token.detail} ` : ''}Paste one you have, or make a new one on ${computer}, in Settings › Accounts on this account's page.`,
+  paste: 'Paste a token',
+  pasteAnother: 'Paste another',
+  pasteBody: "Claude doesn't say which account a token is for, so check that it's this one.",
+  pastePlaceholder: 'sk-ant-oat…',
+  madeDay: 'Day it was made (optional)',
+  madeOn: (day: Date) => `Made ${tokenDay(day.toISOString())}`,
+  madeDayTitle: 'Day it was made',
+  madeDayHint: 'It lasts a year from that day.',
+  save: 'Save',
+  checking: 'Checking…',
   nightCover: 'Take over when the sign-in ends',
   nightCoverDetail: 'When no other account can take its chats, they carry on with the token until you sign in again.',
   coverSince: (at: string) =>
@@ -2488,7 +2498,11 @@ export const InboxCopy = localized({
       plural(count, 'item snoozed', 'items snoozed'),
       ...(stayed === 0
         ? []
-        : [stayed === 1 ? "1 can't be snoozed: only you can allow it." : `${stayed} can't be snoozed: only you can allow them.`]),
+        : [
+            stayed === 1
+              ? "1 can't be snoozed: only you can allow it."
+              : `${stayed} can't be snoozed: only you can allow them.`,
+          ]),
     ].join('. '),
   notSnoozed: (count: number) => (count === 1 ? '1 item was not snoozed' : `${count} items were not snoozed`),
   reply: 'Reply',
