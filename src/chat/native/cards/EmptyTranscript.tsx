@@ -44,8 +44,8 @@ export function LoadingNotice({ chat }: { chat: RustChat }) {
  * CDXC:SessionChat 2026-12-26 DECISION:
  * User, about the three starter tasks under a new chat's headline (Explore this folder, Plan something new, Fix a bug):
  * "please remove these 3 here on mobile, no need for them". The phone shows only the mark and the headline; the desktop
- * keeps its own (`STARTER_TASKS` in apps/desktop/src/app/native_chat/new_session_welcome.rs). Replaces the phone part of
- * the 2026-12-06 decision that offered the same three on both.
+ * dropped its three on 2026-12-27 (apps/desktop/src/app/native_chat/new_session_welcome.rs). Replaces the 2026-12-06
+ * decision that offered the same three on both.
  */
 export function EmptyTranscript({ chat, document }: { chat: RustChat; document: ChatDocument | null }) {
   const styles = useStyles();
