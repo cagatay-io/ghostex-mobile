@@ -523,11 +523,23 @@ export function answeredOutside({ machineId, projectId }: InboxProject, item: In
   return shown === 'unknown' ? approvalWaitFor(machineId, item.sessionId) === null : shown !== 'another';
 }
 
-/** The project with such an approval busy, so its card and menu take no answer; without one as it is. */
-function withAnswered(project: InboxProject): InboxProject {
-  if (!project.pings.some((item) => answeredOutside(project, item))) return project;
-  const pings = project.pings.map((item) => (answeredOutside(project, item) ? { ...item, busy: true } : item));
-  return { ...project, pings };
+/**
+ * Such approvals leave the list as what was answered in the app does (`gone.ts`): their computer took the answer, but an
+ * agent's approval stands there until the allowed command is done. A new request has another card and shows at once.
+ */
+function answeredElsewhere(projects: InboxState['projects']): InboxState['gone'] {
+  const gone: Record<string, Gone> = {};
+  for (const project of Object.values(projects).flat()) {
+    const { machineId } = project;
+    for (const item of project.pings) {
+      if (!answeredOutside(project, item)) continue;
+      // A thread's stands under its coordinator, whose own waits still count.
+      const own = answeredApproval(machineId, project.projectId, item.sessionId) !== null;
+      const sessionId = own ? item.sessionId : '';
+      gone[inboxItemKey(machineId, item)] = { machineId, sessionId, asked: null, taken: null, inChat: false };
+    }
+  }
+  return gone;
 }
 
 /** Joins the list again: an approval was answered outside the chat, or another one came after it. */
@@ -547,7 +559,7 @@ function joinedNow(
         machineId: machine.id,
         name: machineDisplayLabel(machine),
         online: feeds[machine.id]?.status !== 'unreachable',
-        projects: projects[machine.id]?.map(withAnswered),
+        projects: projects[machine.id],
         order:
           summary === null || summary === undefined
             ? undefined
@@ -557,7 +569,7 @@ function joinedNow(
               ],
       };
     }),
-    { gone, notSent },
+    { gone: { ...gone, ...answeredElsewhere(projects) }, notSent },
   );
 }
 

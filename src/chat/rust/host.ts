@@ -2446,8 +2446,8 @@ function answeredCard(key: string, document: ChatDocument | null): 'notice' | 'p
 }
 
 /**
- * The document with the answered approval's card, its dock row and the triage's buttons dimmed and held, as the
- * core does for an answer sent in the chat (gx-chat-core `questions/pending_approval.rs`, `extras/dock_approvals.rs`).
+ * The document with the answered approval's card and its dock row dimmed and held, as the core does for an answer sent
+ * in the chat (gx-chat-core `questions/pending_approval.rs`, `extras/dock_approvals.rs`).
  * An answer the core holds itself stays as it is.
  */
 function holdAnswered(key: string, document: ChatDocument): ChatDocument {
