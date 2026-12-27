@@ -264,6 +264,7 @@ function AppContent() {
       'machines.selectedId',
       'machines.cleanHealSig.v1',
       'machines.provenServerKeys.v1',
+      'machines.sameComputer.v1',
       'settings.v1',
       'settingsSync.v1',
       'extraKeys.v1',
