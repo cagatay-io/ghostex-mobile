@@ -209,7 +209,11 @@ function ChatRow(props: ChatRowProps) {
     !approval &&
     folded === undefined &&
     hasQuestion(session.pendingQuestionCount, capabilities.awaitingAnswer && session.awaitingAnswer);
-  const indicator = working ? 'working' : quiet || question || folded !== undefined ? null : rowActivityIndicator(session);
+  const indicator = working
+    ? 'working'
+    : quiet || question || folded !== undefined
+      ? null
+      : rowActivityIndicator(session);
   const quota = !quiet && !question && !approval && folded === undefined ? quotaCountdownBadge(session, nowMs) : null;
   const waits = question || approval || indicator === 'failed';
   const unseen = indicator === 'attention';
@@ -252,20 +256,29 @@ function ChatRow(props: ChatRowProps) {
     ? [
         ...(tells !== null ? [{ text: tells, mask: true }] : []),
         ...(timer !== null
-          ? [{ text: clock === 'closeAfterDone' ? SessionsPageCopy.closesIn(timer) : SessionsPageCopy.sendsIn(timer), mask: false }]
+          ? [
+              {
+                text: clock === 'closeAfterDone' ? SessionsPageCopy.closesIn(timer) : SessionsPageCopy.sendsIn(timer),
+                mask: false,
+              },
+            ]
           : []),
-        ...(quota?.label != null ? [{ text: quota.label, mask: false }] : []),
+        ...(quota?.label != null ? [{ text: SessionsPageCopy.resetsIn(quota.label), mask: false }] : []),
         ...(snooze !== null ? [{ text: snooze, mask: false }] : []),
         ...((item.threadProject ?? '').length > 0 ? [{ text: item.threadProject!, mask: true }] : []),
         ...((item.worktree ?? '').length > 0 ? [{ text: item.worktree!, mask: true }] : []),
         ...(automation ? [{ text: SessionsPageCopy.automation, mask: false }] : []),
         ...(box.length > 0 ? [{ text: box, mask: true }] : []),
         ...(computer.length > 0 ? [{ text: SessionsPageCopy.onComputer(computer), mask: false }] : []),
-        ...(tells === null && (age.length > 0 || (showAge && timer === null && quota === null && snooze === null))
+        ...(tells === null && showAge && timer === null && quota === null && snooze === null
           ? [{ text: agoWords(session.lastInteractionAt, nowMs) ?? '', mask: false }]
           : []),
       ].filter((fact) => fact.text.length > 0)
     : [];
+  // Every chat has its second line, also one with nothing to tell and its age turned off.
+  if (two && facts.length === 0 && link === null && session.agentName.length > 0) {
+    facts.push({ text: session.agentName, mask: false });
+  }
   const maskInputs = useMemo(
     () => [
       ...(item.machineFold === undefined ? [name] : []),
@@ -282,7 +295,11 @@ function ChatRow(props: ChatRowProps) {
   const tag = resolveSessionTag(session, props.customSessionTags);
   const iconId = resolveAgentArtId(session.agentIcon, session.agentName.length > 0 ? session.agentName : session.agent);
   const AgentIcon = AGENT_ICONS[iconId] ?? AGENT_ICONS.terminal;
-  const draft = clock === null && !(tag?.Icon !== undefined && tag.color !== null) && session.isDraft === true && iconId !== 'browser';
+  const draft =
+    clock === null &&
+    !(tag?.Icon !== undefined && tag.color !== null) &&
+    session.isDraft === true &&
+    iconId !== 'browser';
   const asleep = looksAsleep(session);
   const lead: ReactNode =
     item.machineFold !== undefined ? (
@@ -290,7 +307,9 @@ function ChatRow(props: ChatRowProps) {
     ) : clock !== null ? (
       <ClockGlyph
         size={20}
-        color={clock === 'delayedSend' ? SidebarPalette.ROW_DELAYED_SEND_CLOCK : SidebarPalette.ROW_CLOSE_AFTER_DONE_CLOCK}
+        color={
+          clock === 'delayedSend' ? SidebarPalette.ROW_DELAYED_SEND_CLOCK : SidebarPalette.ROW_CLOSE_AFTER_DONE_CLOCK
+        }
       />
     ) : tag?.Icon !== undefined && tag.color !== null ? (
       <tag.Icon size={18} color={tag.color} strokeWidth={1.9} />
@@ -310,7 +329,10 @@ function ChatRow(props: ChatRowProps) {
   // Mounted from the first open on, so the sheet still slides away when the answer takes the offer away.
   const [sheetUsed, setSheetUsed] = useState(false);
   const prNumber = session.work?.pullRequestNumber ?? null;
-  const provider = resolveGitHostProvider({ provider: session.work?.pullRequestProvider, prUrl: session.work?.pullRequestUrl });
+  const provider = resolveGitHostProvider({
+    provider: session.work?.pullRequestProvider,
+    prUrl: session.work?.pullRequestUrl,
+  });
   const answer = (choice: 'cleanUp' | 'keep'): void => {
     actions.work(item)?.answerCleanup(choice);
     setSheet(false);
@@ -318,24 +340,33 @@ function ChatRow(props: ChatRowProps) {
 
   const status =
     folded !== undefined ? (
-      <StatusDotStack
-        questionCount={folded.question ? 1 : 0}
-        workingCount={folded.working ? 1 : 0}
-        attentionCount={folded.attention ? 1 : 0}
-        backgroundWorkCount={folded.backgroundWork ? 1 : 0}
-        approvalCount={folded.approval ? 1 : 0}
-        ringColor={surface}
-      />
+      <View style={styles.stack}>
+        <StatusDotStack
+          questionCount={folded.question ? 1 : 0}
+          workingCount={folded.working ? 1 : 0}
+          attentionCount={folded.attention ? 1 : 0}
+          backgroundWorkCount={folded.backgroundWork ? 1 : 0}
+          approvalCount={folded.approval ? 1 : 0}
+          ringColor={surface}
+        />
+      </View>
     ) : question && (session.activity === 'working' || session.activity === 'attention') ? (
-      <StatusDotStack
-        questionCount={1}
-        workingCount={session.activity === 'working' ? 1 : 0}
-        attentionCount={session.activity === 'attention' ? 1 : 0}
-        backgroundWorkCount={0}
-        ringColor={surface}
-      />
+      <View style={styles.stack}>
+        <StatusDotStack
+          questionCount={1}
+          workingCount={session.activity === 'working' ? 1 : 0}
+          attentionCount={session.activity === 'attention' ? 1 : 0}
+          backgroundWorkCount={0}
+          ringColor={surface}
+        />
+      </View>
     ) : question || indicator !== null ? (
-      <View style={[styles.dot, { backgroundColor: indicator === null ? SidebarPalette.ROW_QUESTION : DOT_COLOR[indicator] }]} />
+      <View
+        style={[
+          styles.dot,
+          { backgroundColor: indicator === null ? SidebarPalette.ROW_QUESTION : DOT_COLOR[indicator] },
+        ]}
+      />
     ) : null;
 
   const amber = ink.light ? '#B45309' : '#FBBF24';
@@ -387,7 +418,10 @@ function ChatRow(props: ChatRowProps) {
         </Pressable>
       ) : null}
       {queued > 0 || queueFailed ? (
-        <View pointerEvents="none" style={[styles.queue, { backgroundColor: queueFailed ? SidebarPalette.ERROR_DOT : inkWash(ink, 0.14) }]}>
+        <View
+          pointerEvents="none"
+          style={[styles.queue, { backgroundColor: queueFailed ? SidebarPalette.ERROR_DOT : inkWash(ink, 0.14) }]}
+        >
           <Text style={[styles.queueText, { color: queueFailed ? '#FFFFFF' : ink.text }]}>
             {queued === 0 ? '!' : queued > 99 ? '99+' : queued}
           </Text>
@@ -411,7 +445,12 @@ function ChatRow(props: ChatRowProps) {
         </View>
       ) : null}
       {threads > 0 ? (
-        <CrewPill threads={threads} folded={nesting?.collapsed === true} badge={badge} onPress={() => actions.toggleThreads(item)} />
+        <CrewPill
+          threads={threads}
+          folded={nesting?.collapsed === true}
+          badge={badge}
+          onPress={() => actions.toggleThreads(item)}
+        />
       ) : badge !== undefined ? (
         <View style={styles.pair}>
           <CrewGlyph size={14} color={crewTint(badge.tone)} />
@@ -431,7 +470,10 @@ function ChatRow(props: ChatRowProps) {
       style={[
         styles.name,
         bold ? styles.nameBold : null,
-        { color: active || bold || session.isCoordinator ? ink.selectedText : ink.text, transform: [{ translateX: shake }] },
+        {
+          color: active || bold || session.isCoordinator ? ink.selectedText : ink.text,
+          transform: [{ translateX: shake }],
+        },
       ]}
       numberOfLines={1}
       ellipsizeMode="tail"
@@ -439,7 +481,8 @@ function ChatRow(props: ChatRowProps) {
       {shownName}
     </Animated.Text>
   );
-  const openMenu = (): void => rowRef.current?.measureInWindow((x, y, width, height) => actions.menu(item, { x, y, width, height }));
+  const openMenu = (): void =>
+    rowRef.current?.measureInWindow((x, y, width, height) => actions.menu(item, { x, y, width, height }));
   return (
     <Animated.View style={{ opacity: dimSleeping && asleep ? 0.5 : flash }}>
       <Pressable
@@ -458,7 +501,11 @@ function ChatRow(props: ChatRowProps) {
           <View
             key={level}
             pointerEvents="none"
-            style={[styles.threadLine, inkStyle.threadLine, { left: LIST_MARGIN + LIST_ICON / 2 + level * THREAD_INDENT }]}
+            style={[
+              styles.threadLine,
+              inkStyle.threadLine,
+              { left: LIST_MARGIN + LIST_ICON / 2 + level * THREAD_INDENT },
+            ]}
           />
         ))}
         <View
@@ -466,7 +513,15 @@ function ChatRow(props: ChatRowProps) {
           accessibilityLabel={session.claudeCloud !== undefined ? SessionCopy.claudeCloud : undefined}
           style={styles.lead}
         >
-          <View style={active || clock !== null || tag !== undefined ? null : asleep || draft ? styles.leadAsleep : styles.leadAwake}>
+          <View
+            style={
+              active || clock !== null || tag !== undefined || session.isCoordinator
+                ? null
+                : asleep || draft
+                  ? styles.leadAsleep
+                  : styles.leadAwake
+            }
+          >
             {lead}
           </View>
           {session.sessionNote.length > 0 ? <View style={[styles.noteDot, { backgroundColor: ink.noteDot }]} /> : null}
@@ -484,8 +539,13 @@ function ChatRow(props: ChatRowProps) {
                   <ClockGlyph size={14} color={amber} />
                 </View>
               ) : null}
-              <Text style={[styles.second, { color: waits && tells !== null ? ink.text : ink.muted }]} numberOfLines={1}>
-                {link !== null ? <Text style={{ color: link.color }}>{`${mask(link.label)}${link.more > 0 ? '+' : ''}`}</Text> : null}
+              <Text
+                style={[styles.second, { color: waits && tells !== null ? ink.text : ink.muted }]}
+                numberOfLines={1}
+              >
+                {link !== null ? (
+                  <Text style={{ color: link.color }}>{`${mask(link.label)}${link.more > 0 ? '+' : ''}`}</Text>
+                ) : null}
                 {link !== null && shownFacts.length > 0 ? ' · ' : null}
                 {shownFacts}
               </Text>
@@ -537,7 +597,8 @@ function ChatRow(props: ChatRowProps) {
 
 function sameFields(left: unknown, right: unknown, depth = 0): boolean {
   if (Object.is(left, right)) return true;
-  if (depth > 2 || left === null || right === null || typeof left !== 'object' || typeof right !== 'object') return false;
+  if (depth > 2 || left === null || right === null || typeof left !== 'object' || typeof right !== 'object')
+    return false;
   const keys = Object.keys(right);
   return (
     keys.length === Object.keys(left).length &&
@@ -549,7 +610,8 @@ function sameFields(left: unknown, right: unknown, depth = 0): boolean {
 export default memo(ChatRow, (before, after) =>
   (Object.keys(after) as (keyof ChatRowProps)[]).every((key) =>
     key === 'item'
-      ? before.item.session === after.item.session && sameFields({ ...before.item, session: 0 }, { ...after.item, session: 0 })
+      ? before.item.session === after.item.session &&
+        sameFields({ ...before.item, session: 0 }, { ...after.item, session: 0 })
       : Object.is(before[key], after[key]),
   ),
 );
@@ -586,6 +648,8 @@ const styles = StyleSheet.create({
   nameBold: { fontWeight: '600' },
   second: { flex: 1, minWidth: 0, fontSize: 14, lineHeight: 19 },
   small: { fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'] },
+  /** The stack's dots carry a ring of 1, which stands outside the list's edge. */
+  stack: { marginRight: -ds(1) },
   dot: { width: ds(STATUS_DOT_SIZE), height: ds(STATUS_DOT_SIZE), borderRadius: ds(STATUS_DOT_SIZE) },
   pair: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   /** Taller than the line it stands in, without making it higher. */
@@ -598,7 +662,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     borderRadius: 11,
   },
-  queue: { minWidth: 18, height: 18, marginVertical: -1, borderRadius: 9, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
+  queue: {
+    minWidth: 18,
+    height: 18,
+    marginVertical: -1,
+    borderRadius: 9,
+    paddingHorizontal: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   queueText: { fontSize: 12, lineHeight: 16, fontWeight: '600', fontVariant: ['tabular-nums'] },
   end: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
 });

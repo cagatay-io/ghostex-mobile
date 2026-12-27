@@ -12,7 +12,12 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useWasmMaskedTexts } from '../../broadcast/wasmMask';
-import { tileStatusLines, type ProjectHeaderItem, type SessionItem, type TileStatusCounts } from '../../contract/grouping';
+import {
+  tileStatusLines,
+  type ProjectHeaderItem,
+  type SessionItem,
+  type TileStatusCounts,
+} from '../../contract/grouping';
 import { SessionCopy } from '../../copy';
 import { SessionsPageCopy } from '../../copy/sessionsPage';
 import { useComputerShortName } from '../../machines/computerIcons';
@@ -35,15 +40,25 @@ function chatsShown(blocks: readonly DrawerBlock[]): {
   computer: { machineId: string; all: boolean } | null;
 } {
   const cards = blocks.flatMap((block) =>
-    block.kind === 'project' ? [block.card] : block.kind === 'collection' ? block.projects : [],
+    block.kind === 'project'
+      ? [block.card]
+      : block.kind === 'collection' && !block.header.collapsed
+        ? block.projects
+        : [],
   );
-  const closed = cards.some((card) => card.header.collapsed && card.header.sessionCount > 0);
+  // A closed project group brings no projects, only its own count.
+  const groups = blocks.flatMap((block) =>
+    block.kind === 'collection' && block.header.collapsed ? [block.header] : [],
+  );
+  const closed = [...groups, ...cards.map((card) => card.header)].some(
+    (header) => header.collapsed && header.sessionCount > 0,
+  );
   const chats = cards.flatMap((card) =>
     card.children.filter((child): child is SessionItem => child.type === 'SESSION'),
   );
   const usual = usualComputer(chats);
   return {
-    count: cards.reduce((sum, card) => sum + card.header.sessionCount, 0),
+    count: [...groups, ...cards.map((card) => card.header)].reduce((sum, header) => sum + header.sessionCount, 0),
     computer:
       usual === null || closed ? null : { machineId: usual, all: chats.every((chat) => chat.machineId === usual) },
   };
@@ -101,7 +116,11 @@ export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
   const [open, setOpen] = useState(false);
   const projectsBySpace = new Map(open ? spaces.map((space) => [space.spaceId, props.projectsIn(space.spaceId)]) : []);
   const mask = useWasmMaskedTexts([
-    ...spaces.flatMap((space) => [space.name, space.joinedWorkspaceName ?? '', projectsBySpace.get(space.spaceId) ?? '']),
+    ...spaces.flatMap((space) => [
+      space.name,
+      space.joinedWorkspaceName ?? '',
+      projectsBySpace.get(space.spaceId) ?? '',
+    ]),
     ...(project === null ? [] : [project.header.title]),
   ]);
   const selected = spaces.find((space) => space.spaceId === selectedSpaceId);
@@ -156,7 +175,10 @@ export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
       >
         <View style={styles.lead}>{icon}</View>
         <View style={styles.words}>
-          <Text style={[styles.name, shown ? styles.nameShown : null, { color: appearance.foreground }]} numberOfLines={2}>
+          <Text
+            style={[styles.name, shown ? styles.nameShown : null, { color: appearance.foreground }]}
+            numberOfLines={2}
+          >
             {name}
           </Text>
           {under.length > 0 ? (
@@ -289,7 +311,14 @@ const styles = StyleSheet.create({
   sheet: { paddingBottom: 12 },
   sheetHead: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: 20, paddingBottom: 8 },
   sheetTitle: { flex: 1, fontSize: 20, lineHeight: 26, fontWeight: '700' },
-  sheetRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, paddingVertical: 8 },
+  sheetRow: {
+    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingHorizontal: 20,
+    paddingVertical: 8,
+  },
   lead: { width: LEAD, alignItems: 'center' },
   words: { flex: 1, minWidth: 0 },
   name: { fontSize: 17, lineHeight: 22 },

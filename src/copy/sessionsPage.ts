@@ -23,6 +23,8 @@ export const SessionsPageCopy = localized({
   /** A Delayed Send and a Close After Done, in front of their countdown. */
   sendsIn: (time: string) => fill('Sends in {time}', { time }),
   closesIn: (time: string) => fill('Closes in {time}', { time }),
+  /** A chat that waits for its account's limit, beside a clock. */
+  resetsIn: (time: string) => fill('Limit resets in {time}', { time }),
   /** Under the page's title. */
   noChats: 'No chats',
   oneChat: '1 chat',

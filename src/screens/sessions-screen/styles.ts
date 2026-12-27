@@ -43,6 +43,10 @@ export const styles = StyleSheet.create({
     paddingHorizontal: BAND_ROW_PADDING,
   },
   /** Owns the header row's leading space so the title can be long-pressed. */
+  /** On the project list's left edge (components/sessions/ChatRow.tsx `LIST_MARGIN`). */
+  listTitle: {
+    paddingLeft: 4,
+  },
   titlePressable: {
     flex: 1,
     minWidth: 0,

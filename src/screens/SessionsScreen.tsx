@@ -2149,7 +2149,7 @@ export default function SessionsScreen({ navigation }: Props) {
   const shownProject = oneTitle && !autopilotOn ? titleProject(visibleEntries.blocks) : null;
   const computersRead = machines.filter((entry) => inventoriesByMachineId[entry.id]?.summary != null).length;
   const projectsInSpace = (spaceId: string): string => {
-    const names = new Map((listSummary?.projects ?? []).map((project) => [project.projectId, project.name]));
+    const names = new Map((listSummary?.projects ?? []).filter((project) => project.isHome !== true).map((project) => [project.projectId, project.name]));
     const members = Object.values(machineSpaces.spaces).find((space) => space.spaceId === spaceId)?.memberProjectIds ?? [];
     return members.flatMap((id) => names.get(id) ?? []).join(', ');
   };
@@ -2229,7 +2229,7 @@ export default function SessionsScreen({ navigation }: Props) {
               accessibilityLabel={headerTitle}
               accessibilityHint="Touch and hold for the machine menu"
               onLongPress={openMachineMenu}
-              style={styles.titlePressable}
+              style={[styles.titlePressable, lineInTitle ? styles.listTitle : null]}
             >
               {/* Beside Live Activities the status band has little room for the title: cut off there, never wrapped. */}
               {titleWordShown ? (
@@ -2542,6 +2542,7 @@ export default function SessionsScreen({ navigation }: Props) {
                   }
                 : null
             }
+            classicShows={autopilotOn ? 'autopilot' : `${machine?.id ?? ''}:${selectedSpaceId}`}
             classic={{
               ...projectList,
               style: [styles.list, styles.projectList, listEdges.scroll],

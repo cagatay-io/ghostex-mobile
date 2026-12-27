@@ -167,19 +167,22 @@ export default function SpaceTabs({
   const tileFrames = useRef(new Map<string, { x: number; width: number }>());
   const rowWidth = useRef(0);
   const scrollX = useRef(0);
-  useEffect(() => {
+  const showSelected = (animated: boolean): void => {
     const frame = tileFrames.current.get(selectedSpaceId);
     if (frame === undefined || rowWidth.current === 0) return;
-    if (frame.x < scrollX.current) scrollRef.current?.scrollTo({ x: frame.x, animated: true });
+    if (frame.x < scrollX.current) scrollRef.current?.scrollTo({ x: frame.x, animated });
     else if (frame.x + frame.width > scrollX.current + rowWidth.current)
-      scrollRef.current?.scrollTo({ x: frame.x + frame.width - rowWidth.current, animated: true });
-  }, [selectedSpaceId]);
+      scrollRef.current?.scrollTo({ x: frame.x + frame.width - rowWidth.current, animated });
+  };
+  useEffect(() => showSelected(true), [selectedSpaceId]);
   return (
     <ScrollView
       ref={scrollRef}
       onLayout={(event) => {
         rowWidth.current = event.nativeEvent.layout.width;
       }}
+      // The first draw has no frames yet when the effect above runs.
+      onContentSizeChange={() => showSelected(false)}
       onScroll={(event) => {
         scrollX.current = event.nativeEvent.contentOffset.x;
       }}
@@ -227,16 +230,14 @@ export default function SpaceTabs({
               pressed && !selected ? styles.tilePressed : null,
             ]}
           >
-            <View style={hasStatus ? styles.iconWithStatus : null}>
-              <SpaceIcon item={item} size={SPACE_ICON_SIZE} />
+            <View style={styles.iconBox}>
+              <View style={hasStatus ? styles.iconWithStatus : null}>
+                <SpaceIcon item={item} size={SPACE_ICON_SIZE} />
+              </View>
+              {hasStatus ? (
+                <TileCornerDot counts={counts} ringColor={ink.light ? '#FFFFFF' : SIDEBAR_BACKGROUND} border={0} />
+              ) : null}
             </View>
-            {hasStatus ? (
-              <TileCornerDot
-                counts={counts}
-                ringColor={ink.light ? '#FFFFFF' : SIDEBAR_BACKGROUND}
-                border={GhostexStrokeWidth}
-              />
-            ) : null}
           </Pressable>
         );
         return joinedStart ? (
@@ -267,7 +268,13 @@ export function SpaceIcon({ item, size }: { item: SpaceRowItem; size: number }):
   return (
     <SpaceGlyph
       item={item}
-      fallback={item.icon === SPACE_COLOR_TILE_ICON ? <SpaceColorTile size={SPACE_LOGO_SIZE} color={color} /> : <Icon size={size} color={color} />}
+      fallback={
+        item.icon === SPACE_COLOR_TILE_ICON ? (
+          <SpaceColorTile size={SPACE_LOGO_SIZE} color={color} />
+        ) : (
+          <Icon size={size} color={color} />
+        )
+      }
     />
   );
 }
@@ -298,16 +305,14 @@ function AutopilotTile({
         pressed && !autopilot.shown ? styles.tilePressed : null,
       ]}
     >
-      <View style={hasStatus ? styles.iconWithStatus : null}>
-        <AutopilotGlyph size={SPACE_ICON_SIZE} color={ink.muted} />
+      <View style={styles.iconBox}>
+        <View style={hasStatus ? styles.iconWithStatus : null}>
+          <AutopilotGlyph size={SPACE_ICON_SIZE} color={ink.muted} />
+        </View>
+        {hasStatus ? (
+          <TileCornerDot counts={autopilot.counts} ringColor={ink.light ? '#FFFFFF' : SIDEBAR_BACKGROUND} border={0} />
+        ) : null}
       </View>
-      {hasStatus ? (
-        <TileCornerDot
-          counts={autopilot.counts}
-          ringColor={ink.light ? '#FFFFFF' : SIDEBAR_BACKGROUND}
-          border={GhostexStrokeWidth}
-        />
-      ) : null}
     </Pressable>
   );
 }
@@ -388,6 +393,13 @@ const spaceStyles = inkStyleSheets((ink) =>
       height: 18,
       flexShrink: 0,
       backgroundColor: ink.light ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.12)',
+    },
+    /** Holds the icon with its status dot at the corner. */
+    iconBox: {
+      width: 32,
+      height: 32,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     iconWithStatus: {
       opacity: 0.8,

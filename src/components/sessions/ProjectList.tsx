@@ -212,7 +212,8 @@ export function useProjectList(input: ProjectListInput): {
                 voiceCall={voiceCallSessionKey === key}
                 showPin={oneTitle}
                 answersOffers={
-                  item.session.work?.offerCleanup === true && actions.workChipActions(item.machineId, item) !== undefined
+                  item.session.work?.offerCleanup === true &&
+                  actions.workChipActions(item.machineId, item) !== undefined
                 }
                 actions={chat}
               />
@@ -257,7 +258,9 @@ export function useProjectList(input: ProjectListInput): {
                 indent={LIST_MARGIN}
                 lead={<PlusGlyph size={18} color={appearance.muted} />}
                 onPress={() =>
-                  agent !== null ? actions.launchPrimary(machineId, target, agent) : actions.createProjectTerminal(machineId, target)
+                  agent !== null
+                    ? actions.launchPrimary(machineId, target, agent)
+                    : actions.createProjectTerminal(machineId, target)
                 }
               />
             );
@@ -280,14 +283,22 @@ export function useProjectList(input: ProjectListInput): {
               </View>
             );
           case 'state':
-            return latest.current.hideStateCard(row.machineId, row.item) ? null : <StateCard row={row} actions={actions} />;
+            return latest.current.hideStateCard(row.machineId, row.item) ? null : (
+              <StateCard row={row} actions={actions} />
+            );
         }
       })();
       if (drawn === null || row.rail === undefined) return drawn;
       const tint = row.kind === 'collection' ? collectionHeaderTint : projectRailColor;
       const rail = colorWithOpacity(projectRailColor(row.rail, appearance.background), groupsOpacityPercent);
       return (
-        <View style={row.kind === 'collection' ? { backgroundColor: colorWithOpacity(tint(row.rail, appearance.background), groupsOpacityPercent) } : null}>
+        <View
+          style={
+            row.kind === 'collection'
+              ? { backgroundColor: colorWithOpacity(tint(row.rail, appearance.background), groupsOpacityPercent) }
+              : null
+          }
+        >
           {drawn}
           <View pointerEvents="none" style={[styles.rail, { backgroundColor: rail }]} />
         </View>
@@ -408,7 +419,8 @@ function ProjectHeader({
   const home = header.isHome === true;
   const title = home ? HOME_LABEL : header.title;
   const shownTitle = useWasmMaskedText(title);
-  const menu = (): void => (home ? actions.homeMenu(machineId, header) : actions.projectMenu(...acting(machineId, header)));
+  const menu = (): void =>
+    home ? actions.homeMenu(machineId, header) : actions.projectMenu(...acting(machineId, header));
   const problem = home ? undefined : header.folderProblem;
   const lead = hideProjectIcons ? null : home ? (
     <FlowerGlyph size={LIST_ICON} color={ink.muted} />
@@ -526,7 +538,7 @@ function CollectionHeader({
       collapsed={header.collapsed}
       containsActive={header.containsActive}
       counts={header}
-      count={null}
+      count={header.sessionCount}
       surface={appearance.background}
       first
       onToggle={() => actions.toggleCollection(machineId, header)}
@@ -610,7 +622,17 @@ function Heading({
 }
 
 /** A quiet line in the list: a coordinator's older threads, a project's New Session. */
-function QuietRow({ text, indent, lead, onPress }: { text: string; indent: number; lead?: ReactNode; onPress?: () => void }) {
+function QuietRow({
+  text,
+  indent,
+  lead,
+  onPress,
+}: {
+  text: string;
+  indent: number;
+  lead?: ReactNode;
+  onPress?: () => void;
+}) {
   const ink = useSidebarInk();
   return (
     <Pressable
@@ -644,7 +666,9 @@ function StateCard({ row, actions }: { row: Extract<ProjectListRow, { kind: 'sta
         title={item.title}
         detail={item.body}
         action={
-          item.actionHint.length > 0 ? { label: item.actionHint, onPress: () => actions.stateCard(machineId, item) } : null
+          item.actionHint.length > 0
+            ? { label: item.actionHint, onPress: () => actions.stateCard(machineId, item) }
+            : null
         }
         // An empty list (not the tag filter's, whose button clears it) can also be read again.
         secondaryAction={

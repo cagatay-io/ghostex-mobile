@@ -5,7 +5,12 @@ import { SessionGroupsCopy } from '../../copy';
 import type { RootStackParamList } from '../../navigation/types';
 import { useInventoryStore } from '../../inventory/store';
 import { machineNameById, useMachinesStore } from '../../machines/store';
-import { SIDEBAR_SURFACE_OPACITY_MAX, SIDEBAR_SURFACE_OPACITY_MIN, useSettingsStore, type SessionsPageTop } from '../../settings/store';
+import {
+  SIDEBAR_SURFACE_OPACITY_MAX,
+  SIDEBAR_SURFACE_OPACITY_MIN,
+  useSettingsStore,
+  type SessionsPageTop,
+} from '../../settings/store';
 import { setGroupSessionsByTags } from '../../settingsSync/groupingSwitch';
 import { setSidebarSetting } from '../../settingsSync/settingsSync';
 import { spaceRowItems } from '../../spaces/spaceFilter';
@@ -85,7 +90,8 @@ export default function SessionsListPage() {
   );
   const carrying = useSettingsStore((state) => state.settings.settingsSyncThroughPhone);
   const oneLineCards = useSettingsStore((state) => state.settings.sessionsUnifiedOneLineCards);
-  const spacesShown = selectedSummary !== null && spaceRowItems(organizeSummary(selectedSummary).sidebarSpaces).length > 0;
+  const spacesShown =
+    selectedSummary !== null && spaceRowItems(organizeSummary(selectedSummary).sidebarSpaces).length > 0;
   const pageTop = useSettingsStore((state) => state.settings.sessionsPageTop);
   const groupsOpacity = useSettingsStore((state) => state.settings.sidebarGroupsOpacityPercent);
   const setSetting = useSettingsStore((state) => state.setSetting);

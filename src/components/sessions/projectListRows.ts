@@ -131,7 +131,9 @@ export function projectListRows(blocks: readonly DrawerBlock[], options: Project
       const rail = block.header.color;
       return [
         { key, machineId, rail, kind: 'collection', header: block.header },
-        ...(block.header.collapsed ? [] : block.projects.flatMap((card) => projectRows(machineId, card, options, rail))),
+        ...(block.header.collapsed
+          ? []
+          : block.projects.flatMap((card) => projectRows(machineId, card, options, rail))),
       ];
     }
     const { item } = block;
