@@ -25,6 +25,8 @@ import { GhostexUiScale, colorWithOpacity } from '../../../theme/palette';
 const ROW_HEIGHT = 34;
 const ROW_GAP = 4;
 const LIST_FOOT = 6;
+/** What the chat box puts under the list (`NativeComposer.tsx` `cardBody`). */
+export const LIST_GAP = 6;
 const LIST_MOST = 5 * (ROW_HEIGHT + ROW_GAP);
 const SUGGESTION_LINE = Math.round(PROSE_SIZE * 1.45);
 
@@ -51,10 +53,10 @@ function notSent(reason: string | null | undefined): string {
 const queueRows = (document: ChatDocument): QueuedPrompt[] =>
   document.queue.capabilities.supported ? document.queue.prompts.filter((prompt) => prompt.startupSend !== true) : [];
 
-/** How tall the list is, for the Inbox above it (`../cards/SuggestionQueue.tsx` `useKeptListHeight`). */
+/** How much room the list takes in the chat box, for the Inbox above it (`../cards/SuggestionQueue.tsx` `useKeptListHeight`). */
 export function queueListHeight(document: ChatDocument | null): number {
   const count = document === null ? 0 : queueRows(document).length;
-  return count === 0 ? 0 : Math.min(LIST_MOST, count * (ROW_HEIGHT + ROW_GAP) - ROW_GAP + LIST_FOOT);
+  return count === 0 ? 0 : Math.min(LIST_MOST, count * (ROW_HEIGHT + ROW_GAP) - ROW_GAP + LIST_FOOT) + LIST_GAP;
 }
 
 export function QueueList({
