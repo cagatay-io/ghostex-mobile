@@ -12,6 +12,8 @@ import type { MachineConnectionTarget } from '../machines/credentials';
 
 /** A change waits up to 12 seconds for the other computer's answer. */
 const TIMEOUT_MS = 40_000;
+/** The computer tries a pasted token with Claude, for at most 45 seconds. */
+const PASTE_TIMEOUT_MS = 75_000;
 
 export type LongTokenComputer = {
   readonly serverId: string;
@@ -27,7 +29,10 @@ export type LongTokenComputer = {
 export type LongToken = {
   /** `none`, `waiting`, `ready`, `ended` or `error`. */
   readonly state: string;
+  /** RFC 3339, or '' for a pasted token whose day the user didn't know. So is `endsAt`. */
   readonly madeAt: string;
+  /** RFC 3339: when it was pasted, or '' for a token Ghostex made. */
+  readonly addedAt: string;
   readonly endsAt: string;
   readonly detail: string;
   readonly boxes: boolean;
@@ -39,6 +44,8 @@ export type LongToken = {
 export type LongTokenChange =
   | { operation: 'longTokens' }
   | { operation: 'longTokenCancel' | 'longTokenEnd'; id: string }
+  /** A token the user already has; `madeOn` is "2026-05-03" or ''. */
+  | { operation: 'longTokenPaste'; id: string; token: string; madeOn: string }
   | { operation: 'longTokenComputer'; id: string; serverId: string; allowed: boolean }
   | { operation: 'longTokenNightCover'; id: string; allowed: boolean };
 
@@ -60,7 +67,12 @@ export async function longToken(
   accountId: string,
   change: LongTokenChange,
 ): Promise<{ ok: true; token: LongToken | null } | { ok: false; message: string }> {
-  const answer = await sessionChatRpc(machine, 'agentAccounts', change, TIMEOUT_MS);
+  const answer = await sessionChatRpc(
+    machine,
+    'agentAccounts',
+    change,
+    change.operation === 'longTokenPaste' ? PASTE_TIMEOUT_MS : TIMEOUT_MS,
+  );
   if (answer.error !== null) return { ok: false, message: answer.error.message };
   const row = arr(obj(answer.result)?.longTokens).find((entry) => str(entry, 'accountId') === accountId);
   if (row === undefined) return { ok: true, token: null };
@@ -69,6 +81,7 @@ export async function longToken(
     token: {
       state: str(row, 'state'),
       madeAt: str(row, 'madeAt'),
+      addedAt: str(row, 'addedAt'),
       endsAt: str(row, 'endsAt'),
       detail: str(row, 'detail'),
       boxes: isTrue(row, 'boxes'),

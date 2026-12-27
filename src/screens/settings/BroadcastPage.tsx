@@ -5,8 +5,10 @@ import { Platform } from 'react-native';
 import { useSettingsStore } from '../../settings/store';
 import {
   broadcastAutoOriginLabel,
+  setAgentsHideInPictures,
   setBroadcastAutoOn,
   setBroadcastModeByHand,
+  useAgentsHideInPictures,
   useBroadcastAutoOn,
   useBroadcastMode,
   useBroadcastModeAuto,
@@ -28,6 +30,7 @@ export default function BroadcastPage() {
   const broadcastMode = useBroadcastMode();
   const broadcastModeAuto = useBroadcastModeAuto();
   const broadcastAutoOn = useBroadcastAutoOn();
+  const agentsHideInPictures = useAgentsHideInPictures();
   const broadcastAutoLabel = broadcastAutoOriginLabel(broadcastModeAuto);
   return (
     <SettingsScreenLayout>
@@ -48,6 +51,12 @@ export default function BroadcastPage() {
             help={BROADCAST_AUTO_HELP}
             value={broadcastAutoOn}
             onValueChange={(next) => void setBroadcastAutoOn(next)}
+          />
+          <ToggleRow
+            label="Agents hide private things in pictures"
+            help="On, agents blur or cover names, emails and keys in the pictures they show you. Off, pictures stay as they are, which saves tokens."
+            value={agentsHideInPictures}
+            onValueChange={(next) => void setAgentsHideInPictures(next)}
           />
         </SettingsGroup>
         {broadcastMode && broadcastAutoLabel !== null ? <Caption>{broadcastAutoLabel}</Caption> : null}
