@@ -310,6 +310,9 @@ function pictureFailedMessage(reason: string | null): string {
   return `The picture couldn't be uploaded${why}. It is still in the chat box: press Send to try again.`;
 }
 
+/** A chat's first read, asked for before the core asks; `arrived` once its answer is here. */
+type PrefetchedRead = { params: Record<string, unknown>; answer: Promise<RpcAnswer>; arrived: RpcAnswer | null };
+
 export class RustChatHost {
   /** `JSON.stringify([machineId, projectId, sessionId])`, the retained transcript's key. */
   retainedKey: string;
@@ -400,7 +403,7 @@ export class RustChatHost {
   private prefetchedBoot: Promise<ComposerBootRead | null> | null = null;
   private prefetchedSnapshot: Promise<string | null> | null = null;
   /** The chat's first read, sent as it opened (`start`); the core asks for it once it has started. */
-  private prefetchedRead: { params: Record<string, unknown>; answer: Promise<RpcAnswer> } | null = null;
+  private prefetchedRead: PrefetchedRead | null = null;
   /** Backfills `theme` / `transparent` / `format` when running against an older bundled `gx-chat-wasm` core. */
   private readonly pageThumbnailRequestedTheme = new Map<string, PageThumbnailTheme>();
   private readonly pageThumbnailRpcMeta = new Map<
@@ -487,7 +490,13 @@ export class RustChatHost {
         limit: FIRST_READ_LIMIT,
         ...(cutToolOutputs ? { cutToolOutputs: true } : {}),
       };
-      this.prefetchedRead = { params, answer: sessionChatRpc(this.target.machine, 'readSessionChat', params) };
+      const ahead: PrefetchedRead = {
+        params,
+        answer: sessionChatRpc(this.target.machine, 'readSessionChat', params),
+        arrived: null,
+      };
+      void ahead.answer.then((answer) => (ahead.arrived = answer));
+      this.prefetchedRead = ahead;
     }
     const bootNowMs = Date.now();
     this.prefetchedBoot = readComposerBoot(this.sessionKey, bootNowMs).catch(() => null);
@@ -2131,10 +2140,16 @@ export class RustChatHost {
       }
     }
     const liveRead = method === 'readSessionChat' && fields.beforeOffset === undefined && fields.subagent === undefined;
-    const pending =
-      (liveRead ? this.takePrefetchedRead(fields) : null) ?? sessionChatRpc(this.target.machine, method, fields);
+    const ahead = liveRead ? this.takePrefetchedRead(fields) : null;
+    const pending = ahead?.answer ?? sessionChatRpc(this.target.machine, method, fields);
     // An exec long poll starts from this read's fingerprint instead of reading it all again.
     if (liveRead) this.poll.seed(pending);
+    if (ahead?.arrived) {
+      // Here already: settled in this same round, so the chat is drawn with its messages at once, not empty first.
+      if (ahead.arrived.error === null) this.liveReadArrived = true;
+      answers.push(this.settled(requestId, ahead.arrived));
+      return;
+    }
     void pending.then((answer) => {
       if (liveRead && answer.error === null) this.liveReadArrived = true;
       if (
@@ -2166,19 +2181,20 @@ export class RustChatHost {
   }
 
   /** The read `start` sent ahead, when it is the one the core asks for. */
-  private takePrefetchedRead(fields: Record<string, unknown>): Promise<RpcAnswer> | null {
+  private takePrefetchedRead(fields: Record<string, unknown>): PrefetchedRead | null {
     const ahead = this.prefetchedRead;
     this.prefetchedRead = null;
-    return ahead !== null && jsonValuesEqual(ahead.params, fields) ? ahead.answer : null;
+    return ahead !== null && jsonValuesEqual(ahead.params, fields) ? ahead : null;
   }
 
   private settle(requestId: number, answer: RpcAnswer): void {
-    if (answer.error !== null) this.state.stats.rpcsRefused += 1;
-    this.enqueue(
-      answer.error === null
-        ? { type: 'rpcSettled', requestId, result: answer.result, error: null }
-        : { type: 'rpcSettled', requestId, error: answer.error },
-    );
+    this.enqueue(this.settled(requestId, answer));
+  }
+
+  private settled(requestId: number, answer: RpcAnswer): ChatCoreEvent {
+    if (answer.error === null) return { type: 'rpcSettled', requestId, result: answer.result, error: null };
+    this.state.stats.rpcsRefused += 1;
+    return { type: 'rpcSettled', requestId, error: answer.error };
   }
 
   private async uploadLocalFiles(

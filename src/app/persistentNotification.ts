@@ -13,7 +13,7 @@
  * time, a row says only "Session" with no project.
  */
 
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { GhostexNative } from '../../modules/ghostex-native/src';
 import type { NotificationSessionRow } from '../../modules/ghostex-native/src/GhostexNative.types';
@@ -84,19 +84,38 @@ function sync(): void {
     .catch(() => {});
 }
 
+/** How long changes are gathered before the rows are worked out: a start or a tap changes these stores many times. */
+const SYNC_GATHER_MS = 500;
+let syncTimer: ReturnType<typeof setTimeout> | null = null;
+
+function syncNow(): void {
+  if (syncTimer !== null) clearTimeout(syncTimer);
+  syncTimer = null;
+  sync();
+}
+
+/** At once while the app is not in front, where Android holds timers back and the notification is what is looked at. */
+function syncSoon(): void {
+  if (AppState.currentState !== 'active') syncNow();
+  else syncTimer ??= setTimeout(syncNow, SYNC_GATHER_MS);
+}
+
 /** Install once at app startup (no-op on iOS). */
 export function initPersistentNotification(): void {
   if (installed || Platform.OS !== 'android') return;
   installed = true;
   // Android 13's notifications permission is asked once the first computer is paired, with a reason
   // (src/notifications/askAfterPairing.ts), not at startup.
-  useInventoryStore.subscribe(() => sync());
-  useMachinesStore.subscribe(() => sync());
+  useInventoryStore.subscribe(syncSoon);
+  useMachinesStore.subscribe(syncSoon);
   // The bell's inbox also reads the feeds, the closed lists and the sessions removed from the list.
-  useAttentionFeedStore.subscribe(() => sync());
-  useSettingsStore.subscribe(() => sync());
+  useAttentionFeedStore.subscribe(syncSoon);
+  useSettingsStore.subscribe(syncSoon);
   // Broadcast mode turning on or off, and new private values, write the rows again.
-  useSyncedEntriesStore.subscribe(() => sync());
-  subscribeMaskGeneration(() => sync());
-  sync();
+  useSyncedEntriesStore.subscribe(syncSoon);
+  subscribeMaskGeneration(syncSoon);
+  AppState.addEventListener('change', (next) => {
+    if (next !== 'active' && syncTimer !== null) syncNow();
+  });
+  syncNow();
 }

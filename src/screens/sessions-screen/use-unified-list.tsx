@@ -277,6 +277,29 @@ function useListClock(
   return { nowMs, listMs: built.current.at };
 }
 
+/** Whether a row shows a time that changes every second: something works, or a usage limit resets within a minute or so. */
+function tickingRow(view: ReturnType<typeof unifiedListOf>, nowMs: number): boolean {
+  const quotaSubMinute = (row: UnifiedRow<GhostexSession>): boolean => {
+    const state = row.session.quotaWaitState;
+    const resetsAt = row.session.quotaResetsAt;
+    if ((state !== 'blocked' && state !== 'waiting') || resetsAt === undefined || resetsAt.length === 0) return false;
+    const deadline = Date.parse(resetsAt);
+    if (Number.isNaN(deadline)) return false;
+    const remaining = deadline - nowMs;
+    // Stay on the 1s clock before crossing 60s so the 30s idle interval never stalls `2m -> 59s`.
+    return remaining > 0 && remaining <= 95_000;
+  };
+  return (
+    view.working.some((row) => row.status === 'Working') ||
+    view.active.some((row) => row.status === 'Working') ||
+    [...view.drafts, ...view.pinned, ...view.active, ...view.working, ...view.snoozed, ...view.parked].some(
+      (row) =>
+        quotaSubMinute(row) ||
+        drawnLines(row).some((line) => line.kind === 'thread' && (line.row.status === 'Working' || quotaSubMinute(line.row))),
+    )
+  );
+}
+
 export function useUnifiedList(deps: UnifiedListDeps) {
   const {
     machines,
@@ -403,24 +426,7 @@ export function useUnifiedList(deps: UnifiedListDeps) {
     () => unifiedListOf(computers, unifiedSettings, filter, listMs, folds, focusedSession),
     [computers, unifiedSettings, filter, listMs, folds, focusedSession],
   );
-  const quotaSubMinute = (row: UnifiedRow<GhostexSession>): boolean => {
-    const state = row.session.quotaWaitState;
-    const resetsAt = row.session.quotaResetsAt;
-    if ((state !== 'blocked' && state !== 'waiting') || resetsAt === undefined || resetsAt.length === 0) return false;
-    const deadline = Date.parse(resetsAt);
-    if (Number.isNaN(deadline)) return false;
-    const remaining = deadline - nowMs;
-    // Stay on the 1s clock before crossing 60s so the 30s idle interval never stalls `2m -> 59s`.
-    return remaining > 0 && remaining <= 95_000;
-  };
-  const working =
-    view.working.some((row) => row.status === 'Working') ||
-    view.active.some((row) => row.status === 'Working') ||
-    [...view.drafts, ...view.pinned, ...view.active, ...view.working, ...view.snoozed, ...view.parked].some(
-      (row) =>
-        quotaSubMinute(row) ||
-        drawnLines(row).some((line) => line.kind === 'thread' && (line.row.status === 'Working' || quotaSubMinute(line.row))),
-    );
+  const working = useMemo(() => tickingRow(view, nowMs), [view, nowMs]);
   /**
    * Opening a session brings it on screen, from the list, a coordinator's Workers sheet, a notification or a link, as
    * the desktop's reveal does (gx-core unified_sidebar/reveal.rs): the coordinators above it unfold, the shelf and

@@ -55,7 +55,7 @@
  */
 
 import { plural } from '../../plural';
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
@@ -235,7 +235,7 @@ export default function SessionLinksSheet({
   useEffect(() => {
     if (visible && linksHidden) onClose();
   }, [visible, linksHidden, onClose]);
-  const merged = coordinatorMergedWorktrees(session, machineSessions ?? []);
+  const merged = useMemo(() => coordinatorMergedWorktrees(session, machineSessions ?? []), [session, machineSessions]);
   const hasMerged = merged.items.length > 0 || merged.autoCleaned > 0;
   const emptyLinks: GhostexSessionLinks = { items: [], suggested: [], removed: [] };
   const published = session.links ?? (hasMerged ? emptyLinks : undefined);
