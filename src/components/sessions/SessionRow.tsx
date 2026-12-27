@@ -225,7 +225,7 @@ export function useRenameShake(session: GhostexSession): Animated.Value {
  * apps/desktop/src/app/native_sidebar/status.rs `activity_indicator`: one dot
  * centered in a 19x16 slot.
  */
-export function ActivityDot({ kind }: { kind: 'approval' | 'failed' | 'working' | 'attention' | 'backgroundWork' }) {
+function ActivityDot({ kind }: { kind: 'approval' | 'failed' | 'working' | 'attention' | 'backgroundWork' }) {
   return (
     <View style={styles.indicatorSlot}>
       <View
@@ -307,7 +307,7 @@ function ThreadConnector({
  * native_sidebar/agentbox.rs `agentbox_badge`: where a box session's agent runs, the provider's glyph
  * (a box for local Docker, a server for a remote Docker host, else a cloud) and its label.
  */
-export function AgentboxBadge({ agentbox }: { agentbox: NonNullable<GhostexSession['agentbox']> }) {
+function AgentboxBadge({ agentbox }: { agentbox: NonNullable<GhostexSession['agentbox']> }) {
   const ink = useSidebarInk();
   const label = agentbox.providerLabel.trim().length > 0 ? agentbox.providerLabel : agentbox.provider;
   const shownLabel = useWasmMaskedText(label);
@@ -346,7 +346,7 @@ export function WorktreeBadge({ label }: { label: string }) {
  * apps/desktop/src/app/voice_agent/sidebar_badge.rs: a small green headset on the row of the session
  * a voice call is about, while the call connects or runs (the phone's own call, src/voice/).
  */
-export function VoiceCallBadge() {
+function VoiceCallBadge() {
   return (
     <View accessible accessibilityLabel="Voice call about this session">
       <HeadsetGlyph size={ds(12)} color="#4ADE80" />
@@ -359,7 +359,7 @@ export function VoiceCallBadge() {
  * question dot in the same 19x16 slot as every other indicator. CDXC:SessionStatus 2026-10-23 DECISION:
  * User: "also 1 more thing if there's question + working or question + done then show those 2 dots overlapping like we show it at the bottom of the space button". While the session is also working (orange) or done (blue), the pair overlaps through StatusDotStack, with a ring in the row's surface between them; the pair is centered in the slot. Since 2026-11-20 the pink dot is in front and the other behind it (sessionStatus.ts `statusStackColors`: the most urgent dot in front).
  */
-export function QuestionIndicator({ activity, ringColor }: { activity: string; ringColor: string }) {
+function QuestionIndicator({ activity, ringColor }: { activity: string; ringColor: string }) {
   const pair = activity === 'working' || activity === 'attention';
   return (
     <View style={styles.indicatorSlot}>
