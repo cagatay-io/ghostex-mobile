@@ -7,6 +7,7 @@
  * testable under `bun test`.
  */
 
+import { keptEntryOf } from '../machines/sameServer';
 import { parsePushScreenTarget, type PushScreenTarget } from './screenTarget';
 
 /** The warm link's method that registers or removes the phone's push token on a computer (`POST /api/<method>`). */
@@ -77,8 +78,12 @@ export function pushEventFromData(data: unknown): PushEvent | null {
  *
  * The value is the phone's own id for that computer (`MachineRecord.id`): the phone sends it as `machineId` with
  * every registration of its push token (`pushToken.ts`), and the computer returns it as `data.machineId` in every
- * push. It is matched against the enabled computers by that id only, nothing else.
+ * push. It is matched against the enabled computers by that id only; one hidden since as a double (sameServer.ts) reads
+ * as the entry kept in its place.
  */
 export function pushMachineId(machineId: string, machines: readonly { id: string }[]): string | null {
-  return machines.some((machine) => machine.id === machineId) ? machineId : null;
+  const has = (id: string | null): boolean => machines.some((machine) => machine.id === id);
+  if (has(machineId)) return machineId;
+  const kept = keptEntryOf(machineId);
+  return has(kept) ? kept : null;
 }

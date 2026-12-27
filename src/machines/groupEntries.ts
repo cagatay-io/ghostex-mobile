@@ -17,13 +17,13 @@ export type GroupEntry = {
   removed?: true;
 };
 
-const STORAGE_KEY = 'groupComputers.v1';
+export const GROUP_COMPUTERS_STORAGE_KEY = 'groupComputers.v1';
 
 let entries: Promise<Map<string, GroupEntry>> | null = null;
 
 /** By the computer's server id. */
 export function groupEntries(): Promise<Map<string, GroupEntry>> {
-  entries ??= AsyncStorage.getItem(STORAGE_KEY).then((text) => {
+  entries ??= AsyncStorage.getItem(GROUP_COMPUTERS_STORAGE_KEY).then((text) => {
     try {
       return new Map(Object.entries((JSON.parse(text ?? '{}') ?? {}) as Record<string, GroupEntry>));
     } catch {
@@ -39,7 +39,7 @@ export function groupEntries(): Promise<Map<string, GroupEntry>> {
 
 export async function saveGroupEntries(): Promise<void> {
   const saved = JSON.stringify(Object.fromEntries(await groupEntries()));
-  await AsyncStorage.setItem(STORAGE_KEY, saved).catch(() => undefined);
+  await AsyncStorage.setItem(GROUP_COMPUTERS_STORAGE_KEY, saved).catch(() => undefined);
 }
 
 /** The person removed the computer `machineId` from this phone. */

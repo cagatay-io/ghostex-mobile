@@ -15,8 +15,11 @@ import { create } from 'zustand';
 export const DUPLICATE_NOTICES_STORAGE_KEY = 'machines.duplicateNotices.v1';
 
 export type DuplicateNotice = {
-  /** `hidden`: older entries are hidden and go at the next start; `merged`: they are gone. */
-  kind: 'hidden' | 'merged';
+  /**
+   * `hidden`: older entries are hidden and go at the next start; `merged`: they are gone; `same`: hidden because they led
+   * to the same computer, and they stay (sameServerHeal.ts).
+   */
+  kind: 'hidden' | 'merged' | 'same';
   /** The older entries (their ids, which are gone after a merge; only their number is shown). */
   ids: string[];
 };
@@ -32,7 +35,8 @@ function parse(raw: string | null): DuplicateNotices {
     for (const [machineId, value] of Object.entries(parsed)) {
       const { kind, ids } = (value ?? {}) as { kind?: unknown; ids?: unknown };
       const list = Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [];
-      if ((kind === 'hidden' || kind === 'merged') && list.length > 0) notices[machineId] = { kind, ids: list };
+      if ((kind === 'hidden' || kind === 'merged' || kind === 'same') && list.length > 0)
+        notices[machineId] = { kind, ids: list };
     }
     return notices;
   } catch {
