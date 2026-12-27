@@ -17,6 +17,8 @@
 import { chatMachineLink, frameText, LINK_COMPRESSION_CAPABILITY } from '../chat/rust/machine-link';
 import { FrameInflater } from '../remote/inflate';
 import type { MachineConnectionTarget } from '../machines/credentials';
+import { pairingEpoch, samePairing } from '../machines/pairingEpoch';
+import { enabledMachines, useMachinesStore } from '../machines/store';
 import { isCloudBoxMachineId } from '../cloudBoxes/types';
 import { isDemoMachine } from '../demo/identity';
 import { foldListFrame, type ListState } from './summaryPatch';
@@ -167,6 +169,8 @@ export async function pushedSummaryOrWait(machine: MachineConnectionTarget): Pro
       silent.has(machine.id) ? HURRIED_WAIT_MS : OPENING_STREAM_WAIT_MS,
     );
     if (!stream.closed && stream.state === null) silent.add(machine.id);
+    // Its endpoint was not confirmed: the stream that opens on the new one brings the list.
+    if (stream.closed && pendingHandshakes.has(machine.id)) return pushedSummaryOrWait(machine);
   }
   const latest = streams.get(machine.id);
   if (!live(latest)) return null;
@@ -288,8 +292,19 @@ function ensureStream(machine: MachineConnectionTarget): void {
     pushesCloudBoxes: capabilities.includes(CLOUD_BOXES_PUSH_CAPABILITY),
   };
   streams.set(machine.id, stream);
+  const epoch = pairingEpoch(machine.id);
   void link
-    .gxserverLink()
+    .gxserverLink({
+      replaced: () => {
+        close(machine.id, stream);
+        // Opened again at once on the new endpoint, not after the pause of a stream that failed; not for a computer
+        // paired again, edited, turned off or removed meanwhile.
+        const inUse = enabledMachines(useMachinesStore.getState()).some(({ id }) => id === machine.id);
+        if (!inUse || !samePairing(machine.id, epoch)) return;
+        closedAt.delete(machine.id);
+        ensureStream(machine);
+      },
+    })
     .then((gxserver) => {
       if (stream.closed) return;
       if (gxserver === null) {

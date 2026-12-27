@@ -82,7 +82,7 @@ async function resume(id, connected = true) {
 test('a fresh link gets its handshake even when the dial used five seconds', async () => {
   const { replacements, link } = await resume('slow');
   await advance(12000);
-  handshake.resolve({ capabilities: [], port: 1234 });
+  handshake.resolve({ capabilities: [], port: 1234, confirmed: Promise.resolve(true) });
   await advance(0);
   sockets[0].onopen();
   expect(link.silentSince()).toBeNull();
@@ -118,7 +118,7 @@ test('a slow first list and another read can finish before the stall watch repla
       id,
       20000,
       async () => {
-        handshake.resolve({ capabilities: [], port: 1234 });
+        handshake.resolve({ capabilities: [], port: 1234, confirmed: Promise.resolve(true) });
         return 'endpoint';
       },
       'handshake',
@@ -160,7 +160,7 @@ test('the next free command slot goes to endpoint discovery ahead of queued read
 
 test('an answering connection keeps the list and retries just the unopened socket', async () => {
   const { replacements } = await resume('alive');
-  handshake.resolve({ capabilities: [], port: 1234 });
+  handshake.resolve({ capabilities: [], port: 1234, confirmed: Promise.resolve(true) });
   await advance(0);
   await advance(9000);
   noteLinkProgress('alive');

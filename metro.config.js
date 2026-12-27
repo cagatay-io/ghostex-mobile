@@ -8,9 +8,14 @@ config.resolver.assetExts.push('md');
 
 // Broadcast mode: the app's own modules get `react-native` from src/broadcast/reactNative.tsx, which masks the text
 // its components draw while Broadcast mode is on (CDXC:ScreenshotMode 2026-12-17 in that file). The shim and
-// src/broadcast/rawText.ts import React Native itself; packages in node_modules are left alone.
+// src/broadcast/rawText.ts import React Native itself, and so does src/remote/earlyConnect.ts, which draws nothing and
+// runs before the shim's own imports are worth loading; packages in node_modules are left alone.
 const SHIM = path.resolve(__dirname, 'src/broadcast/reactNative.tsx');
-const REAL_REACT_NATIVE = new Set([SHIM, path.resolve(__dirname, 'src/broadcast/rawText.ts')]);
+const REAL_REACT_NATIVE = new Set([
+  SHIM,
+  path.resolve(__dirname, 'src/broadcast/rawText.ts'),
+  path.resolve(__dirname, 'src/remote/earlyConnect.ts'),
+]);
 const APP_SOURCE = path.resolve(__dirname, 'src') + path.sep;
 const APP_ROOT_FILES = new Set([path.resolve(__dirname, 'App.tsx'), path.resolve(__dirname, 'index.ts')]);
 const upstreamResolveRequest = config.resolver.resolveRequest;

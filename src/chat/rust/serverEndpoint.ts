@@ -26,6 +26,8 @@ import { readStartupKey } from '../../app/startupStorage';
 
 export const ENDPOINT_TIMEOUT_MS = 20_000;
 const FAST_PATH_PROBE_TIMEOUT_MS = 3_000;
+/** The waits for a kept endpoint's confirmation: on a slow link it shares the way with the list and the open chat. */
+const CONFIRM_TIMEOUTS_MS = [5_000, 10_000];
 const PROTOCOL_VERSION = 1;
 const PROTOCOL_HEADER = 'x-gxserver-protocol-version';
 const ENDPOINT_CACHE_STORAGE_KEY = 'serverEndpoint.cache.v1';
@@ -171,6 +173,8 @@ export type ServerEndpointAnswer =
 
 export type FastPathEndpointResult = Extract<ServerEndpointAnswer, { kind: 'endpoint' }> & {
   localPort: number;
+  /** Whether gxserver confirmed all of it; false: ask the computer again (`readServerEndpoint`). Never rejects. */
+  confirmed: Promise<boolean>;
 };
 
 /**
@@ -223,11 +227,15 @@ export async function probeServerHealth(
 /**
  * Fast-path endpoint handshake when `gxserverPort` & token are already known (in memory after a
  * reconnect, or persisted metadata + device API token on cold launch). Starts the SSH port forward
- * directly and verifies with one authenticated `GET /api/health/server`, skipping `probeEnvironment`
- * and `ghostex server endpoint` remote shell spawns on the happy path.
+ * directly and skips the `probeEnvironment` and `ghostex server endpoint` remote shell spawns.
  *
- * Returns `null` on any mismatch, upgrade, auth refusal, or missing cache so the caller transparently
- * falls back to `readServerEndpoint(machine)`. Rethrows `E_FORWARDING_PROHIBITED`.
+ * CDXC:RemoteMachines 2026-12-27 WHY: the answer is given as soon as the forward is there, and one authenticated
+ * `GET /api/health/server` confirms it (`confirmed`) while the caller's sockets already open: waiting for it first cost
+ * every start two more round trips before the session list was even asked for. The sockets carry the same token to the
+ * same port as that request, and only ask: whatever the person wrote or changed waits for `confirmed` (machine-link.ts).
+ *
+ * Returns `null` on a missing cache so the caller transparently falls back to `readServerEndpoint(machine)`.
+ * Rethrows `E_FORWARDING_PROHIBITED`.
  */
 export async function tryFastPathServerEndpoint(
   machine: MachineConnectionTarget,
@@ -263,41 +271,8 @@ export async function tryFastPathServerEndpoint(
     ? ((await freshDeviceToken(machine.id, cached.port, GXSERVER_FORWARD_HOST)) ?? storedDeviceToken)
     : candidateToken;
 
-  const health = await probeServerHealth(localPort, authToken);
-  if (health === null) return null;
-  if (health.status === 401) {
-    // Token rotated or revoked; clear in-memory token so fallback reads the fresh one.
-    inMemoryEndpoints.delete(machine.id);
-    return null;
-  }
-  if (health.status !== 200 || health.protocolVersion !== PROTOCOL_VERSION || health.port !== cached.port) {
-    return null;
-  }
-  if (cached.version !== undefined && health.version !== cached.version) {
-    // gxserver version changed since capabilities were cached; fall back to `ghostex server endpoint`.
-    return null;
-  }
-  if (cached.buildIdentity !== undefined && health.buildIdentity !== null && health.buildIdentity !== cached.buildIdentity) {
-    return null;
-  }
   if ((endpointForgetGen.get(machine.id) ?? 0) !== startGen) return null;
-  if (health.version !== null) {
-    noteGxserverVersion(machine.id, health.version);
-    noteServerEndpointIdentity(machine.id, cached.port, health.version, health.buildIdentity ?? undefined);
-  }
   reportedPorts.set(machine.id, cached.port);
-  inMemoryEndpoints.set(machine.id, {
-    port: cached.port,
-    authToken,
-    protocolVersion: PROTOCOL_VERSION,
-    capabilities: [...cached.capabilities],
-    ...(health.version !== null ? { version: health.version } : cached.version !== undefined ? { version: cached.version } : {}),
-    ...(health.buildIdentity !== null
-      ? { buildIdentity: health.buildIdentity }
-      : cached.buildIdentity !== undefined
-        ? { buildIdentity: cached.buildIdentity }
-        : {}),
-  });
   return {
     kind: 'endpoint',
     port: cached.port,
@@ -305,7 +280,43 @@ export async function tryFastPathServerEndpoint(
     protocolVersion: PROTOCOL_VERSION,
     capabilities: [...cached.capabilities],
     localPort,
+    confirmed: confirmEndpoint(machine.id, cached, authToken, localPort, startGen),
   };
+}
+
+/** Whether the computer's gxserver is the one `cached` describes and takes `authToken`. */
+async function confirmEndpoint(
+  machineId: string,
+  cached: CachedEndpointMeta,
+  authToken: string,
+  localPort: number,
+  startGen: number,
+): Promise<boolean> {
+  let health: Awaited<ReturnType<typeof probeServerHealth>> = null;
+  for (const timeoutMs of CONFIRM_TIMEOUTS_MS) health ??= await probeServerHealth(localPort, authToken, timeoutMs);
+  if ((endpointForgetGen.get(machineId) ?? 0) !== startGen) return false;
+  // Token rotated or revoked; the in-memory one goes so the next handshake reads the fresh one.
+  if (health?.status === 401) inMemoryEndpoints.delete(machineId);
+  if (health === null || health.status !== 200) return false;
+  if (health.protocolVersion !== PROTOCOL_VERSION || health.port !== cached.port) return false;
+  // Another gxserver version than the one whose capabilities were cached.
+  if (cached.version !== undefined && health.version !== cached.version) return false;
+  const buildIdentity = health.buildIdentity ?? cached.buildIdentity;
+  if (cached.buildIdentity !== undefined && buildIdentity !== cached.buildIdentity) return false;
+  if (health.version !== null) {
+    noteGxserverVersion(machineId, health.version);
+    noteServerEndpointIdentity(machineId, cached.port, health.version, health.buildIdentity ?? undefined);
+  }
+  const version = health.version ?? cached.version;
+  inMemoryEndpoints.set(machineId, {
+    port: cached.port,
+    authToken,
+    protocolVersion: PROTOCOL_VERSION,
+    capabilities: [...cached.capabilities],
+    ...(version !== undefined ? { version } : {}),
+    ...(buildIdentity !== undefined ? { buildIdentity } : {}),
+  });
+  return true;
 }
 
 /**
