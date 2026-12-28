@@ -382,6 +382,7 @@ function ChatRow(props: ChatRowProps) {
             }
             accessibilityState={{ expanded: nesting?.collapsed !== true }}
             onPress={() => actions.toggleThreads(item, listMachineId)}
+            onLongPress={openMenu}
             style={({ pressed }) => [styles.foldButton, pressed ? styles.foldPressed : null]}
           >
             <FoldArrow collapsed={nesting?.collapsed === true} />

@@ -84,7 +84,8 @@ const titleWidths = new Map<string, number>();
 function titleScale(title: string, rowWidth: number): number {
   const wanted = titleWidths.get(title) ?? 0;
   const room = rowWidth - TITLE_START - TITLE_GAP - TITLE_ARROW;
-  return wanted === 0 || room <= wanted ? 1 : Math.floor((room / wanted) * 100) / 100;
+  // A little less than fits: Android rounds the size up to a whole pixel, which would cut the last letters.
+  return wanted === 0 ? 1 : Math.max(1, (room / wanted) * 0.96);
 }
 
 export type SpacesTitleProps = {
