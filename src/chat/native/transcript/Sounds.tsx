@@ -54,7 +54,7 @@ function Sound({ sound, ui, look }: { sound: JsonRecord; ui: NativeChatUi; look:
   const source = useMemo<SoundSource>(
     () => ({
       key: `${ui.homeMachineId ?? ''}\n${ui.projectId}\n${ui.sessionId}\n${path}`,
-      name: name.length > 0 ? name : path,
+      name: name.length > 0 ? name : SoundCopy.unnamed,
       ...(lengthMs === undefined ? {} : { lengthMs }),
       address: () => whenSaved(coming, () => soundAddress(ui, path)),
     }),
