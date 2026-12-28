@@ -2850,6 +2850,7 @@
  "Reply-length check": "Проверка длины ответа",
  "Replying, Stop and typing from this phone go through now.": "Ответы, «Остановить» и ввод с этого телефона теперь проходят.",
  "Replying, Stop and typing from this phone still wait for approval there each time.": "Ответы, «Остановить» и ввод с этого телефона по-прежнему каждый раз ждут подтверждения там.",
+ "Report a Bug with AI": "Сообщить об ошибке с ИИ",
  "Report text": "Текст отчёта",
  "Report to": "Куда сообщать",
  "Reports with details from an agent on a good model get fixed within 1 day and help Ghostex improve faster. What the agent gathers stays completely private until you edit and confirm the post.": "Подробные отчёты, собранные агентом на хорошей модели, исправляются за 1 день и помогают Ghostex быстрее становиться лучше. Всё, что собирает агент, остаётся полностью приватным, пока вы не отредактируете и не подтвердите публикацию.",
@@ -5010,5 +5011,8 @@
  "list from {ago}": "список: {ago}",
  "Your chats are safe and update when you're online again.": "Ваши чаты в сохранности и обновятся, когда появится интернет.",
  "{count} min ago": "{count} мин назад",
- "No internet on this phone": "На телефоне нет интернета"
+ "No internet on this phone": "На телефоне нет интернета",
+ "Copy Path on {computer}": "Копировать путь на {computer}",
+ "Copy path on {computer}": "Копировать путь на {computer}",
+ "Copied path on {computer}": "Скопирован путь на {computer}"
 }

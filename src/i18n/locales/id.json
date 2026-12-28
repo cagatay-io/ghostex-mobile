@@ -2850,6 +2850,7 @@
  "Reply-length check": "Pemeriksaan panjang balasan",
  "Replying, Stop and typing from this phone go through now.": "Membalas, Berhenti, dan mengetik dari ponsel ini kini langsung diteruskan.",
  "Replying, Stop and typing from this phone still wait for approval there each time.": "Membalas, Berhenti, dan mengetik dari ponsel ini masih menunggu persetujuan di sana setiap kali.",
+ "Report a Bug with AI": "Laporkan Bug dengan AI",
  "Report text": "Teks laporan",
  "Report to": "Lapor ke",
  "Reports with details from an agent on a good model get fixed within 1 day and help Ghostex improve faster. What the agent gathers stays completely private until you edit and confirm the post.": "Laporan dengan detail dari agen yang memakai model bagus diperbaiki dalam 1 hari dan membantu Ghostex berkembang lebih cepat. Yang dikumpulkan agen tetap sepenuhnya pribadi sampai Anda mengedit dan mengonfirmasi kirimannya.",
@@ -5010,5 +5011,8 @@
  "list from {ago}": "daftar dari {ago}",
  "Your chats are safe and update when you're online again.": "Chat Anda aman dan akan diperbarui saat Anda online lagi.",
  "{count} min ago": "{count} mnt lalu",
- "No internet on this phone": "Ponsel ini tidak ada internet"
+ "No internet on this phone": "Ponsel ini tidak ada internet",
+ "Copy Path on {computer}": "Salin path di {computer}",
+ "Copy path on {computer}": "Salin path di {computer}",
+ "Copied path on {computer}": "Path di {computer} disalin"
 }
