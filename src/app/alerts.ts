@@ -27,6 +27,7 @@ import { AppState, Platform } from 'react-native';
 import { GhostexNative } from '../../modules/ghostex-native/src';
 import { displayStatus } from '../contract/mobileSummary';
 import { useInventoryStore } from '../inventory/store';
+import { doubledEntries } from '../machines/computersInUse';
 import { attentionAlerts, attentionNeedsYou } from '../notifications/attentionAlerts';
 import { announcedEvents, attentionKey, type EventIdentity } from '../notifications/eventIdentity';
 import { announceAttentionTransitions } from '../notifications/notify';
@@ -84,7 +85,9 @@ function scanInventoryTransitions(): void {
   /** Sessions the list shows out of attention or no longer lists: their next attention is a new event. */
   const left: { machineId: string; sessionId: string }[] = [];
 
+  const doubles = doubledEntries();
   for (const [machineId, inventory] of Object.entries(inventories)) {
+    if (doubles.has(machineId)) continue;
     const summary = inventory.summary;
     if (!inventory.hasLoaded || inventory.fromCache || summary === null) continue;
     const firstSnapshot = !observedMachines.has(machineId);

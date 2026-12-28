@@ -73,7 +73,8 @@ import { ActivityLogCopy } from '../copy/activityLog';
 import { useInventoryStore } from '../inventory/store';
 import { useSessionComputerIcon } from '../machines/computerIcons';
 import { UpdateComputerCard } from '../machines/UpdateComputerCard';
-import { enabledMachines, machineDisplayLabel, machineNameById, useMachinesStore } from '../machines/store';
+import { computersOnce } from '../machines/computersInUse';
+import { machineDisplayLabel, machineNameById, useMachinesStore } from '../machines/store';
 import type { PaneBarInset } from '../panes/geometry';
 import { reconnectMachine } from '../remote/connection';
 import type { ClosedSession } from '../sessions/sessionSearch';
@@ -186,7 +187,7 @@ export function useAttentionInbox(): {
       settingsLoaded,
       removedKeys,
     });
-    const enabled = enabledMachines({ machines });
+    const enabled = computersOnce(machines, inventories);
     const notices: Notice[] = [];
     for (const machine of enabled) {
       if (legacyIds.includes(machine.id)) {
@@ -835,7 +836,7 @@ export default function AttentionList({
   // The offline computers whose held-back rows the offline card is about.
   const offlineIds = useMemo(
     () =>
-      enabledMachines({ machines })
+      computersOnce(machines, useInventoryStore.getState().inventoriesByMachineId)
         .filter((machine) => feeds[machine.id]?.status !== 'ready' && (feeds[machine.id]?.rows.length ?? 0) > 0)
         .map((machine) => machine.id),
     [feeds, machines],

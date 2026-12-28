@@ -18,6 +18,7 @@ import { clearToast, showToast } from '../components/common/appToast';
 import { NOTICE_WITH_BUTTON_MS } from '../components/common/NoticeToast';
 import { InboxCopy } from '../copy';
 import { useInventoryStore } from '../inventory/store';
+import { computersOnce } from '../machines/computersInUse';
 import { enabledMachines, machineDisplayLabel, useMachinesStore } from '../machines/store';
 import { approvalWaitFor } from '../notifications/approvals';
 import { useAttentionFeedStore } from '../notifications/feedStore';
@@ -540,7 +541,7 @@ function joinedNow(
   feeds: ReturnType<typeof useAttentionFeedStore.getState>['feeds'],
 ): InboxList {
   return joinedInbox(
-    enabledMachines({ machines }).map((machine) => {
+    computersOnce(machines, inventories).map((machine) => {
       const summary = inventories[machine.id]?.summary;
       return {
         machineId: machine.id,
