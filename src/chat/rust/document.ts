@@ -1527,7 +1527,8 @@ export type SentHistoryState = {
   /** The search field's hint, naming a message number the list holds (absent from older cores). */
   searchPlaceholder?: string;
   /** Where the transcript scrolls, once per `revision`. */
-  jump: { item: number; revision: number } | null;
+  /** `mark`: the message is marked for a moment (a jump from the Inbox). */
+  jump: { item: number; revision: number; mark?: boolean } | null;
 };
 
 export type FilesLinksState = {

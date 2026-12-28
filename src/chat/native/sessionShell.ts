@@ -85,17 +85,23 @@ export async function openSessionTab(
   useTerminalStore.getState().selectTab(sessionKey);
 }
 
-/** The moment (epoch ms) an opened chat scrolls to once it is shown: when a card in Recent was asked in it. */
-const moments = new Map<string, number>();
-const momentKey = (machineId: string, projectId: string, sessionId: string): string =>
+/** What an opened chat does once it is shown: where an Inbox item was sent in it, and the way back to the item. */
+export type ChatVisit = { at: number | null; back: { sessionId: string; projectId: string; key: string; title: string } | null };
+const visits = new Map<string, ChatVisit>();
+const visitKey = (machineId: string, projectId: string, sessionId: string): string =>
   JSON.stringify([machineId, projectId, sessionId]);
 
-/** The chat's moment, once. */
-export function takeChatMoment(machineId: string, projectId: string, sessionId: string): number | null {
-  const key = momentKey(machineId, projectId, sessionId);
-  const at = moments.get(key);
-  moments.delete(key);
-  return at ?? null;
+/** Opens at `at` once it is shown (an item of the Inbox of every project). */
+export function setChatMoment(machineId: string, projectId: string, sessionId: string, at: number | null): void {
+  if (at !== null) visits.set(visitKey(machineId, projectId, sessionId), { at, back: null });
+}
+
+/** The chat's visit, once. */
+export function takeChatVisit(machineId: string, projectId: string, sessionId: string): ChatVisit | null {
+  const key = visitKey(machineId, projectId, sessionId);
+  const visit = visits.get(key);
+  visits.delete(key);
+  return visit ?? null;
 }
 
 /**
@@ -103,14 +109,27 @@ export function takeChatMoment(machineId: string, projectId: string, sessionId: 
  * stopped row has no live session to open, then its tab is opened. Throws when either step fails.
  * SEE-ALSO: apps/desktop/src/app/session_chat_fork_branches.rs (the same two steps on desktop).
  */
-export async function openForkBranch(machine: MachineConnectionTarget, params: unknown): Promise<void> {
+export async function openForkBranch(
+  machine: MachineConnectionTarget,
+  params: unknown,
+  from?: { projectId: string; sessionId: string },
+): Promise<void> {
   const fields = (typeof params === 'object' && params !== null ? params : {}) as Record<string, unknown>;
   const text = (key: string): string => (typeof fields[key] === 'string' ? (fields[key] as string).trim() : '');
   const projectId = text('projectId');
   const sessionId = text('sessionId');
   if (projectId.length === 0 || sessionId.length === 0) throw new Error('The branch has no session.');
   if (text('lifecycleState') === 'stopped') await runGhostexCli(machine, wakeSessionCommand(sessionId, projectId));
-  if (typeof fields.at === 'number') moments.set(momentKey(machine.id, projectId, sessionId), fields.at);
+  const back = (typeof fields.back === 'object' && fields.back !== null ? fields.back : {}) as Record<string, unknown>;
+  const key = typeof back.key === 'string' ? back.key : '';
+  const visit: ChatVisit = {
+    at: typeof fields.at === 'number' ? fields.at : null,
+    back:
+      from !== undefined && key.length > 0
+        ? { ...from, key, title: typeof back.title === 'string' ? back.title : '' }
+        : null,
+  };
+  if (visit.at !== null || visit.back !== null) visits.set(visitKey(machine.id, projectId, sessionId), visit);
   // A relayed card's Open terminal (`view: 'terminal'`, gx-chat-core extras/relayed_approvals.rs) opens the thread on
   // its terminal, where its approval is typed.
   await openSessionTab(machine, sessionId, projectId, text('view') === 'terminal');

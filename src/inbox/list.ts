@@ -48,6 +48,18 @@ export type InboxSecret = {
   refuseKeys: string;
 };
 
+/**
+ * The chat an item came from: the worker whose question a coordinator's chat lists (`thread`), else the chat that
+ * lists it. The main repo's gx-chat-core `extras/inbox_sender.rs` has the user's words.
+ */
+export type InboxSender = {
+  title: string;
+  agent: string;
+  /** When it was sent (epoch ms): where its chat opens. */
+  at: number | null;
+  thread: { serverId: string; projectId: string; sessionId: string } | null;
+};
+
 export type InboxItem = {
   id: string;
   sessionId: string;
@@ -68,6 +80,8 @@ export type InboxItem = {
   chat: string;
   /** "To-do from Checkout": what it is and who asks. */
   from: string;
+  /** Who sent it and what opens their chat where it was sent; null for an item of Ghostex's own. */
+  sender: InboxSender | null;
   at: number | null;
   detail: string;
   /** What an approval would allow; null for everything else. */
@@ -221,6 +235,23 @@ function menuRows(rows: unknown, inEnglish: boolean): InboxMenuEntry[] | null {
   });
 }
 
+function senderOf(row: Fields): InboxSender | null {
+  const thread = fields(row.openThread);
+  const sender = fields(row.sender);
+  const title = text(sender.title) || text(row.chat);
+  const worker = text(thread.sessionId).length > 0;
+  // An approval of Ghostex's own, or an answer whose chat was deleted, has no chat to open.
+  if (title.length === 0 || (!worker && (row.kind === 'savedAnswer' || row.approvalRequest !== undefined))) return null;
+  return {
+    title,
+    agent: text(sender.agent) || text(row.agent),
+    at: typeof row.sentAt === 'number' ? row.sentAt : null,
+    thread: worker
+      ? { serverId: text(thread.serverId), projectId: text(thread.projectId), sessionId: text(thread.sessionId) }
+      : null,
+  };
+}
+
 function itemOf(row: Fields): InboxItem {
   const allows = fields(row.allows);
   const review = fields(row.review);
@@ -260,6 +291,7 @@ function itemOf(row: Fields): InboxItem {
     notice: text(row.notice),
     chat: text(row.chat),
     from: text(row.from),
+    sender: senderOf(row),
     at: typeof row.at === 'number' ? row.at : null,
     detail: row.kind === 'savedAnswer' ? coreText(text(row.detail)) : text(row.detail),
     allows:

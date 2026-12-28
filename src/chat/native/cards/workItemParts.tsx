@@ -188,8 +188,6 @@ const ICON_BUTTON = 30;
 const DETAILS_GLYPH: GlyphName = 'message-question';
 /** The glyph of a Needs you row's Open button for a Live page (desktop `PAGE_OPEN_ICON`). */
 const PAGE_OPEN_GLYPH: GlyphName = 'external-link';
-/** A Needs you row's Jump to context (desktop `CONTEXT_ICON`). */
-const CONTEXT_GLYPH: GlyphName = 'message-share';
 
 /** A Reply button's width as `WorkAnswerLine` measures it. */
 function replyWidthOf(replied: string, fontScale: number): number {
@@ -713,7 +711,6 @@ export function WorkAnswerLine({
   details = null,
   iconOnly = false,
   replyIconOnly = false,
-  context = null,
   fit = false,
   givenBack,
 }: {
@@ -768,11 +765,6 @@ export function WorkAnswerLine({
   /** Reply alone as an icon button (the opened card; desktop dock_ask_modal.rs, user: "let's make
    * the reply button an icon button with tooltip instead of the word Reply to save space"). */
   replyIconOnly?: boolean;
-  /** Jump to context, just before Reply so Reply is always the rightmost button: what opens the
-   * chat that asked when that is another chat, today a thread's to-do (gx-chat-core
-   * `work_cards::context_of`; desktop `dock_context_icon`). A computer that sends none draws no
-   * button. */
-  context?: JsonRecord | null;
   /**
    * As wide as its buttons instead of its whole line, folding against `room` alone: the line shares its row with
    * other content (Autopilot's words, `AutopilotLine`), so its own width says nothing about the room it has.
@@ -867,21 +859,6 @@ export function WorkAnswerLine({
         }}
       />
     ) : null;
-  const contextButton =
-    context != null ? (
-      <WorkButton
-        key="context"
-        keep
-        iconOnly
-        label="Jump to context"
-        icon={CONTEXT_GLYPH}
-        onPress={() => {
-          // Into the chat: the Work sheet closes as it does for a Reply.
-          before?.('reply');
-          dispatch(context as never);
-        }}
-      />
-    ) : null;
   // Keep answer buttons visible on the folded row and put Details beside them in the same filled
   // style and size as Reply (icon button when `iconOnly` is set).
   const detailsButton =
@@ -892,7 +869,6 @@ export function WorkAnswerLine({
     detailsButton !== null
       ? (measured.details ?? (replyIcon ? ICON_BUTTON : buttonWidth('Details', true, false, fontScale))) + 6
       : 0;
-  const contextWidth = detailsWidth + (contextButton !== null ? ICON_BUTTON + 6 : 0);
   const hasLead = pills.length > 0 || logos != null;
   const leadingWidth = leading != null ? (measured.leading ?? 30) + 6 : 0;
   const leadingNode =
@@ -917,7 +893,7 @@ export function WorkAnswerLine({
           (replyButton !== null ? 6 + (replyIcon ? ICON_BUTTON : replyWidthOf(replied, fontScale)) : 0)
         : replyIcon
           ? ICON_BUTTON
-          : replyWidthOf(replied, fontScale)) + contextWidth;
+          : replyWidthOf(replied, fontScale)) + detailsWidth;
     const lead = (
       <>
         {leadingStart}
@@ -950,20 +926,17 @@ export function WorkAnswerLine({
           ) : (
             <WorkButton keep label={openLabel} icon={openGlyph} onPress={() => dispatch(open as never)} />
           )}
-          {contextButton}
           {replyButton}
         </View>
       );
     }
     return detailsButton !== null ||
       replyButton !== null ||
-      contextButton !== null ||
       hasLead ||
       leadingNode !== null ? (
       <View style={styles.line}>
         {lead}
         {detailsButton}
-        {contextButton}
         {replyButton}
       </View>
     ) : null;
@@ -1059,7 +1032,7 @@ export function WorkAnswerLine({
   );
   const replyAlone =
     reply !== null ? (measured[replyKey] ?? (replyIcon ? ICON_BUTTON : replyWidthOf(replied, fontScale))) : 0;
-  const replyWidth = (reply !== null ? replyAlone + 6 + (divider ? 13 : 0) : 0) + contextWidth;
+  const replyWidth = (reply !== null ? replyAlone + 6 + (divider ? 13 : 0) : 0) + detailsWidth;
   const chooseWidth = measured.choose ?? buttonWidth(chooseLabel, true, false, fontScale);
   const answersWidth = widths.reduce((sum, value) => sum + value, 0) + 6 * Math.max(0, widths.length - 1);
   // The item pills lead: the answers fold first, then the pills drop their ids, then they are one "+N".
@@ -1166,7 +1139,6 @@ export function WorkAnswerLine({
           shown.map((choice) => answerButton(choice, answers.indexOf(choice), fits))
         )}
         {detailsButton}
-        {contextButton}
         {replyButton !== null && divider && !replyInList ? <View style={styles.divider} /> : null}
         {replyInList ? null : replyButton}
       </View>

@@ -58,6 +58,7 @@ import { useAnswerGuard } from './AnswerGuard';
 import { ApprovalSpansText, hasApprovalSpans, omittedApprovalChars } from './ApprovalText';
 import { ASKS_GROUP_NAME, ASKS_GROUP_PLURAL, ASKS_GROUP_SINGULAR, INBOX_NAME, asksCountWords } from './inboxLabels';
 import { arr, isTrue, obj, realStr, str, type JsonRecord } from './json';
+import { SenderLine } from './SenderLine';
 import { nextOptimisticToggle, reconcileOptimisticToggle, type OptimisticToggle } from './optimisticToggle';
 import { usePageCountRefresh } from './pageCounts';
 import { ToneButton } from './ToneCard';
@@ -1982,7 +1983,6 @@ function DockRow({
         details={details}
         iconOnly={!opened && !isThreadWait}
         replyIconOnly={opened}
-        context={obj(row.context)}
       />
     ) : null;
   const answerButtons = answerButtonsFor();
@@ -2166,6 +2166,15 @@ function DockRow({
           ) : null}
         </View>
         {opened ? titleLine : null}
+        {opened ? (
+          <SenderLine
+            row={row}
+            onOpen={(command) => {
+              onClose?.();
+              dispatch(command as never);
+            }}
+          />
+        ) : null}
         {/* CDXC:Coordinators 2026-11-25 DECISION:
                 User, of Inbox rows above the composer drawing a second, dimmer preview line under
                 the title: "sir showing 2 lines here is NOT A THING. please only show the title line

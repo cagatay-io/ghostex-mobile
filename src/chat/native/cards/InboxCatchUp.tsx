@@ -45,6 +45,7 @@ import { PROSE_LINE, PROSE_SIZE, themedStyles, useTranscriptTheme } from '../tra
 import { Glyph, type GlyphName } from './icons';
 import { VISUAL as WORKING_VISUAL } from './WorkingStrip';
 import { arr, isTrue, obj, realStr, str, type JsonRecord } from './json';
+import { SenderLine } from './SenderLine';
 import { permissionMark } from './permissionMark';
 import { ApprovalCommand } from './ApprovalCommand';
 import {
@@ -155,16 +156,18 @@ export function useCatchUpRun(value: JsonRecord | null, dispatch: Dispatch) {
 /** The run's card in a sheet: a status, the pause, an ask, or the end. */
 export function CatchUpSheet({ value, chat }: { value: JsonRecord | null; chat: RustChat }) {
   const send = chat.dispatch as Dispatch;
+  const close = obj(value?.close);
   // An open page hands over what was typed and not saved yet before a button takes it away.
   const leaving = useRef<(() => Promise<void>) | null>(null);
   const dispatch: Dispatch = (action) => {
+    // The sender's chat opens in place of Catch up.
+    if (str(action, 'type') === 'openCoordinatorThread' && close !== null) send(close as never);
     const leave = leaving.current;
     if (leave === null) send(action);
     else void leave().finally(() => send(action));
   };
   const phase = str(value, 'phase');
   const visible = value !== null && phase.length > 0;
-  const close = obj(value?.close);
   const owner = useQuestionReplyOwner();
   // An ask's Reply (desktop inbox_catch_up.rs `catch_up_reply_button`, #1553): the Reply sheet cannot
   // open over this one, so Catch up closes first and the Reply opens once it has gone (iOS reports
@@ -662,6 +665,7 @@ function AskCard({ ask, chat, dispatch }: { ask: JsonRecord; chat: RustChat; dis
       ) : (
         <Text style={styles.askTitle}>{title}</Text>
       )}
+      <SenderLine row={row} onOpen={(command) => dispatch(command as never)} />
       <GoneNotice gone={obj(ask.gone)} dispatch={dispatch} />
       <RowContent row={row} dispatch={dispatch} />
       {/* What this chat's own approval allows. A thread's says it in its own card below. */}
@@ -768,6 +772,7 @@ function StatusCard({ value, dispatch }: { value: JsonRecord; dispatch: Dispatch
             more={<ForAgentsMenu row={note} shown={agentsShown} onToggle={() => setAgentsShown((was) => !was)} />}
           />
           <Text style={styles.askTitle}>{str(card, 'title')}</Text>
+          <SenderLine row={note ?? card} onOpen={(command) => dispatch(command as never)} />
           <GoneNotice gone={obj(card.gone)} dispatch={dispatch} />
           {note !== null ? <RowContent row={note} dispatch={dispatch} forAgents={agentsShown} /> : null}
           <Why why={obj(card.why)} />

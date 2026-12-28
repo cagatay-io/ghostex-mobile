@@ -14,10 +14,10 @@ import type { RustChat } from '../../rust/useRustChat';
 import { Sheet } from '../composer/Sheet';
 import { MONO_FONT, CODE_SIZE, PROSE_LINE, PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { Glyph, type GlyphName } from './icons';
-import { AgentMark } from './agentMark';
 import { ForAgentsBox, StatusActionButton, StatusAvailabilityPill } from './InboxStatuses';
 import { InboxRowIcon, inboxRow } from './InboxRow';
 import { arr, isTrue, obj, str, type JsonRecord } from './json';
+import { SenderLine } from './SenderLine';
 import { useQuestionReplyOwner } from '../transcript/QuestionReply';
 import { replyDraftScopeOf } from './replyDrafts';
 import { closeReplyCard, useReplyCardStore } from '../transcript/replyCardStore';
@@ -455,30 +455,13 @@ function RecentAnswer({
   const command = str(readOnly, 'command');
   const showInChat = obj(row.showInChat);
   const replyTo = obj(row.replyTo);
-  const sender = obj(row.sender);
-  const openThread = obj(row.openThread);
   return (
     <ScrollView style={styles.answer} contentContainerStyle={styles.answerContent}>
       <View style={styles.answerHead}>
         <Glyph name={glyph.name} size={15} color={glyph.color} />
         <Text style={styles.answerTitle}>{str(row, 'title')}</Text>
       </View>
-      {sender !== null ? (
-        <Pressable
-          accessibilityRole={openThread !== null ? 'button' : 'text'}
-          accessibilityLabel={openThread !== null ? `Open chat ${str(sender, 'title')}` : undefined}
-          disabled={openThread === null}
-          hitSlop={8}
-          onPress={() => openThread !== null && onOpenThread(openThread)}
-          style={({ pressed }) => [styles.from, pressed && { opacity: 0.6 }]}
-        >
-          <Text style={styles.fromWord}>From</Text>
-          {str(sender, 'agent').length > 0 ? <AgentMark icon={str(sender, 'agent')} size={13} /> : null}
-          <Text style={[styles.fromName, openThread !== null && styles.fromLink]} numberOfLines={1}>
-            {str(sender, 'title')}
-          </Text>
-        </Pressable>
-      ) : null}
+      <SenderLine row={row} onOpen={onOpenThread} />
       {asked.length > 0 ? <Text style={styles.answerText}>{asked}</Text> : null}
       {body.length > 0 ? (
         <WorkDescription
@@ -594,10 +577,6 @@ const useStyles = themedStyles((P) => ({
   answerContent: { paddingHorizontal: 12, paddingBottom: 12, gap: 12 },
   answerHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   answerTitle: { flex: 1, minWidth: 0, fontSize: PROSE_SIZE + 1, fontWeight: '600', color: P.foreground },
-  from: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: -4 },
-  fromWord: { flexShrink: 0, fontSize: PROSE_SIZE - 1, color: P.muted },
-  fromName: { flexShrink: 1, minWidth: 0, fontSize: PROSE_SIZE - 1, color: P.muted },
-  fromLink: { color: P.cardMuted, textDecorationLine: 'underline' },
   foot: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
   answerText: { fontSize: PROSE_SIZE, color: P.cardMuted },
   command: {

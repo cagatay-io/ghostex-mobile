@@ -43,7 +43,7 @@ import { inboxMark } from '../inbox/mark';
 import { inboxMenu, menuAnswer, onThisPhone } from '../inbox/menu';
 import { runPageAction } from '../inbox/pageActions';
 import { supportsShareLinks } from '../sharing/api';
-import { openInboxChat, openInboxItem } from '../inbox/open';
+import { openInboxChat, openInboxItem, openInboxSender } from '../inbox/open';
 import {
   canClearFinished,
   clearFinished,
@@ -599,6 +599,14 @@ export default function InboxScreen({ navigation }: Props) {
         starred ? 'star' : icon,
       );
     };
+    if (more === null && item.sender !== null) {
+      // Named here and not in the item's own menu, where a phone from before it would draw a row that does nothing.
+      items.push(row('openSender', InboxCopy.openTheChat, () => {
+        void openInboxSender(project, item).then((opened) => {
+          if (!opened) openInboxChat(project, item);
+        });
+      }));
+    }
     const under = more === null ? null : inboxMenu(item, { onScreen: false }).find(({ rows }) => rows !== undefined);
     if (under !== null && under !== undefined) {
       const back = row('back', under.label, () => setMore(null), 'chevron-left');

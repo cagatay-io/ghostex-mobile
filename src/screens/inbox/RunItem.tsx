@@ -3,6 +3,8 @@
  * Its answers stand under the card (`RunFoot.tsx`), so they stay in reach while the words scroll.
  */
 
+import { SenderLine } from '../../chat/native/cards/SenderLine';
+import { openInboxChat, openInboxSender } from '../../inbox/open';
 import * as Clipboard from 'expo-clipboard';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -128,6 +130,16 @@ export default function RunItem({
       </Text>
       {item.from.length > 0 && item.from !== kindOf(item) ? (
         <Text style={[styles.small, { color: muted }]}>{masked(item.from)}</Text>
+      ) : null}
+      {item.sender !== null ? (
+        <SenderLine
+          row={{ sender: { title: masked(item.sender.title), agent: item.sender.agent }, openThread: {} }}
+          onOpen={() =>
+            void openInboxSender(project, item).then((opened) => {
+              if (!opened) openInboxChat(project, item);
+            })
+          }
+        />
       ) : null}
       {allows !== null ? (
         <>
