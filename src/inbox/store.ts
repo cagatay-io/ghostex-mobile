@@ -386,8 +386,11 @@ async function sendOwnerAnswer(
   }
 }
 
-/** What an answer that did not go through is called on its item, and the reply that goes back in its box. */
-export type InboxWords = { label: string; reply?: string };
+/** What the reader wrote and ticked, which an answer that was taken back or did not go through gives back to its item. */
+export type InboxWritten = { reply?: string; picks?: string[] };
+
+/** What an answer that did not go through is called on its item, and what goes back in its box. */
+export type InboxWords = InboxWritten & { label: string };
 
 /**
  * Sends an item's own command; `waitMs` is how long the computer holds it for an Undo (`takeBackInboxAnswer`). The item
@@ -428,9 +431,9 @@ export async function sendInboxAnswer(
     wasTaken(key);
   } else {
     comesBack(key);
-    const unsent = words.reply;
+    const { reply: unsent, picks } = words;
     useInboxStore.setState((state) => ({
-      notSent: { ...state.notSent, [key]: { line: InboxCopy.notSent(unsent ?? words.label, why), unsent } },
+      notSent: { ...state.notSent, [key]: { line: InboxCopy.notSent(unsent ?? words.label, why), unsent, picks } },
     }));
   }
   // The row may have changed under the tap: what it is now.
@@ -443,8 +446,7 @@ export async function takeBackInboxAnswer(
   machineId: string,
   item: InboxItem | InboxSnoozed,
   answerId: string,
-  /** What was written, when it was a reply: its box has it again. */
-  reply?: string,
+  { reply, picks }: InboxWritten = {},
 ): Promise<void> {
   const key = keyOf(machineId, item);
   takenBack.add(answerId);
@@ -452,8 +454,8 @@ export async function takeBackInboxAnswer(
   const answer = await keepChanging(machineId, { op: 'undo', answerId }, () => true);
   if (answer.ok) {
     // Now that the list has its item again: words for one it lacks are let go. Unless it was answered again meanwhile.
-    if (reply !== undefined && useInboxStore.getState().gone[key] === undefined)
-      useInboxStore.setState((state) => ({ notSent: { ...state.notSent, [key]: { line: '', unsent: reply } } }));
+    if ((reply !== undefined || picks !== undefined) && useInboxStore.getState().gone[key] === undefined)
+      useInboxStore.setState((state) => ({ notSent: { ...state.notSent, [key]: { line: '', unsent: reply, picks } } }));
     return;
   }
   void refreshInbox(machineId);
