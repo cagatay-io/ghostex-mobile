@@ -7,6 +7,7 @@
  */
 
 import { SpaceEditorCopy } from '../copy/spaceEditor';
+import { showToast } from '../components/common/appToast';
 import { muteSpace, orderSpaces } from '../spaces/spacesClient';
 import {
   Children,
