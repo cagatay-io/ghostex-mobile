@@ -7,7 +7,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import type { TextInputInstance } from 'react-native';
+import { Keyboard, Platform, StyleSheet, View, type TextInputInstance } from 'react-native';
 import type { WebView } from 'react-native-webview';
 
 import { FindBar } from '../transcript/FindBar';
@@ -72,21 +72,43 @@ export function usePageFind(webview: RefObject<WebView<object> | null>): PageFin
   );
 }
 
+const KEYBOARD_TRIES_MS = [60, 400, 900];
+
 export function PageFindBar({ find }: { find: PageFind }) {
   const inputRef = useRef<TextInputInstance>(null);
   useEffect(() => {
-    inputRef.current?.focus();
+    if (Platform.OS !== 'android') {
+      inputRef.current?.focus();
+      return;
+    }
+    // Android shows no keyboard while the menu that opened the bar still has the window, and a field that has
+    // the focus already doesn't ask for it again: so it asks until the keyboard is there.
+    const timers = KEYBOARD_TRIES_MS.map((after) =>
+      setTimeout(() => {
+        if (Keyboard.isVisible()) return;
+        inputRef.current?.blur();
+        inputRef.current?.focus();
+      }, after),
+    );
+    return () => timers.forEach(clearTimeout);
   }, [find.focus]);
   return (
-    <FindBar
-      inputRef={inputRef}
-      query={find.query}
-      placeholder="Find in page"
-      label={find.label}
-      onQuery={find.look}
-      onPrevious={() => find.step(-1)}
-      onNext={() => find.step(1)}
-      onClose={find.close}
-    />
+    <View style={styles.bar}>
+      <FindBar
+        inputRef={inputRef}
+        query={find.query}
+        placeholder="Find in page"
+        label={find.label}
+        onQuery={find.look}
+        onPrevious={() => find.step(-1)}
+        onNext={() => find.step(1)}
+        onClose={find.close}
+      />
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  // The page has its own color, so the bar keeps clear of it.
+  bar: { paddingBottom: 8 },
+});
