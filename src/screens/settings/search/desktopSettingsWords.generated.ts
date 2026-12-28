@@ -73,8 +73,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     ]
   },
   "antigravityIdleCompactAbove": {
-    "title": "Compact idle Antigravity chats above",
-    "subtitle": "The size at and above which Ghostex compacts an idle Antigravity chat. Inherit follows Compact idle chats above under Defaults. In Antigravity's row, shown while its Compact idle chats is on.",
+    "title": "Compact Antigravity chats above",
+    "subtitle": "The size at and above which Ghostex compacts an idle Antigravity chat. Inherit follows Compact chats above under Defaults. In Antigravity's row, shown while its Compact idle chats is on.",
     "options": [
       "Inherit",
       "inherit",
@@ -93,7 +93,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "antigravityIdleCompaction": {
     "title": "Compact idle Antigravity chats automatically",
-    "subtitle": "A long Antigravity chat that has sat idle for 25 minutes is compacted automatically, before it drops out of the cache, so your next message costs less. The chat says when this happened, and the three dots there turn it off. Only chats at or above its Compact idle chats above. Auto Sleep waits for it.",
+    "subtitle": "A long Antigravity chat that has sat idle for 25 minutes is compacted automatically, before it drops out of the cache, so your next message costs less. The chat says when this happened, and the three dots there turn it off. Only chats at or above its Compact chats above. Auto Sleep waits for it.",
     "options": [],
     "keywords": []
   },
@@ -261,7 +261,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "chatUnsend": {
     "title": "Unsend",
-    "subtitle": "Every message you send waits a few seconds before the agent gets it, so you can unsend it. Press Esc or Ctrl+Z (Cmd+Z on a Mac), or the arrow beside the message, to get it back in the chat box. Answers to an agent's question go right away. Your phone follows this switch.",
+    "subtitle": "Every message you send waits a few seconds before the agent gets it, so you can unsend it. Press Esc or Ctrl+Z (Cmd+Z on a Mac), or the arrow beside the message, to get it back in the chat box. Answers from your Inbox, Catch up and Live pages wait too, with an Undo button. A question you answer in its own chat goes right away. Your phone follows this switch.",
     "options": [],
     "keywords": [
       "undo",
@@ -275,7 +275,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "chatUnsendSeconds": {
     "title": "Unsend for",
-    "subtitle": "How many seconds a message waits before the agent gets it, from 1 to 60.",
+    "subtitle": "How many seconds a message or an answer waits before the agent gets it, from 1 to 60.",
     "options": [],
     "keywords": [
       "undo",
@@ -294,8 +294,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "keywords": []
   },
   "claudeCodeIdleCompactAbove": {
-    "title": "Compact idle Claude Code chats above",
-    "subtitle": "The size at and above which Claude Code compacts an idle chat. Inherit follows Compact idle chats above under Defaults. In Claude Code's row, shown while its Compact idle chats is on. Applies to Claude sessions started or resumed after you change it.",
+    "title": "Compact Claude Code chats above",
+    "subtitle": "The size at and above which Claude Code compacts an idle chat. Inherit follows Compact chats above under Defaults. In Claude Code's row, shown while its Compact idle chats is on. Applies to Claude sessions started or resumed after you change it.",
     "options": [
       "Inherit",
       "inherit",
@@ -313,8 +313,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "keywords": []
   },
   "claudeIdleCompactAbove": {
-    "title": "Compact idle chats above",
-    "subtitle": "An idle chat this big or bigger is compacted, for every agent, and coordinators are no exception. Ghostex also compacts a chat this big before it carries on after a restart or a usage-limit reset. A chat in use goes on until its agent compacts it by itself, for Claude at about 367K in a 1M chat. An agent's row can set its own size; Inherit there follows this one.",
+    "title": "Compact chats above",
+    "subtitle": "The size at and above which a chat counts as long, for every agent: an idle chat is compacted, and Ghostex compacts before carrying a session on after a restart or a usage-limit reset. An agent's row can set its own size for its idle compaction; Inherit there follows this one. A coordinator this big is compacted at its next quiet moment, without a long idle wait.",
     "options": [
       "100K",
       "100000",
@@ -408,7 +408,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "compactWorkersBeforeReturn": {
     "title": "Compact workers before giving them more work",
-    "subtitle": "When a worker thread has been idle for a while, Ghostex compacts it before its coordinator sends it something new. This saves usage. Your own messages never wait.\n\nOnly workers as big as Compact idle chats above, under Defaults, are compacted.",
+    "subtitle": "When a worker thread has been idle for a while, Ghostex compacts it before its coordinator sends it something new. This saves usage. Your own messages never wait.\n\nOnly workers as big as Compact chats above, under Defaults, are compacted.",
     "options": [],
     "keywords": []
   },
@@ -616,8 +616,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "keywords": []
   },
   "grokIdleCompactAbove": {
-    "title": "Compact idle Grok Build chats above",
-    "subtitle": "The size at and above which Ghostex compacts an idle Grok Build chat. Inherit follows Compact idle chats above under Defaults. In Grok Build's row, shown while its Compact idle chats is on.",
+    "title": "Compact Grok Build chats above",
+    "subtitle": "The size at and above which Ghostex compacts an idle Grok Build chat. Inherit follows Compact chats above under Defaults. In Grok Build's row, shown while its Compact idle chats is on.",
     "options": [
       "Inherit",
       "inherit",
@@ -636,7 +636,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "grokIdleCompaction": {
     "title": "Compact idle Grok Build chats automatically",
-    "subtitle": "A long Grok Build chat that has sat idle for 25 minutes is compacted automatically, before it drops out of the cache, so your next message costs less. The chat says when this happened, and the three dots there turn it off. Only chats at or above its Compact idle chats above. Auto Sleep waits for it.",
+    "subtitle": "A long Grok Build chat that has sat idle for 25 minutes is compacted automatically, before it drops out of the cache, so your next message costs less. The chat says when this happened, and the three dots there turn it off. Only chats at or above its Compact chats above. Auto Sleep waits for it.",
     "options": [],
     "keywords": []
   },
@@ -933,8 +933,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "keywords": []
   },
   "opencodeIdleCompactAbove": {
-    "title": "Compact idle OpenCode chats above",
-    "subtitle": "The size at and above which Ghostex compacts an idle OpenCode chat. Inherit follows Compact idle chats above under Defaults. In OpenCode's row, shown while its Compact idle chats is on.",
+    "title": "Compact OpenCode chats above",
+    "subtitle": "The size at and above which Ghostex compacts an idle OpenCode chat. Inherit follows Compact chats above under Defaults. In OpenCode's row, shown while its Compact idle chats is on.",
     "options": [
       "Inherit",
       "inherit",
@@ -953,7 +953,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "opencodeIdleCompaction": {
     "title": "Compact idle OpenCode chats automatically",
-    "subtitle": "A long OpenCode chat that has sat idle for 25 minutes is compacted automatically, before it drops out of the cache, so your next message costs less. The chat says when this happened, and the three dots there turn it off. Only chats at or above its Compact idle chats above. Auto Sleep waits for it.",
+    "subtitle": "A long OpenCode chat that has sat idle for 25 minutes is compacted automatically, before it drops out of the cache, so your next message costs less. The chat says when this happened, and the three dots there turn it off. Only chats at or above its Compact chats above. Auto Sleep waits for it.",
     "options": [],
     "keywords": []
   },

@@ -602,7 +602,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     group: 'Messages',
     title: 'Unsend',
     catalog: 'chatUnsend',
-    description: 'Every message you send waits a few seconds, so you can unsend it.',
+    description: 'Every message and answer you send waits a few seconds, so you can take it back.',
     keywords: ['undo', 'undo send', 'take back', 'recall', 'delay'],
   },
   {
@@ -611,7 +611,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     group: 'Messages',
     title: 'Unsend for',
     catalog: 'chatUnsendSeconds',
-    description: 'How many seconds a message waits before the agent gets it, from 1 to 60.',
+    description: 'How many seconds a message or an answer waits before the agent gets it, from 1 to 60.',
     keywords: ['undo send', 'seconds', 'delay'],
   },
   {
@@ -704,8 +704,8 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     page: 'agents',
     section: 'settings:agents:every-agent',
     group: 'For every agent',
-    title: 'Compact idle chats above',
-    description: 'An idle chat this big or bigger is compacted, for every agent, and coordinators are no exception.',
+    title: 'Compact chats above',
+    description: 'The size at which a chat counts as long, for every agent: idle chats are compacted, and a session is compacted before Ghostex carries it on.',
     catalog: 'claudeIdleCompactAbove',
   },
   {
@@ -760,9 +760,9 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   {
     page: 'agent-claude',
     section: 'settings:agent:long-chats',
-    title: 'Compact idle Claude Code chats above',
-    description: 'Its own size for compacting an idle chat; until you pick one it follows Compact idle chats above for every agent.',
-    anchor: row('Compact idle chats above'),
+    title: 'Compact Claude Code chats above',
+    description: 'Its own size for compacting an idle chat; until you pick one it follows Compact chats above for every agent.',
+    anchor: row('Compact chats above'),
     catalog: 'claudeCodeIdleCompactAbove',
   },
   {
@@ -776,9 +776,9 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   {
     page: 'agent-antigravity',
     section: 'settings:agent:long-chats',
-    title: 'Compact idle Antigravity chats above',
-    description: 'Its own size for compacting an idle chat; until you pick one it follows Compact idle chats above for every agent.',
-    anchor: row('Compact idle chats above'),
+    title: 'Compact Antigravity chats above',
+    description: 'Its own size for compacting an idle chat; until you pick one it follows Compact chats above for every agent.',
+    anchor: row('Compact chats above'),
     catalog: 'antigravityIdleCompactAbove',
   },
   {
@@ -792,9 +792,9 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   {
     page: 'agent-opencode',
     section: 'settings:agent:long-chats',
-    title: 'Compact idle OpenCode chats above',
-    description: 'Its own size for compacting an idle chat; until you pick one it follows Compact idle chats above for every agent.',
-    anchor: row('Compact idle chats above'),
+    title: 'Compact OpenCode chats above',
+    description: 'Its own size for compacting an idle chat; until you pick one it follows Compact chats above for every agent.',
+    anchor: row('Compact chats above'),
     catalog: 'opencodeIdleCompactAbove',
   },
   {
@@ -808,9 +808,9 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   {
     page: 'agent-grok',
     section: 'settings:agent:long-chats',
-    title: 'Compact idle Grok Build chats above',
-    description: 'Its own size for compacting an idle chat; until you pick one it follows Compact idle chats above for every agent.',
-    anchor: row('Compact idle chats above'),
+    title: 'Compact Grok Build chats above',
+    description: 'Its own size for compacting an idle chat; until you pick one it follows Compact chats above for every agent.',
+    anchor: row('Compact chats above'),
     catalog: 'grokIdleCompactAbove',
   },
   {

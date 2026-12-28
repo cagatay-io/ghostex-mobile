@@ -564,8 +564,8 @@ export default function SessionRow({
   // A worker's row draws no status dot but the yellow working one while its thread works: its coordinator's row shows
   // what needs the user (coordinatorTree.ts `isWorker` and `showsWorkerWorkingDot`, CDXC:Coordinators 2026-12-07 in
   // gx-core view.rs `SessionRow::is_worker`).
-  const hidesStatus = isWorker(session);
-  const workerWorkingDot = showsWorkerWorkingDot(session);
+  const hidesStatus = isWorker(session) || session.muted === true;
+  const workerWorkingDot = !session.muted && showsWorkerWorkingDot(session);
   // The red approval dot wins over every other status (sessionStatus.ts `isAwaitingApproval`).
   const approval = !hidesStatus && isAwaitingApproval(session);
   // What a row with threads draws in place of its own dot (coordinatorTree.ts `teamStatus`).
