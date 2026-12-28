@@ -2910,7 +2910,7 @@ function WorkCard({ card, dispatch }: { card: JsonRecord; dispatch: Dispatch }) 
                   label={str(button, 'label')}
                   // The recommended answer carries the question forms' star (`askCard.tsx` `RecommendedStar`).
                   trailing={
-                    isTrue(button, 'recommended') ? <RecommendedStar /> : undefined
+                    isTrue(button, 'recommended') ? <RecommendedStar color={P.foreground} /> : undefined
                   }
                   accessibilityLabel={
                     isTrue(button, 'recommended') ? spokenAnswer(str(button, 'label'), true) : undefined
