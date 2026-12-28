@@ -1570,6 +1570,7 @@ export default function SessionsScreen({ navigation }: Props) {
     shownMachineId: machine?.id ?? null,
     selectMachine,
     selectWorkspace,
+    selectSpace,
     setOverlay,
     restoreRecentProject: actions.restoreRecentProject,
     openBot: gbots.openFoundBot,
