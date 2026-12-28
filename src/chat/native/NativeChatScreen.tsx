@@ -1460,11 +1460,14 @@ function useChatViewRequests(
   const goOnThere = useCallback(
     (params: unknown): void => {
       const onBox = typeof (params as { machineId?: unknown }).machineId === 'string';
-      const opening = onBox ? openOnItsBox(params) : openForkBranch(machine, params).then(() => true);
+      // Opening takes a moment, and someone who left again meanwhile stays where they are.
+      const here = attachSessionKey(machineId, sessionId);
+      const stillHere = (): boolean => useTerminalStore.getState().selectedSessionKey === here;
+      const opening = onBox ? openOnItsBox(params) : openForkBranch(machine, params, stillHere).then(() => true);
       void opening.then(
         (done) => (done ? useTerminalStore.getState().closeWarmSessionFor(machineId, sessionId) : undefined),
         () => {
-          keepChatMove(attachSessionKey(machineId, sessionId), params);
+          keepChatMove(here, params);
           show('Open it from your chat list.', true, "Couldn't open that chat");
         },
       );
