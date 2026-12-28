@@ -5021,5 +5021,9 @@
  "Rating not saved": "Prioritas tidak tersimpan",
  "Copy Path on {computer}": "Salin path di {computer}",
  "Copy path on {computer}": "Salin path di {computer}",
- "Copied path on {computer}": "Path di {computer} disalin"
+ "Copied path on {computer}": "Path di {computer} disalin",
+ "The link to this sound ended before Ghostex could save it.": "Tautan ke suara ini berakhir sebelum Ghostex sempat menyimpannya.",
+ "The sound couldn't be made.": "Suara tidak dapat dibuat.",
+ "This file couldn't be played.": "File ini tidak dapat diputar.",
+ "This sound couldn't be opened. It may have been moved or deleted.": "Suara ini tidak dapat dibuka. Mungkin sudah dipindahkan atau dihapus."
 }
