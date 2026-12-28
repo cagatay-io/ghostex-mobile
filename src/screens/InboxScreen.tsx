@@ -467,7 +467,7 @@ export default function InboxScreen({ navigation }: Props) {
       label: string,
       run: () => void,
       icon: GlyphName | null = null,
-      more: Pick<Extract<ContextMenuItem, { kind: 'item' }>, 'trailingIcon' | 'trailingIconLabel'> = {},
+      more: Pick<Extract<ContextMenuItem, { kind: 'item' }>, 'trailingIcon' | 'trailingIconBright' | 'trailingIconLabel'> = {},
     ): ContextMenuItem => {
       const onPress = (): void => {
         setMenu(null);
@@ -549,7 +549,11 @@ export default function InboxScreen({ navigation }: Props) {
             },
             null,
             answer.recommended === true
-              ? { trailingIcon: <RecommendedStar />, trailingIconLabel: InboxCopy.recommended }
+              ? {
+                  trailingIcon: <RecommendedStar color={appearance.foreground} />,
+                  trailingIconBright: true,
+                  trailingIconLabel: InboxCopy.recommended,
+                }
               : {},
           ),
         );
