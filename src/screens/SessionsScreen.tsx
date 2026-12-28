@@ -1556,7 +1556,9 @@ export default function SessionsScreen({ navigation }: Props) {
       if (chat.closed) {
         setProgress('Opening the chat…');
         void restoreClosedSession(target, chat)
-          .then(({ sessionId }) => {
+          .then(async ({ sessionId }) => {
+            // The list has to hold the new session before its workspace can be found.
+            await refreshMachine(target);
             revealSessionWorkspace(target.id, sessionId);
             return attachCreated(target, sessionId);
           })
@@ -1581,6 +1583,7 @@ export default function SessionsScreen({ navigation }: Props) {
       attachCreated,
       inventoriesByMachineId,
       machine,
+      refreshMachine,
       revealSessionWorkspace,
       selectMachine,
       setTransientStatus,
