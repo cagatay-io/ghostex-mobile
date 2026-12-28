@@ -242,6 +242,8 @@ export type GhostexSession = {
    * Stuck on a permission prompt or approval card only the user can grant: the red approval dot
    * (false when not, or from a computer that predates the field).
    */
+  /** Its project is muted: the row draws no dot and nothing counts it. */
+  muted?: boolean;
   awaitingApproval: boolean;
   /**
    * Set while a background shell or monitor the agent started is still running
@@ -343,6 +345,8 @@ export type GhostexSummaryCapabilities = {
    * its Session order choice for that computer and keeps recent activity.
    */
   projectSessionOrder: boolean;
+  /** The computer hides a muted project's dots and can mute a Space (server/src/inbox_list/mutes.rs). */
+  mutes: boolean;
 };
 
 /** The capabilities of a computer whose summary the phone does not hold (yet): it announces nothing. */
@@ -350,6 +354,7 @@ export const NO_SUMMARY_CAPABILITIES: GhostexSummaryCapabilities = {
   awaitingAnswer: false,
   attentionNotificationId: false,
   projectSessionOrder: false,
+  mutes: false,
 };
 
 /** An open question card or a counted question; callers gate the card field by the computer's capability. */

@@ -22,6 +22,7 @@ import {
   relocateProjectCommand,
   removeProjectCommand,
 } from '../../commands/ghostexCli';
+import { SessionsMenuCopy } from '../../copy/sessionsMenu';
 import ActionSheet, { type ActionSheetItem } from '../../components/common/ActionSheet';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import type { Notice } from '../../components/common/NoticeToast';
@@ -582,7 +583,7 @@ export function SessionsScreenOverlays({
                   {
                     kind: 'item' as const,
                     key: 'sort-filter',
-                    label: 'Sort & Filter',
+                    label: SessionsMenuCopy.sortFilter,
                     icon: <FilterGlyph size={14} color={sidebarAppearance.foreground} />,
                     submenu: true,
                     onPress: () => setOverlay({ kind: 'sortFilter' }),
@@ -598,7 +599,7 @@ export function SessionsScreenOverlays({
       {overlay.kind === 'appMenuMore' ? (
         <ContextMenu
           visible
-          title="More"
+          title={SessionsMenuCopy.more}
           items={appMenuMoreItems(machine)}
           onClose={() => setOverlay(NONE)}
           anchor={appMenuAnchor}
@@ -623,7 +624,7 @@ export function SessionsScreenOverlays({
               ? 'Session order'
               : overlay.order === 'pinned'
                 ? 'Pinned order'
-                : 'Sort & Filter'
+                : SessionsMenuCopy.sortFilter
           }
           subtitle={
             overlay.order === undefined && tagFilters.length > 0

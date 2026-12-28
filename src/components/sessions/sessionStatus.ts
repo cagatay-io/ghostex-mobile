@@ -18,6 +18,7 @@ import { formatTimerCountdown, isDelayedSendWaitingLabel } from './timerCountdow
 type RowSession = Pick<
   GhostexSession,
   | 'sessionId'
+  | 'muted'
   | 'activity'
   | 'pendingQuestionCount'
   | 'awaitingAnswer'
@@ -128,6 +129,7 @@ export function hasBackgroundWork(session: RowSession): boolean {
  * replaces its status dot with the calm amber clock + countdown badge (desktop sessions.rs).
  */
 export function rowActivityIndicator(session: RowSession): RowActivityIndicator {
+  if (session.muted) return null;
   if (isAwaitingApproval(session)) return 'approval';
   if (session.quotaWaitState === 'waiting') return null;
   // CDXC:SessionStatus 2026-10-15 DECISION: User (Q118): the phone shows the same red dot as the desktop when a session's program reports an error (OSC 7501, while its reports drive the status); it wins over the other dots and lasts until the user has seen it (the session leaves attention).
@@ -286,6 +288,8 @@ export function rowTimeLabel(
   capabilities: GhostexSummaryCapabilities,
   nowMs: number,
 ): string | null {
+  // A muted project's row draws no dot, so its time stands there whatever waits.
+  if (session.muted) return timerTrailingLabel(session, nowMs) ?? lastInteractionLabel(session, nowMs);
   if (
     isAwaitingApproval(session) ||
     hasQuestion(session.pendingQuestionCount, capabilities.awaitingAnswer && session.awaitingAnswer)

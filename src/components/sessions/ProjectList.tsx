@@ -13,6 +13,7 @@
  * (2026-10-20) and the agent button beside its menu (2026-10-08) for the phone's project list.
  */
 
+import { BellOffGlyph } from '../../notifications/icons';
 import { useCallback, useMemo, useRef, type ReactElement, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -39,6 +40,7 @@ import { useSettingsStore, useWordsInUse } from '../../settings/store';
 import { colorWithOpacity } from '../../theme/palette';
 import type { SidebarAppearance } from '../../theme/sidebarAppearance';
 import { NoticeCard } from '../common/NoticeCard';
+import { NotLive, useAllAway, useAwayValue } from './AwayMark';
 import ChatRow, { CHAT_ROW_HEIGHT, LIST_GAP, LIST_ICON, LIST_MARGIN, type ChatRowActions } from './ChatRow';
 import { ChiefPlaceholderRow } from './ChiefRow';
 import type { MenuAnchor } from './ContextMenu';
@@ -322,6 +324,8 @@ function HeaderRow({
   surface,
   first = false,
   small = false,
+  muted = false,
+  value,
   onToggle,
   onMenu,
   beside,
@@ -338,6 +342,8 @@ function HeaderRow({
   surface: string;
   first?: boolean;
   small?: boolean;
+  muted?: boolean;
+  value?: { text: string };
   onToggle: () => void;
   onMenu: () => void;
   beside?: ReactNode;
@@ -350,6 +356,7 @@ function HeaderRow({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={shownTitle}
+      accessibilityValue={value}
       accessibilityState={{ expanded: !collapsed }}
       onPress={onToggle}
       onLongPress={() => {
@@ -362,10 +369,19 @@ function HeaderRow({
         containsActive ? inkStyle.active : pressed ? inkStyle.pressed : null,
       ]}
     >
-      {lead === null ? null : <View style={styles.lead}>{lead}</View>}
-      <Text style={[styles.headerName, small ? styles.groupName : null, { color: ink.selectedText }]} numberOfLines={2}>
+      {lead === null ? null : <View style={[styles.lead, muted ? styles.muted : null]}>{lead}</View>}
+      <Text
+        style={[
+          styles.headerName,
+          small ? styles.groupName : null,
+          { color: ink.selectedText },
+          muted ? styles.muted : null,
+        ]}
+        numberOfLines={2}
+      >
         {shownTitle}
       </Text>
+      {muted ? <BellOffGlyph size={16} color={ink.muted} /> : null}
       {beside}
       {collapsed ? (
         <View style={styles.end}>
@@ -397,6 +413,10 @@ function ProjectHeader({
   const menu = (): void =>
     home ? actions.homeMenu(machineId, header) : actions.projectMenu(...acting(machineId, header));
   const problem = home ? undefined : header.folderProblem;
+  // An open project's chats say it themselves.
+  const computers = header.chatsOn ?? header.machineIds ?? [acting(machineId, header)[0]];
+  const notLive = useAllAway(computers) && (header.collapsed || header.sessionCount === 0);
+  const awayValue = useAwayValue(computers[0], notLive);
   const lead = hideProjectIcons ? null : home ? (
     <FlowerGlyph size={LIST_ICON} color={ink.muted} />
   ) : header.isNoProject === true ? (
@@ -409,10 +429,13 @@ function ProjectHeader({
     <HeaderRow
       title={title}
       lead={lead}
+      muted={header.muted}
+      value={awayValue}
       collapsed={header.collapsed}
       containsActive={header.containsActive}
       counts={header}
-      count={header.sessionCount}
+      // The words take the count's place, so a long project name keeps its room.
+      count={notLive ? null : header.sessionCount}
       surface={appearance.background}
       first={firstBlock?.kind === 'project' && firstBlock.card.header.key === header.key}
       onToggle={() => actions.toggleProject(machineId, header)}
@@ -420,6 +443,7 @@ function ProjectHeader({
       beside={
         <>
           {home || header.isNoProject === true ? null : <ProjectFoldersChip machineId={machineId} header={header} />}
+          {notLive ? <NotLive machineId={computers[0]!} /> : null}
           {problem === undefined ? null : (
             <HeaderButton
               label={problem.quiet ? `${shownTitle}: drive not connected` : `${shownTitle}: folder missing, fix it`}
@@ -674,6 +698,7 @@ const styles = StyleSheet.create({
   buttons: { flexDirection: 'row', marginRight: -12 },
   button: { width: 44, height: 46, alignItems: 'center', justifyContent: 'center' },
   buttonPressed: { opacity: 0.5 },
+  muted: { opacity: 0.5 },
   small: { fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'] },
   heading: {
     flexDirection: 'row',

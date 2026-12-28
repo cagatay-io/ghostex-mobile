@@ -11,7 +11,7 @@ import { useMemo } from 'react';
 import { create } from 'zustand';
 
 import { obj, str } from '../chat/native/cards/json';
-import { unsendMs } from '../settingsSync/unsend';
+import { answerUndoMs } from '../settingsSync/unsend';
 import { answeredApproval } from '../chat/rust/host';
 import { chatMachineLink } from '../chat/rust/machine-link';
 import { randomUuid } from '../chat/rust/host-records';
@@ -50,19 +50,19 @@ const OLD_LONGEST_WAIT_MS = 30_000;
 
 /**
  * How long `command` can be taken back: its computer holds it as long as the notice with Undo shows. An answer waits as
- * long as Unsend is set to, not at all while that is off, and what tells no agent (Seen, Snooze, Dismiss) at least as long
+ * long as Unsend is set to, 5 seconds while that is off, and what tells no agent (Seen, Snooze, Dismiss) at least as long
  * as any notice with a button.
  *
  * CDXC:Inbox 2026-12-28 DECISION:
  * User: "The num, how I have it, should apply for both. If I have 5 seconds' undo, I should see a toast for 5 seconds so I can undo what I just did". One setting for the chat box, the Inbox, Catch up and Live pages, on the phone and the computer.
  */
 export function undoMsOf(machineId: string, command: unknown): number {
-  const wait = tellsNoAgent(command) ? quietUndoMs() : unsendMs();
+  const wait = tellsNoAgent(command) ? quietUndoMs() : answerUndoMs();
   return Math.min(wait, longestWait.get(machineId) ?? OLD_LONGEST_WAIT_MS);
 }
 
 /** For what tells no agent anything. */
-export const quietUndoMs = (): number => Math.max(unsendMs(), NOTICE_WITH_BUTTON_MS);
+export const quietUndoMs = (): number => Math.max(answerUndoMs(), NOTICE_WITH_BUTTON_MS);
 
 /** Mirrors `is_quiet` in packages/gx-chat-core/src/extras/inbox_undo.rs. */
 function tellsNoAgent(command: unknown): boolean {
@@ -232,6 +232,11 @@ export const markPingsRead = (project: InboxProject): Promise<boolean> =>
 
 export function muteInboxProject(project: InboxProject, muted: boolean): void {
   void update(project.machineId, { op: 'mute', projectId: project.projectId, muted }, InboxCopy.choiceNotSaved);
+}
+
+/** Mutes a project from the session list, in the same place as the Inbox's own row. */
+export function muteProject(machineId: string, projectId: string, muted: boolean): void {
+  void update(machineId, { op: 'mute', projectId, muted }, InboxCopy.choiceNotSaved);
 }
 
 /** A project ticked or unticked in the Projects menu. */

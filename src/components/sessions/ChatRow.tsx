@@ -38,6 +38,7 @@ import { PLAIN_COMPUTER } from '../../machines/computerLook';
 import { plural } from '../../plural';
 import { useSettingsStore } from '../../settings/store';
 import { SidebarPalette } from '../../theme/palette';
+import { AwayMark, useAway, useAwayOpacity } from './AwayMark';
 import { ComputerIconGlyph } from './ComputerIconGlyph';
 import type { MenuAnchor } from './ContextMenu';
 import { crewTint } from './CoordinatorBadgeView';
@@ -165,14 +166,17 @@ function ChatRow(props: ChatRowProps) {
   const nowMs = useRowLabelClock(session);
   const unsentLabel = unsentDotLabel(session);
   const flash = useCompletionFlash(session);
+  const away = useAway(machineId);
+  const awayOpacity = useAwayOpacity(away);
+  const opacity = useMemo(() => Animated.multiply(flash, awayOpacity), [flash, awayOpacity]);
   const shake = useRenameShake(session);
   const showAge = useSettingsStore((state) => state.settings.sessionsShowLastActive);
   const showAgentIcon = useSettingsStore((state) => state.settings.sessionsShowAgentIcons);
   const boldCoordinator = useSettingsStore((state) => state.settings.sessionsBoldCoordinatorTitle);
 
   // The status, by SessionRow's rules: a worker shows only that it works, its coordinator says what needs the user.
-  const quiet = isWorker(session);
-  const working = showsWorkerWorkingDot(session);
+  const quiet = isWorker(session) || session.muted === true;
+  const working = !session.muted && showsWorkerWorkingDot(session);
   const approval = !quiet && isAwaitingApproval(session);
   const folded = quiet ? undefined : shownFoldedStatus(session, nesting?.foldedStatus ?? nesting?.teamStatus);
   const question =
@@ -360,7 +364,9 @@ function ChatRow(props: ChatRowProps) {
       ) : session.agentbox !== undefined ? (
         <BoxGlyph size={14} color={ink.muted} />
       ) : null}
-      {computer.length > 0 ? (
+      {away ? (
+        <AwayMark machineId={machineId} size={16} />
+      ) : computer.length > 0 ? (
         <View accessible accessibilityLabel={SessionsPageCopy.onComputer(computer)}>
           <ComputerIconGlyph look={look} size={14} color={ink.muted} />
         </View>
@@ -405,7 +411,7 @@ function ChatRow(props: ChatRowProps) {
   const openMenu = (): void =>
     rowRef.current?.measureInWindow((x, y, width, height) => actions.menu(item, { x, y, width, height }));
   return (
-    <Animated.View style={{ opacity: dimSleeping && asleep ? 0.5 : flash }}>
+    <Animated.View style={{ opacity: dimSleeping && asleep ? 0.5 : opacity }}>
       <Pressable
         ref={rowRef}
         accessibilityRole="button"
