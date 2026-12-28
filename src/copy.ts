@@ -1617,6 +1617,8 @@ export const LinksCopy = localized({
 export const FeedbackCopy = localized({
   title: 'Send Bug / Feedback',
   menuLabel: 'Send Bug / Feedback with AI',
+  /** Its other name in the search (src/search/feedbackCommand.ts). */
+  reportLabel: 'Report a Bug with AI',
   intro:
     'Tell us what is broken, confusing or missing. You review the issue before it is posted publicly on the Ghostex GitHub.',
   introAgent:
