@@ -63,6 +63,15 @@ function useCannotReach(machineId: string): string {
   return record === undefined ? '' : MachineNoticeCopy.cannotReach(machineShortName(record));
 }
 
+/**
+ * "Can't reach Studio" as VoiceOver's and TalkBack's value for a row with a name of its own, which hides what stands in
+ * it; undefined while the computer answers.
+ */
+export function useAwayValue(machineId: string | undefined, away: boolean): { text: string } | undefined {
+  const text = useCannotReach(machineId ?? '');
+  return away ? { text } : undefined;
+}
+
 /** The crossed-out laptop at a chat's right, where its computer's icon stands otherwise; nothing while it answers. */
 export function AwayMark({ machineId, size }: { machineId: string; size: number }) {
   const ink = useSidebarInk();

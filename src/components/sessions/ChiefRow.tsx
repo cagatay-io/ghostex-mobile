@@ -12,7 +12,7 @@ import { Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle } fro
 import { CHIEF_LABEL, CHIEF_NAME, chiefCounts, chiefHasDot as hasDot, type ChiefRowModel } from '../../contract/chief';
 import type { GhostexSession } from '../../contract/mobileSummary';
 import { ChevronRightGlyph, FlowerGlyph } from './icons';
-import { AwayDim, AwayMark } from './AwayMark';
+import { AwayDim, AwayMark, useAway, useAwayValue } from './AwayMark';
 import { ComputerIconGlyph } from './ComputerIconGlyph';
 import { useComputerShortName, useComputerTabIcon } from '../../machines/computerIcons';
 import { CHAT_ROW_HEIGHT, LIST_GAP, LIST_ICON, LIST_MARGIN } from './ChatRow';
@@ -40,6 +40,7 @@ export default function ChiefRow({
   const ink = useSidebarInk();
   const styles = chiefStyles(ink);
   const [main, ...others] = rows;
+  const mainAway = useAwayValue(main?.machineId, useAway(main?.machineId));
   if (main === undefined) return null;
   const mainSession = main.session;
   const counts = mainSession === null ? null : chiefCounts(mainSession);
@@ -51,6 +52,7 @@ export default function ChiefRow({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={CHIEF_LABEL}
+          accessibilityValue={mainAway}
           onPress={() => (mainSession === null ? onPickAgent(main.machineId) : onOpen({ ...main, session: mainSession }))}
           onLongPress={() => onMenu(main)}
           style={({ pressed }) => [styles.header, pressed ? styles.pressed : null]}

@@ -40,7 +40,7 @@ import { useSettingsStore, useWordsInUse } from '../../settings/store';
 import { colorWithOpacity } from '../../theme/palette';
 import type { SidebarAppearance } from '../../theme/sidebarAppearance';
 import { NoticeCard } from '../common/NoticeCard';
-import { NotLive, useAllAway } from './AwayMark';
+import { NotLive, useAllAway, useAwayValue } from './AwayMark';
 import ChatRow, { CHAT_ROW_HEIGHT, LIST_GAP, LIST_ICON, LIST_MARGIN, type ChatRowActions } from './ChatRow';
 import { ChiefPlaceholderRow } from './ChiefRow';
 import type { MenuAnchor } from './ContextMenu';
@@ -325,6 +325,7 @@ function HeaderRow({
   first = false,
   small = false,
   muted = false,
+  value,
   onToggle,
   onMenu,
   beside,
@@ -342,6 +343,7 @@ function HeaderRow({
   first?: boolean;
   small?: boolean;
   muted?: boolean;
+  value?: { text: string };
   onToggle: () => void;
   onMenu: () => void;
   beside?: ReactNode;
@@ -354,6 +356,7 @@ function HeaderRow({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={shownTitle}
+      accessibilityValue={value}
       accessibilityState={{ expanded: !collapsed }}
       onPress={onToggle}
       onLongPress={() => {
@@ -413,6 +416,7 @@ function ProjectHeader({
   // An open project's chats say it themselves.
   const computers = header.chatsOn ?? header.machineIds ?? [acting(machineId, header)[0]];
   const notLive = useAllAway(computers) && (header.collapsed || header.sessionCount === 0);
+  const awayValue = useAwayValue(computers[0], notLive);
   const lead = hideProjectIcons ? null : home ? (
     <FlowerGlyph size={LIST_ICON} color={ink.muted} />
   ) : header.isNoProject === true ? (
@@ -426,6 +430,7 @@ function ProjectHeader({
       title={title}
       lead={lead}
       muted={header.muted}
+      value={awayValue}
       collapsed={header.collapsed}
       containsActive={header.containsActive}
       counts={header}
