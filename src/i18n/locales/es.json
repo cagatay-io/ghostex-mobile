@@ -2849,6 +2849,7 @@
  "Reply-length check": "Comprobación de longitud de respuesta",
  "Replying, Stop and typing from this phone go through now.": "Responder, Detener y escribir desde este teléfono se aplican ahora.",
  "Replying, Stop and typing from this phone still wait for approval there each time.": "Responder, Detener y escribir desde este teléfono siguen esperando aprobación allí cada vez.",
+ "Report a Bug with AI": "Informar de un bug con IA",
  "Report text": "Texto del informe",
  "Report to": "Informar a",
  "Reports with details from an agent on a good model get fixed within 1 day and help Ghostex improve faster. What the agent gathers stays completely private until you edit and confirm the post.": "Los informes con detalles de un agente con un buen modelo se corrigen en 1 día y ayudan a Ghostex a mejorar más rápido. Lo que reúne el agente es totalmente privado hasta que editas y confirmas la publicación.",
@@ -5009,5 +5010,8 @@
  "list from {ago}": "lista de {ago}",
  "Your chats are safe and update when you're online again.": "Tus chats están a salvo y se actualizarán cuando vuelvas a tener conexión.",
  "{count} min ago": "hace {count} min",
- "No internet on this phone": "Sin internet en este teléfono"
+ "No internet on this phone": "Sin internet en este teléfono",
+ "Copy Path on {computer}": "Copiar ruta en {computer}",
+ "Copy path on {computer}": "Copiar ruta en {computer}",
+ "Copied path on {computer}": "Se copió la ruta en {computer}"
 }

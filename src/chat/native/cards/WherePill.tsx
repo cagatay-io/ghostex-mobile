@@ -48,7 +48,9 @@ import type { WherePill as WherePillState, WherePillButton } from '../../rust/do
 import type { UserAction } from '../../rust/actions';
 import { ComputerIconGlyph } from '../../../components/sessions/ComputerIconGlyph';
 import { FlowerGlyph } from '../../../components/sessions/icons';
+import { CopyPathCopy } from '../../../copy/copyPath';
 import { computerLook, useComputerIconsStore } from '../../../machines/computerIcons';
+import { machineNameById } from '../../../machines/store';
 import type { UnifiedChoiceMachine } from '../../../contract/unified/choices';
 import { chatMoveComputers, chatMoveProjects } from '../chatMove';
 import { useServerMachineId } from '../transcript/mentionedSession';
@@ -480,11 +482,15 @@ export function WhereSheet({
                 )}
                 {buttons.map((button) => {
                   const buttonDone = button.id !== 'openFolder' && copied === button.id;
+                  const label =
+                    button.id === 'copyPath' && chat !== null
+                      ? CopyPathCopy.button(machineNameById(chat.machineId))
+                      : button.label;
                   return (
                     <Pressable
                       key={button.id}
                       accessibilityRole="button"
-                      accessibilityLabel={buttonDone ? 'Copied' : button.label}
+                      accessibilityLabel={buttonDone ? 'Copied' : label}
                       onPress={() => press(button)}
                       hitSlop={4}
                       style={({ pressed }) => [styles.iconButton, pressed && styles.buttonPressed]}
