@@ -124,10 +124,10 @@ import { SavedPromptsSheet } from './composer/SavedPromptsSheet';
 import {
   onComposerInsert,
   openForkBranch,
-  openSessionTab,
   runCommandInTerminal,
   takeComposerInsert,
   takeLaunchDraft,
+  returnToInboxItem,
   takeChatVisit,
   takeSessionChatSearch,
   type ChatVisit,
@@ -142,6 +142,7 @@ import {
   useTranscriptTheme,
 } from './transcript';
 import { ForkFromMessageProvider, OpenAutopilotSettingsProvider } from './transcript/context';
+import { openWaitingCard } from './transcript/replyCardStore';
 import { SaveMarkdownDialog } from './transcript/SaveMarkdownDialog';
 import type { ToastKind } from '../../components/common/toastLook';
 import { extensionNotice } from './extensionNotice';
@@ -762,6 +763,7 @@ export default function NativeChatScreen({
     if (visit === null) return;
     if (visit.at !== null) chat.dispatch({ type: 'sentHistoryJump', messageId: '', timestamp: visit.at, mark: true });
     setWayBack(visit.back);
+    if (visit.card !== undefined) openWaitingCard(visit.card);
   }, [chat, machine.id, projectId, screenFocused, sessionId, visible]);
   const handledNote = useRef(openSessionNoteRequestId);
   useEffect(() => {
@@ -1173,7 +1175,7 @@ export default function NativeChatScreen({
                                         title: wayBack.title,
                                         onPress: () => {
                                           setWayBack(null);
-                                          void openSessionTab(machine, wayBack.sessionId, wayBack.projectId).catch(() =>
+                                          void returnToInboxItem(machine, wayBack).catch(() =>
                                             show('Open it from your chat list.', true, "Couldn't go back"),
                                           );
                                         },

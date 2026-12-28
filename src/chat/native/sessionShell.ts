@@ -85,8 +85,15 @@ export async function openSessionTab(
   useTerminalStore.getState().selectTab(sessionKey);
 }
 
-/** What an opened chat does once it is shown: where an Inbox item was sent in it, and the way back to the item. */
-export type ChatVisit = { at: number | null; back: { sessionId: string; projectId: string; key: string; title: string } | null };
+/**
+ * What an opened chat does once it is shown: where an Inbox item was sent in it, and the way back to
+ * the item; or, back in the chat that lists the item, the item's card (`card`, its row's key).
+ */
+export type ChatVisit = {
+  at: number | null;
+  back: { sessionId: string; projectId: string; key: string; title: string } | null;
+  card?: string;
+};
 const visits = new Map<string, ChatVisit>();
 const visitKey = (machineId: string, projectId: string, sessionId: string): string =>
   JSON.stringify([machineId, projectId, sessionId]);
@@ -94,6 +101,15 @@ const visitKey = (machineId: string, projectId: string, sessionId: string): stri
 /** Opens at `at` once it is shown (an item of the Inbox of every project). */
 export function setChatMoment(machineId: string, projectId: string, sessionId: string, at: number | null): void {
   if (at !== null) visits.set(visitKey(machineId, projectId, sessionId), { at, back: null });
+}
+
+/** The way back: the chat that lists the item, with the item's card open again. */
+export async function returnToInboxItem(
+  machine: MachineConnectionTarget,
+  back: NonNullable<ChatVisit['back']>,
+): Promise<void> {
+  visits.set(visitKey(machine.id, back.projectId, back.sessionId), { at: null, back: null, card: back.key });
+  await openSessionTab(machine, back.sessionId, back.projectId);
 }
 
 /** The chat's visit, once. */
