@@ -159,7 +159,6 @@ import { expandedGroupBackground, inkWash, sidebarInk } from '../components/sess
 import SessionSearchSheet, { type ProjectHistoryScope } from '../components/sessions/SessionSearchSheet';
 import { useProjectList, type ProjectListActions } from '../components/sessions/ProjectList';
 import { useLongPressHint } from '../components/sessions/longPressHint';
-import { titleProject } from '../components/sessions/projectListRows';
 import SpacesTitle, { ChatsLine } from '../components/sessions/SpacesTitle';
 import { useGbots } from './sessions-screen/use-gbots';
 import { useSearchTargets } from './sessions-screen/use-search-targets';
@@ -1054,11 +1053,9 @@ export default function SessionsScreen({ navigation }: Props) {
     return notice === null ? [] : [{ machineId: entry.id, notice }];
   });
   // The line speaks for every computer, merged list or computer tabs, and is the only thing about computers above the
-  // tabs (CDXC:RemoteMachines 2026-12-06 in sessions-screen/MachineNotice.tsx); one that can't be reached dims its
-  // chats instead, in the lists that keep them: not the Unified list, nor the one list with its Hide setting on.
-  const awayChatsShown =
-    selectedSummary?.separateByMachine === true || selectedSummary?.hideDisconnectedMachines !== true;
-  const shownNotices = useShownNotices(notices, awayChatsShown && !unified.on && !gbotsShown && !gxAir);
+  // tabs (CDXC:RemoteMachines 2026-12-06 in sessions-screen/MachineNotice.tsx); one that can't be reached only dims its
+  // chats.
+  const shownNotices = useShownNotices(notices);
   const phoneOffline = useAwayComputersStore((state) => state.phoneOffline);
   const statusLine = drawerStatusLine(machine === null ? null : machineDisplayLabel(machine));
   const tabsShown =
@@ -1828,16 +1825,16 @@ export default function SessionsScreen({ navigation }: Props) {
     pageTop === 'title' && classicList && machine !== null && spaceItems.length > 0 && headerPlacement.kind !== 'band';
   const projectList = useProjectList({
     blocks: visibleEntries.blocks,
-    openMachineId: machine?.id ?? null,
-    oneTitle: oneTitle && !autopilotOn,
     selectedSessionKey,
     appearance: sidebarAppearance,
     groupsOpacityPercent: sidebarGroupsOpacityPercent,
     summaryOf: (machineId) => inventoriesByMachineId[machineId]?.summary ?? null,
     voiceCallSessionKey,
     primaryAgent: resolvePrimaryAgent,
-    // The machine notice's line above the list says it.
-    hideStateCard: (machineId, item) => item.variant === 'failure' && machineById(machineId) !== null,
+    // The line above the list says it already; a computer it is silent about has no chat to dim here, so the card speaks.
+    hideStateCard: (machineId, item) =>
+      item.variant === 'failure' &&
+      (phoneOffline || shownNotices.some((entry) => entry.machineId === machineId && entry.notice.kind === 'failure')),
     actions: blockActions,
     tileColumns,
     hideProjectIcons: hideProjectIcons && !autopilotOn,
@@ -2163,7 +2160,6 @@ export default function SessionsScreen({ navigation }: Props) {
     autopilotStatus === null
       ? undefined
       : { shown: autopilotOn, counts: autopilotStatus, onPress: () => showAutopilot(!autopilotOn) };
-  const shownProject = oneTitle && !autopilotOn ? titleProject(visibleEntries.blocks) : null;
   const computersRead = machines.filter((entry) => inventoriesByMachineId[entry.id]?.summary != null).length;
   const projectsInSpace = (spaceId: string): string => {
     const names = new Map((listSummary?.projects ?? []).filter((project) => project.isHome !== true).map((project) => [project.projectId, project.name]));
@@ -2198,10 +2194,6 @@ export default function SessionsScreen({ navigation }: Props) {
             // The tile of the list that shows takes it away again, as the row's does.
             onSelect={(spaceId) => selectSpace(machine.id, spaceId)}
             onSpaceMenu={openSpaceMenu}
-            project={shownProject}
-            onProjectMenu={() => {
-              if (shownProject !== null) blockActions.projectMenu(shownProject.machineId, shownProject.header);
-            }}
             projectsIn={projectsInSpace}
             autopilot={autopilotTile}
             workspace={workspaceTile}
@@ -2782,6 +2774,7 @@ export default function SessionsScreen({ navigation }: Props) {
         setOverlay={setOverlay}
         sessionMenu={sessionMenu}
         onSessionMenuDismissed={onSessionMenuDismissed}
+        closeSessionMenuThen={closeSessionMenuThen}
         navigation={navigation}
         actions={actions}
         menus={menus}

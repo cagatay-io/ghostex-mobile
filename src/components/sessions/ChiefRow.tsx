@@ -9,9 +9,9 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { CHIEF_LABEL, chiefCounts, chiefHasDot as hasDot, type ChiefRowModel } from '../../contract/chief';
 import type { GhostexSession } from '../../contract/mobileSummary';
 import { SessionsMenuCopy } from '../../copy/sessionsMenu';
-import { AwayDim, AwayMark, useAway, useAwayValue } from './AwayMark';
-import { CHAT_ROW_HEIGHT, LIST_GAP, LIST_ICON, LIST_MARGIN } from './ChatRow';
 import { FlowerGlyph } from './icons';
+import { AwayDim, useAway, useAwayValue } from './AwayMark';
+import { CHAT_ROW_HEIGHT, LIST_ARROW, LIST_GAP, LIST_ICON, LIST_MARGIN } from './ChatRow';
 import { inkStyleSheets, inkWash, useSidebarInk } from './rows';
 import StatusDotStack from './StatusDotStack';
 
@@ -54,7 +54,6 @@ export default function ChiefRow({
             {CHIEF_LABEL}
           </Text>
           {session === null ? <Text style={styles.hint}>{SessionsMenuCopy.askAnything}</Text> : null}
-          <AwayMark machineId={row.machineId} size={16} />
           {counts !== null && hasDot(counts) ? <StatusDotStack {...counts} ringColor={ink.chipCard} /> : null}
         </Pressable>
       </AwayDim>
@@ -70,7 +69,9 @@ const chiefStyles = inkStyleSheets((ink) =>
       flexDirection: 'row',
       alignItems: 'center',
       minHeight: CHAT_ROW_HEIGHT,
-      paddingHorizontal: LIST_MARGIN,
+      // Its icon stands under the projects' icons, which have an arrow before them.
+      paddingLeft: LIST_MARGIN + LIST_ARROW + LIST_GAP,
+      paddingRight: LIST_MARGIN,
       gap: LIST_GAP,
     },
     pressed: { backgroundColor: inkWash(ink, 0.06) },

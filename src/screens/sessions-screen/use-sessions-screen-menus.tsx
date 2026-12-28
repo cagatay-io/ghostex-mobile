@@ -1172,7 +1172,7 @@ export function useSessionsScreenMenus({
       view.openedLabel === null && notes.length > 0
         ? [...notes, { kind: 'separator' as const, key: 'program-status-sep' }, ...view.items]
         : view.items;
-    // What a chat's one-line row has no room for (components/sessions/ChatRow.tsx): where it lives.
+    // What a chat's one-line row has no room for (components/sessions/ChatRow.tsx): its project, beside its computer above.
     const { session, projectTitle, threadProject, worktree } = ctx.item;
     const place = [threadProject || projectTitle, worktree, session.cloudBox?.boxName ?? session.agentbox?.boxName];
     return { subtitle: view.openedLabel ?? place.filter(Boolean).join(' · '), items };

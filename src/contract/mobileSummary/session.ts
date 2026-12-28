@@ -442,7 +442,8 @@ export type GhostexMobileSummary = {
   sessionLinkOpenTarget?: 'embedded' | 'external';
   /**
    * The computer's Settings > Session Cards > Session links in the sidebar
-   * (`always`, `selected`, `badge`, `open` or `off`; `badge` when absent).
+   * (`always`, `selected`, `badge`, `open`, `openBadge` or `off`). Absent from a computer older
+   * than 2026-12-28 that shows Badge.
    */
   sidebarSessionLinks?: string;
   /** The computer's Advanced > Dim sleeping sessions: a sleeping row fades to half strength. Off when absent. */
