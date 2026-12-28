@@ -104,6 +104,8 @@ export type UnifiedSessionInput = {
   remoteThreads?: Array<{ globalRef: string; threadState: string; isSubworker?: true; startedByCoordinator?: true }>;
   createdMs: number | null;
   lastInteractionMs: number | null;
+  /** What a wait is counted from in Active projects, beside its last activity (src/spaces/activeProjects.ts). */
+  waitingSinceMs?: number | null;
   workingStartedMs: number | null;
   snoozedUntilMs: number | null;
   /** gxserver's `sidebarOrder`: where a pinned session was dragged to; absent when it has none. */
