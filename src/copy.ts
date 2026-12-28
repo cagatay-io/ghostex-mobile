@@ -2139,6 +2139,14 @@ export const AccountsCopy = localized({
   chooseAgentTitle: 'Choose your agent',
   provider: { claude: 'Claude', codex: 'Codex' },
   usageOnlyHeading: 'One account per computer',
+  /** Every account that waits for a sign-in, above the lists. */
+  needsYou: 'Needs you',
+  pause: 'Pause',
+  resume: 'Resume',
+  /** The row at the end of the page, and the page behind it. */
+  readsTitle: 'What Ghostex reads',
+  readsDescription: 'Your sign-ins, and chats from outside Ghostex',
+  accountsOff: 'Saved accounts are off. You can change that in What Ghostex reads.',
   reconnectOnComputer: (computer: string) => `Sign in again in Ghostex on ${computer}.`,
   /** The foot of the list (AddAccountFoot): one Add account button, as Settings › Accounts on the computer. */
   addAccountButton: '+ Add account',

@@ -690,13 +690,13 @@ export function AccountsBody({
     </Pressable>
   );
   const pendingChange = useRef(false);
-  const change = async (choice: Preference) => {
-    if (!onPreference || !selected || pendingChange.current) return;
+  const change = async (choice: Preference, account = selected) => {
+    if (!onPreference || !account || pendingChange.current) return;
     pendingChange.current = true;
     setSaving(true);
     setIssue(null);
     try {
-      const reason = await onPreference(selected, choice);
+      const reason = await onPreference(account, choice);
       setIssue(reason);
       if (!reason && choice === 'remove') {
         setRemove(false);
@@ -719,21 +719,13 @@ export function AccountsBody({
       <View style={privacy ? styles.foot : styles.hidden}>
         {button('Back to accounts', () => setPrivacy(false))}
         <Text style={styles.computerTitle} accessibilityRole="header">
-          Privacy
+          {AccountsCopy.readsTitle}
         </Text>
         {agentReads}
         <Text style={styles.paragraph}>Each computer keeps its logins. A new computer still needs a sign-in.</Text>
       </View>
       {!privacy ? (
         <>
-          {!focus && !selected && agentReads ? (
-            <View style={styles.toolbar}>
-              <Text style={styles.computerTitle} accessibilityRole="header">
-                Accounts
-              </Text>
-              {button('Privacy', () => setPrivacy(true))}
-            </View>
-          ) : null}
           {!selected && !focus ? (
             <Pressable
               accessibilityRole="button"
@@ -753,7 +745,7 @@ export function AccountsBody({
             </Pressable>
           ) : null}
           {signInsDenied && !focus ? (
-            <Text style={styles.paragraph}>Saved accounts are off. You can change access in Privacy.</Text>
+            <Text style={styles.paragraph}>{AccountsCopy.accountsOff}</Text>
           ) : null}
           {reading.kind === 'unreachable' ? (
             <NoticeCard
@@ -926,7 +918,13 @@ export function AccountsBody({
           ) : null}
           {reading.kind === 'accounts' && !focus && !selected ? (
             <AccountsListSection
-              onManage={setManagedId}
+              onManage={(id) => {
+                setIssue(null);
+                setManagedId(id);
+              }}
+              onPause={onPreference ? (account) => void change('pause', account) : undefined}
+              saving={saving}
+              issue={issue}
               signInsDenied={signInsDenied}
               accounts={reading.accounts}
               computer={computer}
@@ -938,6 +936,19 @@ export function AccountsBody({
             />
           ) : null}
 
+          {!focus && !selected && agentReads ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setPrivacy(true)}
+              style={({ pressed }) => [styles.computer, pressed && styles.pressed]}
+            >
+              <View style={styles.computerText}>
+                <Text style={styles.strong}>{AccountsCopy.readsTitle}</Text>
+                <Text style={styles.paragraph}>{AccountsCopy.readsDescription}</Text>
+              </View>
+              <Chevron />
+            </Pressable>
+          ) : null}
           {!focus && !selected && !signInsDenied && onOpenCliProxy !== undefined ? (
             <Pressable
               accessibilityRole="button"
@@ -969,8 +980,19 @@ function broadcastDefaultLabel(accounts: readonly ManagedAccount[], label: strin
   return label.startsWith('Auto while ') ? `Auto while ${slot} is paused` : slot;
 }
 
+/**
+ * CDXC:Settings 2026-12-28 DECISION:
+ * User, on the Accounts page's drawings (layout A, "One group" for the accounts that need a sign-in): "make it able to
+ * disable an acc to hide it from the top there bring it bottom of it's own part of the list". Every account whose
+ * sign-in is missing stands in Needs you, above the lists, with Pause beside its sign-in; a paused one is last in its
+ * agent's list, with Resume.
+ * SEE-ALSO: apps/desktop/src/app/window/settings_modal/tabs/accounts/rows.rs in Ghostex.
+ */
 function AccountsListSection({
   onManage,
+  onPause,
+  saving,
+  issue,
   signInsDenied,
   accounts,
   computer,
@@ -981,6 +1003,11 @@ function AccountsListSection({
   onAdd,
 }: {
   onManage: (id: string) => void;
+  /** Pauses the account, or resumes a paused one. */
+  onPause?: (account: ManagedAccount) => void;
+  saving: boolean;
+  /** Why the last Pause or Resume didn't go through. */
+  issue: string | null;
   signInsDenied: boolean;
   accounts: readonly ManagedAccount[];
   computer: string;
@@ -995,47 +1022,60 @@ function AccountsListSection({
   const managedAccounts = signInsDenied ? [] : accounts.filter((account) => !account.usageOnly);
   const broadcastMode = useBroadcastMode();
   const usageOnlyAccounts = accounts.filter((account) => account.usageOnly);
+  const waits = (account: ManagedAccount) => account.needsSignIn && !account.signInIgnored;
+  const needsYou = [...managedAccounts, ...usageOnlyAccounts].filter(waits);
+  // Broadcast mode names an account by its place among its agent's accounts, wherever its row stands.
+  const slotOf = (account: ManagedAccount) =>
+    (account.usageOnly ? usageOnlyAccounts : managedAccounts.filter((a) => a.provider === account.provider)).indexOf(
+      account,
+    );
+  const row = (account: ManagedAccount) => (
+    <AccountRow
+      key={`${account.provider}:${account.id}`}
+      account={account}
+      slotIndex={slotOf(account)}
+      computer={computer}
+      busy={signingIn || saving}
+      onManage={() => onManage(account.id)}
+      onPause={onPause && (account.disabled || waits(account)) ? () => onPause(account) : undefined}
+      onReconnect={!account.usageOnly || account.signInFromPhone ? () => onReconnect(account) : null}
+    />
+  );
   return (
     <>
+      {needsYou.length > 0 ? (
+        <View style={styles.foot}>
+          <Text style={styles.sectionHeading} accessibilityRole="header">
+            {AccountsCopy.needsYou}
+          </Text>
+          {needsYou.map(row)}
+        </View>
+      ) : null}
+      {issue !== null ? (
+        <Text style={styles.paragraph}>
+          <Masked text={issue} />
+        </Text>
+      ) : null}
       {ACCOUNT_PROVIDERS.map((provider) => {
-        const rows = managedAccounts.filter((a) => a.provider === provider);
+        const all = managedAccounts.filter((a) => a.provider === provider);
+        const rows = all.filter((a) => !waits(a));
         if (!rows.length) return null;
         return (
           <View style={styles.foot} key={provider}>
             <Text style={styles.sectionHeading} accessibilityRole="header">
               {AccountsCopy.provider[provider]} · New chats ·{' '}
-              {broadcastMode ? broadcastDefaultLabel(rows, rows[0]?.defaultLabel ?? 'Auto') : (rows[0]?.defaultLabel ?? 'Auto')}
+              {broadcastMode ? broadcastDefaultLabel(all, all[0]?.defaultLabel ?? 'Auto') : (all[0]?.defaultLabel ?? 'Auto')}
             </Text>
-            {rows.map((account, index) => (
-              <AccountRow
-                key={account.id}
-                account={account}
-                slotIndex={index}
-                computer={computer}
-                busy={signingIn}
-                onManage={() => onManage(account.id)}
-                onReconnect={() => onReconnect(account)}
-              />
-            ))}
+            {rows.map(row)}
           </View>
         );
       })}
-      {usageOnlyAccounts.length > 0 ? (
+      {usageOnlyAccounts.some((account) => !waits(account)) ? (
         <>
           <Text style={styles.sectionHeading} accessibilityRole="header">
             {AccountsCopy.usageOnlyHeading}
           </Text>
-          {usageOnlyAccounts.map((account, index) => (
-            <AccountRow
-              key={`${account.provider}:${account.id}`}
-              account={account}
-              slotIndex={index}
-              computer={computer}
-              busy={signingIn}
-              onManage={() => onManage(account.id)}
-              onReconnect={account.signInFromPhone ? () => onReconnect(account) : null}
-            />
-          ))}
+          {usageOnlyAccounts.filter((account) => !waits(account)).map(row)}
         </>
       ) : null}
       <AddAccountFoot
@@ -1194,6 +1234,7 @@ function AddAccountFoot({
 
 function AccountRow({
   onManage,
+  onPause,
   account,
   slotIndex,
   computer,
@@ -1201,6 +1242,8 @@ function AccountRow({
   onReconnect,
 }: {
   onManage?: () => void;
+  /** Pause beside a missing sign-in, Resume on a paused account. */
+  onPause?: () => void;
   account: ManagedAccount;
   slotIndex: number;
   computer: string;
@@ -1253,7 +1296,9 @@ function AccountRow({
   const signInState =
     account.disabled || !account.needsSignIn
       ? null
-      : !account.usageOnly
+      : account.signInIgnored
+        ? UsageCopy.notUsedOn(computer)
+        : !account.usageOnly
         ? AccountsCopy.needsSignIn
         : account.signInFromPhone
           ? AccountsCopy.signedOutOn(computer)
@@ -1294,6 +1339,21 @@ function AccountRow({
                   style={({ pressed }) => [styles.signInButton, pressed && styles.primaryPressed, busy && styles.dim]}
                 >
                   <Text style={styles.primaryLabel}>{signInLabel}</Text>
+                </Pressable>
+              ) : null}
+              {onPause ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${account.disabled ? AccountsCopy.resume : AccountsCopy.pause} ${displayName}`}
+                  disabled={busy}
+                  onPress={onPause}
+                  style={({ pressed }) => [
+                    styles.neutralButton,
+                    pressed && styles.neutralPressed,
+                    busy && styles.dim,
+                  ]}
+                >
+                  <Text style={styles.neutralLabel}>{account.disabled ? AccountsCopy.resume : AccountsCopy.pause}</Text>
                 </Pressable>
               ) : null}
               {onManage ? (
