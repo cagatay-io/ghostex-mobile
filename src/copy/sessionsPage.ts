@@ -7,8 +7,6 @@ const fill = (sentence: string, values: Readonly<Record<string, string | number>
   t(sentence).replace(/\{(\w+)\}/g, (whole, key: string) => String(values[key] ?? whole));
 
 export const SessionsPageCopy = localized({
-  /** The mark of a chat that runs on another computer than its project's other chats, for screen readers. */
-  onComputer: (computer: string) => fill('On {computer}', { computer }),
   /** The bottom bar's words, short enough for five buttons side by side; Usage is `PanesCopy.usageType`. */
   barVoice: 'Voice',
   barSearch: 'Search',

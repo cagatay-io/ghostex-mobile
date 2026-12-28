@@ -29,6 +29,7 @@ import {
 } from '../../../contract/mobileSummary';
 import { gitHostTerms, resolveGitHostProvider } from '../../../contract/gitProvider';
 import { isIndefinite } from '../../../contract/unified/snooze';
+import { showsCardPullRequest, type SessionLinksDisplay } from '../../../chat/native/sessionLinks';
 import { SessionCopy } from '../../../copy';
 import { t } from '../../../i18n';
 import { SidebarPalette } from '../../../theme/palette';
@@ -290,6 +291,8 @@ export type UnifiedCardProps = {
   swipeActions: readonly UnifiedSwipeAction[];
   /** Under its project's header, which names the project. */
   inGroup?: boolean;
+  /** The computer's "Session links in the sidebar". */
+  linksDisplay?: SessionLinksDisplay;
   /** The hat's chevron on a card with threads under it: folds or unfolds them (contract/unified/tree.ts). */
   onToggleCrew?: (key: string) => void;
 };
@@ -337,6 +340,7 @@ export const UnifiedCard = memo(function UnifiedCard({
   onSleep,
   swipeActions,
   inGroup = false,
+  linksDisplay = 'badge',
   onToggleCrew = () => {},
 }: UnifiedCardProps) {
   const cardRef = useRef<ViewInstance | null>(null);
@@ -364,7 +368,10 @@ export const UnifiedCard = memo(function UnifiedCard({
   const computerIcon = useSessionComputerIcon(row.machine);
   const title = session.displayTitle.length > 0 ? session.displayTitle : SessionCopy.fallbackTitle;
   const branch = session.gitBranch !== undefined && session.gitBranch.length > 0 ? session.gitBranch : (session.work?.branch ?? '');
-  const prNumber = session.linksHidden ? null : (session.work?.pullRequestNumber ?? null);
+  const prNumber =
+    session.linksHidden || !showsCardPullRequest(linksDisplay, session.work?.pullRequestState)
+      ? null
+      : (session.work?.pullRequestNumber ?? null);
   const prPrefix = gitHostTerms(
     resolveGitHostProvider({
       provider: session.work?.pullRequestProvider,
