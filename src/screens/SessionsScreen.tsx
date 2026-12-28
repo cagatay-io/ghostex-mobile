@@ -113,6 +113,7 @@ import MachineTabs, {
   type MachineTabStripItem,
 } from '../components/sessions/MachineTabs';
 import SpaceSwipe from '../components/sessions/SpaceSwipe';
+import SpaceSwipeLine, { useSpaceSwipeTarget } from '../components/sessions/SpaceSwipeLine';
 import SpaceTabs, { SPACE_CHIP_HEIGHT, spaceMenuIcon, spaceRowOrder } from '../components/sessions/SpaceTabs';
 import { useExtensionPanels } from '../extensions/useExtensionPanels';
 import ChiefRow, { CHIEF_LABEL, CHIEF_NAME } from '../components/sessions/ChiefRow';
@@ -273,6 +274,8 @@ import { sessionTagsOnIn } from '../sessions/sessionTagsSwitch';
 
 const NO_ENTRIES: DrawerBlock[] = [];
 type Props = NativeStackScreenProps<RootStackParamList, 'Sessions'>;
+
+const NO_SPACES: readonly string[] = [];
 
 /** What Main Hub is, at the top of its menus (the desktop's hover card). */
 const MAIN_HUB_NOTES: ContextMenuItem[] = [
@@ -640,11 +643,9 @@ export default function SessionsScreen({ navigation }: Props) {
   }, [machine, machines, machineSpaces, listSummary, selectedSummary, spaceInventories, selectedWorkspaceId, workspaceIdOf]);
   const spaceItems = useMemo(() => spaceRowItems(machineSpaces, spaceProjectIcons), [machineSpaces, spaceProjectIcons]);
   const hideProjectIcons = followsFirstProject(listSummary, selectedSpaceId);
-  /** The Space row's ids in its order, for the list's swipe between Spaces. */
-  const spaceSwipeOrder = useMemo(
-    () => spaceRowOrder(spaceItems, activeProjects).map((item) => item.spaceId),
-    [spaceItems, activeProjects],
-  );
+  /** The Space row in its order, for the list's swipe between Spaces. */
+  const spaceRow = useMemo(() => spaceRowOrder(spaceItems, activeProjects), [spaceItems, activeProjects]);
+  const spaceSwipeOrder = useMemo(() => spaceRow.map((item) => item.spaceId), [spaceRow]);
   /**
    * Where a project's agent pick is remembered and which pick it starts (./agentChoice.ts): the
    * computer's "Remember the agent you pick", the project (a worktree counts as its parent) and the
@@ -1862,7 +1863,14 @@ export default function SessionsScreen({ navigation }: Props) {
   const safeBottom = useSafeAreaInsets().bottom;
   const aboveBottomBar = useAboveBottomBar();
   const listAreaBottom = useMemo(() => ({ marginBottom: listEnd - 12 }), [listEnd]);
-  const listBottom = useMemo(() => ({ paddingBottom: BOTTOM_BAR_OVER_LIST + 24 + inboxLineHeight }), [inboxLineHeight]);
+  // Only where the Space row or title shows above the list: the classic list of a computer with Spaces.
+  const spacesSwipe = classicList && machine !== null && spaceItems.length > 0;
+  const swipeTarget = useSpaceSwipeTarget(spacesSwipe ? spaceSwipeOrder : NO_SPACES, selectedSpaceId);
+  // While the line about the swipe stands under the list, the list ends above it instead of behind the bars.
+  const listBottom = useMemo(
+    () => ({ paddingBottom: swipeTarget === null ? BOTTOM_BAR_OVER_LIST + 24 + inboxLineHeight : 12 }),
+    [inboxLineHeight, swipeTarget === null],
+  );
   // Gx Air has no bar: its list runs to the screen's bottom edge.
   const airListBottom = useMemo(() => ({ paddingBottom: safeBottom + 24 }), [safeBottom]);
   // The app menu stays at its More options button while it is open, wherever that moves.
@@ -2191,7 +2199,7 @@ export default function SessionsScreen({ navigation }: Props) {
         <View style={{ overflow: 'hidden' }}>
           {hasScreenArt ? null : <HeaderBackdrop baseColor={sidebarAppearance.background} />}
           <SpacesTitle
-            spaces={spaceRowOrder(spaceItems, activeProjects)}
+            spaces={spaceRow}
             selectedSpaceId={selectedSpaceId}
             countsBySpaceId={spaceCounts}
             // The tile of the list that shows takes it away again, as the row's does.
@@ -2525,10 +2533,7 @@ export default function SessionsScreen({ navigation }: Props) {
         onSelect={(spaceId) => {
           if (machine !== null) selectSpace(machine.id, spaceId);
         }}
-        // Only where the Space row shows above the list: the classic list of a computer with Spaces.
-        enabled={
-          machine !== null && !extensionPanels.active && !gbotsShown && !gxAir && !unified.on && spaceItems.length > 0
-        }
+        enabled={spacesSwipe}
         style={[styles.listArea, gxAir ? styles.airListArea : listAreaBottom]}
         onLayout={(event) => setListWidth(event.nativeEvent.layout.width)}
       >
@@ -2616,6 +2621,14 @@ export default function SessionsScreen({ navigation }: Props) {
             }}
           />
         )}
+        {swipeTarget !== null && machine !== null ? (
+          <SpaceSwipeLine
+            target={swipeTarget}
+            name={spaceRow.find((space) => space.spaceId === swipeTarget.spaceId)?.name ?? ''}
+            bottom={BOTTOM_BAR_OVER_LIST + 8 + inboxLineHeight}
+            onGo={() => selectSpace(machine.id, swipeTarget.spaceId)}
+          />
+        ) : null}
         <NoticeToast notice={notice} active={isFocused} />
       </SpaceSwipe>
       {inboxLine}
