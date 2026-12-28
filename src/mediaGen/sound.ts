@@ -94,6 +94,7 @@ export function estimateSoundUsd(facts: SoundFacts, wish: SoundWish, text: strin
 /** Cents where they say enough, more digits where they don't. */
 export function usdWords(usd: number): string {
   if (usd <= 0) return '$0.00';
-  if (usd < 0.001) return 'under $0.001';
+  // Said after "about", so a smaller price is rounded up.
+  if (usd < 0.001) return '$0.001';
   return `$${usd.toFixed(usd < 0.1 ? 3 : 2)}`;
 }
