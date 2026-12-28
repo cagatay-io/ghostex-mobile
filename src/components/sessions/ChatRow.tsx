@@ -341,7 +341,7 @@ function ChatRow(props: ChatRowProps) {
           style={[styles.pill, { backgroundColor: ink.chipCard }]}
         >
           <ChipGlyph glyph="merged" color={SidebarPalette.WORK_MERGED} size={14} />
-          {prNumber !== null ? (
+          {prNumber !== null && props.linksDisplay !== 'off' ? (
             <Text style={[styles.small, { color: SidebarPalette.WORK_MERGED }]}>
               {`${gitHostTerms(provider).numberPrefix}${prNumber}`}
             </Text>

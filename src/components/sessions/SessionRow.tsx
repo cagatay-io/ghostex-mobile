@@ -913,7 +913,8 @@ export default function SessionRow({
                     style={({ pressed }) => [styles.mergeBadge, pressed ? styles.mergeBadgePressed : null]}
                   >
                     <ChipGlyph glyph="merged" color={mergeBadgeColor} size={ds(12)} />
-                    {prNumber !== null ? (
+                    {/* With links off the offer keeps its mark, without the number (desktop work_chips.rs). */}
+                    {prNumber !== null && sessionLinksDisplay !== 'off' ? (
                       <Text style={[styles.linksBadgeText, { color: mergeBadgeColor }]}>
                         {`${prTerms.numberPrefix}${prNumber}`}
                       </Text>

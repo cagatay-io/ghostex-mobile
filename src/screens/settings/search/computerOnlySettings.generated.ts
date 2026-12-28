@@ -158,7 +158,7 @@ export const COMPUTER_ONLY_SETTINGS: readonly ComputerOnlySetting[] = [
   {"key":"embeddedBrowser","title":"Embedded browser","page":"Browser Use","tab":"browserUse","words":[]},
   {"key":"cuaDriver","title":"Fast Computer Use","page":"Computer Use","tab":"computerUse","words":[]},
   {"key":"spaceo","title":"SpaceO","page":"Computer Use","tab":"computerUse","system":"macOS","words":[]},
-  {"key":"computerUsePermissions","title":"macOS permissions","page":"Computer Use","tab":"computerUse","system":"macOS","words":[]},
+  {"key":"computerUsePermissions","title":"Permissions","page":"Computer Use","tab":"computerUse","system":"macOS","words":[]},
   {"key":"grokBotHidden","title":"Turn off Grok Bot Integration","page":"Grok Bot","tab":"grokBot","words":["grok bot","xai","phone bot","webhook"]},
   {"key":"grokBotDesktopApp","title":"Grok Bot desktop app","page":"Grok Bot","tab":"grokBot","words":[]},
   {"key":"grokBotMakeBot","title":"Add the Ghostex bot","page":"Grok Bot","tab":"grokBot","words":[]},
