@@ -34,6 +34,7 @@ import {
   approvalSigningPayload,
   checkExecutorServerPin,
   EXECUTOR_APPROVER_PRESENCES,
+  executorApprovalErrorMessage,
   executorSetupPayload,
   isExecutorSetup,
   MESH_CHANGE,
@@ -331,10 +332,13 @@ async function approveExecutorSetup(machine: MachineConnectionTarget, request: A
     throw new Error('This request changed or is no longer waiting. Review the current request before approving.');
   }
   const payload = executorSetupPayload(status.serverId, request);
-  await saveExecutorPin(pinned, machine.id, status.serverId);
   const signature = await confirmHere(payload, request.summary);
+  await saveExecutorPin(pinned, machine.id, status.serverId);
   const error = failed(await rpc(machine, 'approveApprovalRequest', { id: request.id, signature }));
-  if (error !== null) throw error;
+  if (error !== null) {
+    const rewritten = executorApprovalErrorMessage(error.message);
+    throw rewritten === error.message ? error : new Error(rewritten);
+  }
 }
 
 /** Signs `request` after the system prompt and approves it on `machine`; `choice` is one of its other ways to say yes. */

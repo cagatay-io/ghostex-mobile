@@ -8,6 +8,7 @@ import {
   approvalSigningPayload,
   checkExecutorServerPin,
   EXECUTOR_APPROVER_PRESENCES,
+  executorApprovalErrorMessage,
   executorSetupPayload,
   INSTALL_EXECUTOR,
   isExecutorSetup,
@@ -159,5 +160,16 @@ describe('checkExecutorServerPin and presence allowlist', () => {
     expect(EXECUTOR_APPROVER_PRESENCES.has('none')).toBe(false);
     expect(EXECUTOR_APPROVER_PRESENCES.has('noPrompt')).toBe(false);
     expect(EXECUTOR_APPROVER_PRESENCES.has('other')).toBe(false);
+  });
+
+  test('rewrites pre-#3038 legacy refusal into clear guidance and preserves other messages', () => {
+    expect(
+      executorApprovalErrorMessage(
+        "Approve this Executor change in an updated Ghostex app on an owner computer, with your device lock. The phone can't approve it yet.",
+      ),
+    ).toBe(
+      'Update Ghostex on this computer to approve Executor changes from your phone. You can still approve on an owner computer.',
+    );
+    expect(executorApprovalErrorMessage('This request expired.')).toBe('This request expired.');
   });
 });

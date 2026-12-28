@@ -171,3 +171,15 @@ export function checkExecutorServerPin(
   }
   return null;
 }
+
+/**
+ * Turns a pre-#3038 computer's legacy `"The phone can't approve it yet."` refusal into clear
+ * next-step guidance (e.g. a mesh-paired phone on a 14.3.0 computer without `approver_key_id`
+ * backfill). Any other server message passes through unchanged.
+ */
+export function executorApprovalErrorMessage(message: string): string {
+  if (message.includes("The phone can't approve it yet")) {
+    return 'Update Ghostex on this computer to approve Executor changes from your phone. You can still approve on an owner computer.';
+  }
+  return message;
+}
