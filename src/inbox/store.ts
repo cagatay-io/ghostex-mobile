@@ -19,6 +19,7 @@ import { clearToast, showToast } from '../components/common/appToast';
 import { NOTICE_WITH_BUTTON_MS } from '../components/common/NoticeToast';
 import { InboxCopy } from '../copy';
 import { useInventoryStore } from '../inventory/store';
+import { computersOnce } from '../machines/computersInUse';
 import { enabledMachines, machineDisplayLabel, useMachinesStore } from '../machines/store';
 import { approvalWaitFor } from '../notifications/approvals';
 import { useAttentionFeedStore } from '../notifications/feedStore';
@@ -437,12 +438,19 @@ export async function takeBackInboxAnswer(
   machineId: string,
   item: InboxItem | InboxSnoozed,
   answerId: string,
+  /** What was written, when it was a reply: its box has it again. */
+  reply?: string,
 ): Promise<void> {
   const key = keyOf(machineId, item);
   takenBack.add(answerId);
   comesBack(key);
   const answer = await keepChanging(machineId, { op: 'undo', answerId }, () => true);
-  if (answer.ok) return;
+  if (answer.ok) {
+    // Now that the list has its item again: words for one it lacks are let go. Unless it was answered again meanwhile.
+    if (reply !== undefined && useInboxStore.getState().gone[key] === undefined)
+      useInboxStore.setState((state) => ({ notSent: { ...state.notSent, [key]: { line: '', unsent: reply } } }));
+    return;
+  }
   void refreshInbox(machineId);
   showToast(answer.message || InboxCopy.unreachable, { error: true, title: InboxCopy.tooLate });
 }
@@ -569,7 +577,7 @@ function joinedNow(
   feeds: ReturnType<typeof useAttentionFeedStore.getState>['feeds'],
 ): InboxList {
   return joinedInbox(
-    enabledMachines({ machines }).map((machine) => {
+    computersOnce(machines, inventories).map((machine) => {
       const summary = inventories[machine.id]?.summary;
       return {
         machineId: machine.id,

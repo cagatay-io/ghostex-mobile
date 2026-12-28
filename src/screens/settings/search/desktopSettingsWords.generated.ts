@@ -765,6 +765,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "subtitle": "Lets agents see, click and type in your apps. macOS lists it as Cua Driver. Shown once Fast Computer Use is installed.",
     "options": [],
     "keywords": [
+      "macos permissions",
+      "mac permissions",
       "screen recording",
       "screen & system audio recording",
       "accessibility",
@@ -778,6 +780,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "subtitle": "Optional. Lets agents open any folder without macOS asking each time (Full Disk Access). It includes Mail and Messages.",
     "options": [],
     "keywords": [
+      "macos permissions",
+      "mac permissions",
       "full disk access",
       "files and folders",
       "tcc"
@@ -788,6 +792,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "subtitle": "Lets Freefall see your screen, click and type when you ask it to. macOS lists it as Ghostex. Shown while Freefall is on in Extensions.",
     "options": [],
     "keywords": [
+      "macos permissions",
+      "mac permissions",
       "screen recording",
       "screen & system audio recording",
       "accessibility",
@@ -801,6 +807,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "subtitle": "Lets Dictation and Voice Agent hear you.",
     "options": [],
     "keywords": [
+      "macos permissions",
+      "mac permissions",
       "mic",
       "privacy & security",
       "tcc"
@@ -817,6 +825,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "subtitle": "Lets you see and use this Mac from your other devices. macOS lists it as GhostexScreen, apart from Ghostex. Shown while Remote screen is on.",
     "options": [],
     "keywords": [
+      "macos permissions",
+      "mac permissions",
       "screen recording",
       "screen & system audio recording",
       "accessibility",
@@ -830,6 +840,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "subtitle": "Lets Capture, and agents that look at this screen, take pictures of it. macOS lists it as Ghostex under Screen & System Audio Recording. Press Allow and follow the window beside System Settings.",
     "options": [],
     "keywords": [
+      "macos permissions",
+      "mac permissions",
       "screen recording",
       "screen & system audio recording",
       "screen capture",
@@ -842,6 +854,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "subtitle": "Lets agents use apps on a screen of their own. macOS lists it as spaceo. Shown once SpaceO is installed.",
     "options": [],
     "keywords": [
+      "macos permissions",
+      "mac permissions",
       "screen recording",
       "screen & system audio recording",
       "accessibility",
@@ -855,6 +869,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "subtitle": "Lets your agents come back by themselves after a restart. macOS lists it under Login Items & Extensions.",
     "options": [],
     "keywords": [
+      "macos permissions",
+      "mac permissions",
       "login items",
       "background items",
       "launch at login"

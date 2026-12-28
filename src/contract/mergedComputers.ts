@@ -218,8 +218,14 @@ export function mergeComputers(computers: readonly MergeComputer[]): MergedCompu
   }
 
   const sessions: GhostexSession[] = [];
+  // Whatever leads to it, a chat is listed once: its ref names its computer, project and chat (machines/sameServer.ts).
+  const listed = new Set<string>();
   computers.forEach(({ machineId, summary }, machineIndex) => {
     for (const session of summary.sessions) {
+      if (session.globalRef.length > 0) {
+        if (listed.has(session.globalRef)) continue;
+        listed.add(session.globalRef);
+      }
       const copy =
         machineIndex === 0
           ? session

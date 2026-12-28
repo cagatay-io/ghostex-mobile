@@ -89,7 +89,7 @@ export function ConnectorsComputerButton() {
   return <SettingsComputerButton {...useConnectorsComputer()} />;
 }
 
-/** Settings › macOS Permissions' button: only the Macs with a list. */
+/** Settings › Permissions' button: only the Macs with a list. */
 export function MacPermissionsComputerButton() {
   return <SettingsComputerButton {...useMacPermissionsComputer()} />;
 }

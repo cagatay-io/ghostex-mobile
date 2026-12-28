@@ -358,7 +358,7 @@ export function WorkDock({
   onAskSettled?: (title: string) => void;
   /** Shows the chat's toast with Undo after Clear Inbox or the Statuses' Mark all read (gx-chat-core
    * `workDock.undoToast`): its words, how long it stays and what Undo runs. */
-  onUndoToast?: (message: string, durationMs: number, undo: () => void, detail: string) => void;
+  onUndoToast?: (message: string, durationMs: number, undo: () => void, detail: string, key: string) => void;
   projectId?: string;
   sessionId?: string;
   /** The chat box has the caret with the keyboard up, or a text past three lines: the dock folds to its bar until a tap opens it. */
@@ -642,6 +642,8 @@ export function WorkDock({
         reopenReply(command);
       },
       str(undoToast, 'detail'),
+      // After an Undo the one before it is offered again, whose toast can still be up.
+      ['undo', projectId, sessionId, String(undoId)].join('\n'),
     );
     // Only a new press matters, not each new document.
     // eslint-disable-next-line react-hooks/exhaustive-deps

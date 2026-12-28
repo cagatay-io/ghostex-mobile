@@ -8,6 +8,7 @@
 import type { ChatKnownSession } from './core-types';
 import { isCoordinatorWorker, type GhostexMobileSummary } from '../../contract/mobileSummary/session';
 import { useInventoryStore, type MachineInventory } from '../../inventory/store';
+import { doubledEntries } from '../../machines/computersInUse';
 import { machineDisplayLabel, useMachinesStore, type MachineRecord } from '../../machines/store';
 
 type MachineDirectoryStamp = { summary: GhostexMobileSummary | null; offline: boolean };
@@ -51,7 +52,9 @@ export function currentSessionDirectory(): ChatKnownSession[] {
   const machines = useMachinesStore.getState().machines;
   // Shared across every warm chat's subscriber: the first computes once, the rest hit O(1).
   if (inventories === lastInventories && machines === lastMachines) return cachedSessions;
-  const entries = Object.entries(inventories);
+  // A computer saved twice, or its hidden extra entry, offers its chats once.
+  const doubles = doubledEntries();
+  const entries = Object.entries(inventories).filter(([id]) => !doubles.has(id));
   // A `loadedAt` heartbeat or `refreshing` toggle leaves every computer's summary and offline bit unchanged.
   if (machines === lastMachines && entries.length === lastStamps.size) {
     let unchanged = true;
