@@ -2444,7 +2444,16 @@ export const SendToClaudeCopy = localized({
 } as const);
 
 /** The Inbox of every project: its row on the Sessions screen and the page it opens (`inbox/`). */
+/** Someone answered a shared Live page (`notifications/pageAnswers.ts`). */
+export const PageAnswerNoticeCopy = localized({
+  answered: (who: string, page: string) => (page === '' ? `${who} answered your page` : `${who} answered: ${page}`),
+  more: (count: number) => (count === 1 ? '1 more page has new answers' : `${count} more pages have new answers`),
+  open: 'On your shared page',
+  openAction: 'Open',
+});
+
 export const InboxCopy = localized({
+  answeredBy: (who: string) => `${who} answered`,
   /** Under a command an approval would run: the folder it runs in. */
   inFolder: 'In {path}',
   title: 'Inbox',

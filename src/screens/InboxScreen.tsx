@@ -461,6 +461,7 @@ export default function InboxScreen({ navigation }: Props) {
           project.name,
           ...itemsOf(project).flatMap((item) => [
             item.title,
+            item.answeredBy,
             item.chat,
             item.notice,
             item.from,
@@ -829,8 +830,9 @@ export default function InboxScreen({ navigation }: Props) {
         const mark = inboxMark(item, appearance.light);
         const title = masked(item.notice || plainTitle(item));
         // CDXC:Inbox 2026-12-29 WHY: A suggestion's icon alone says what it is about here: with the word, its rating, its project and two buttons, a phone's row had room for one word of the title. The word is in its menu, in Catch up and in what a screen reader says.
-        // CDXC:Inbox 2026-12-26 DECISION: User: "i want every item in the inbox to just be 1 line item pls". So its project stands beside the title, never under it (desktop native_inbox/rows.rs).
-        const beside = named ? masked(project.name) : '';
+        // CDXC:Inbox 2026-12-26 DECISION: User: "i want every item in the inbox to just be 1 line item pls". So who answered and its project stand beside the title, never under it (desktop native_inbox/rows.rs).
+        const answered = item.answeredBy === '' ? '' : InboxCopy.answeredBy(masked(item.answeredBy));
+        const beside = [answered, named ? masked(project.name) : ''].filter((part) => part.length > 0).join(' · ');
         const asks = item.busy ? '' : restMark(item);
         const rating = ratingMark(item.rating);
         // What is to review reads like a ping until it was opened.
@@ -842,7 +844,7 @@ export default function InboxScreen({ navigation }: Props) {
               : !item.unread;
         return (
           <HeldRow
-            label={[title, masked(item.refused), asks, masked(item.from), named ? masked(project.name) : '', age(item.at)]
+            label={[title, answered, masked(item.refused), asks, masked(item.from), named ? masked(project.name) : '', age(item.at)]
               .filter((part) => part.length > 0)
               .join('. ')}
             style={styles.item}
