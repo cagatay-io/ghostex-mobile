@@ -15,7 +15,7 @@ import { Platform, Pressable, StyleSheet, Text, View, type ViewInstance } from '
 
 import { AGENT_ICONS } from '../../assets/agentIcons.generated';
 import { useWasmMaskedLines, useWasmMaskedText } from '../../broadcast/wasmMask';
-import { AwayDim, AwayMark, useAway, useAwayValue } from '../../components/sessions/AwayMark';
+import { AwayDim, useAway, useAwayValue } from '../../components/sessions/AwayMark';
 import type { MenuAnchor } from '../../components/sessions/ContextMenu';
 import { CoordinatorGlyph, CrownGlyph } from '../../components/sessions/icons';
 import { STATUS_DOT_SIZE, useSidebarInk } from '../../components/sessions/rows';
@@ -195,7 +195,6 @@ function TileFrame({
             </Text>
             {children}
           </View>
-          {machineId !== undefined ? <AwayMark machineId={machineId} size={16} /> : null}
         </View>
         <View style={[styles.thumb, { borderTopColor: appearance.border }]}>
           {preview?.kind === 'unavailable' ? (

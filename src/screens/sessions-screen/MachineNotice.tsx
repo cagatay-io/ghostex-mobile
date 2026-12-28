@@ -1,23 +1,23 @@
 /**
- * The Sessions page's line about computers: the one that needs the user (sign in again, set it up), whose list the phone
- * never read, that is slow, or that is still connecting after 5 s, and a phone with no internet of its own
- * (`machineNotice` and `noticeLine` in src/components/sessions/machineNotice.ts hold the rule). It is the grey line
- * under the page's title, or stands in the screen's flow where there is none, so nothing ever covers the rows. Its tap
- * opens the Connections sheet (src/components/sessions/ConnectionsSheet.tsx), which has the full reason, the fix, Retry
- * and Logs. A computer that just can't be reached is said by its rows instead (src/machines/awayComputers.ts).
+ * The Sessions page's line about computers: the one that needs the user (sign in again, set it up), that is slow, or
+ * that is still connecting after 5 s, and a phone with no internet of its own (`machineNotice` and `noticeLine` in
+ * src/components/sessions/machineNotice.ts hold the rule). It is the grey line under the page's title, or stands in the
+ * screen's flow where there is none, so nothing ever covers the rows. Its tap opens the Connections sheet
+ * (src/components/sessions/ConnectionsSheet.tsx), which has the full reason, the fix, Retry and Logs. Of a computer that
+ * just can't be reached it says nothing on any list: its chats are dim (src/machines/awayComputers.ts).
  *
  * CDXC:RemoteMachines 2026-12-06 DECISION:
  * User: "I dont like seeing the machine icons on the top right here", then (Q717) "Show only on a problem": "Hide the
  * row completely while all computers are connected. If one goes offline, turns slow, or stalls while connecting, show
  * a single quiet alert line above the tabs that opens Connections on tap." Supersedes the 2026-11-12 row of computer
- * icons (Q2739) and the 2026-11-15 rule that left this line out while those icons showed. 2026-12-28: a computer that
- * can't be reached dims its chats instead, and the line has no red mark any more: the user called that "very ugly".
+ * icons (Q2739) and the 2026-11-15 rule that left this line out while those icons showed. 2026-12-28: not for one that
+ * goes offline any more ("no saying can't connect in red at the top").
  */
 
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
-import { noticeLine, saidByRows, type NoticeEntry } from '../../components/sessions/machineNotice';
+import { isSaid, noticeLine, type NoticeEntry } from '../../components/sessions/machineNotice';
 import { useAwayCardStore } from '../../components/sessions/AwayMark';
 import { ChevronRightGlyph } from '../../components/sessions/icons';
 import { SpinningLoader } from '../../components/sessions/MachineTabs';
@@ -30,16 +30,14 @@ import { useWasmMaskedText } from '../../broadcast/wasmMask';
 const CONNECTING_SHOWN_AFTER_MS = 5_000;
 
 /**
- * What the line speaks for: `entries` with each connecting computer left out until it has been connecting for 5 s, and
- * with a computer that can't be reached left to its dimmed rows. `rowsSayIt` is off on a list without such rows (GBots,
- * Ghostex Air), where the line says it, as soon as the rows would.
+ * What the line speaks for: `entries` without the computers that just can't be reached, and with each connecting one
+ * left out until it has been connecting for 5 s.
  *
  * CDXC:RemoteMachines 2026-11-12 DECISION:
  * User (Q2739): the Sessions screen says nothing while everything works, and "Connecting to …" only if it takes more
  * than 5 s. A failure that needs the user shows at once.
  */
-export function useShownNotices(entries: readonly NoticeEntry[], rowsSayIt: boolean): NoticeEntry[] {
-  const away = useAwayComputersStore((state) => state.away);
+export function useShownNotices(entries: readonly NoticeEntry[]): NoticeEntry[] {
   const since = useRef(new Map<string, number>());
   const [, setTick] = useState(0);
   const now = Date.now();
@@ -55,10 +53,11 @@ export function useShownNotices(entries: readonly NoticeEntry[], rowsSayIt: bool
     const timer = setTimeout(() => setTick((tick) => tick + 1), Math.max(0, nextDue - Date.now()) + 20);
     return () => clearTimeout(timer);
   }, [nextDue]);
-  return entries.filter(({ machineId, notice }) => {
-    if (saidByRows(notice)) return !rowsSayIt && away[machineId] !== undefined;
-    return notice.kind !== 'connecting' || now - (since.current.get(machineId) ?? now) >= CONNECTING_SHOWN_AFTER_MS;
-  });
+  return entries.filter(
+    ({ machineId, notice }) =>
+      isSaid(notice) &&
+      (notice.kind !== 'connecting' || now - (since.current.get(machineId) ?? now) >= CONNECTING_SHOWN_AFTER_MS),
+  );
 }
 
 /** The clock the card's "Last seen 2 min ago" reads (AwayCard.tsx); ticks only while it is open. */
@@ -87,14 +86,14 @@ export function MachineNoticeLine({
 }) {
   // No computer can be reached without internet, so that is the one thing to say.
   const line = phoneOffline
-    ? { kind: 'failure' as const, text: MachineNoticeCopy.phoneOffline, needsYou: true }
+    ? { kind: 'failure' as const, text: MachineNoticeCopy.phoneOffline }
     : noticeLine(entries);
   const away = useAwayComputersStore((state) => state.away);
   // The line carries the computer's title, which is `user@host` for an unnamed computer (machineDisplayLabel).
   const shownText = useWasmMaskedText(line?.text ?? '');
   if (line === null) return null;
   // Brighter when waiting will not help.
-  const color = line.needsYou ? appearance.foreground : appearance.muted;
+  const color = line.kind === 'failure' ? appearance.foreground : appearance.muted;
   return (
     <Pressable
       accessibilityRole="button"

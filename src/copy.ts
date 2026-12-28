@@ -301,6 +301,9 @@ export const SessionCopy = localized({
   /** A worktree session's branch, as its badge reads to a screen reader (the Project list's row, a Session Wall tile). */
   inWorktree: (branch: string) => `In worktree ${branch}`,
   inProject: (project: string) => `In project ${project}`,
+  /** The small blue dot on a row's icon, for a screen reader: a text typed and not sent, or the user's messages the agent does not have yet. */
+  unsentDraft: 'Unsent draft',
+  messagesNotDelivered: (count: number) => `${plural(count, 'message', 'messages')} not delivered yet`,
   /** A Unified card's third line for a session whose folder is not under git. */
   noSourceControl: 'Untracked',
   /** A Unified card's third line while its branch is not known and none was seen before. */
@@ -1133,7 +1136,6 @@ export const MachineNoticeCopy = localized({
   reconnecting: (name: string) => fill('Waiting for Ghostex on {computer}', { computer: name }),
   busy: (name: string) => fill('Ghostex is busy on {computer}', { computer: name }),
   /** More than one computer the line speaks for. */
-  several: (count: number) => fill("{count} computers aren't connected", { count }),
   severalSlow: (count: number) => fill('{count} computers are slow to answer', { count }),
   /** After a computer's name while its list is the copy read before the failure (the composer's computer picker). */
   staleShort: (ago: string) => fill('list from {ago}', { ago }),
@@ -1143,8 +1145,6 @@ export const MachineNoticeCopy = localized({
   daysAgo: (count: number) => fill('{count} d ago', { count }),
   /** The line's hint: a tap opens the Connections sheet. */
   detailsHint: "Shows every computer's connection",
-  /** On a closed project whose computer can't be reached, in place of what its chats would say. */
-  notLive: 'not live',
   /** The card about a computer that can't be reached (screens/sessions-screen/AwayCard.tsx). */
   lastSeenMaybeAsleep: (ago: string) =>
     fill('Last seen {ago}. It may be asleep, or the connection is off.', { ago }),
@@ -1617,6 +1617,8 @@ export const LinksCopy = localized({
 export const FeedbackCopy = localized({
   title: 'Send Bug / Feedback',
   menuLabel: 'Send Bug / Feedback with AI',
+  /** Its other name in the search (src/search/feedbackCommand.ts). */
+  reportLabel: 'Report a Bug with AI',
   intro:
     'Tell us what is broken, confusing or missing. You review the issue before it is posted publicly on the Ghostex GitHub.',
   introAgent:

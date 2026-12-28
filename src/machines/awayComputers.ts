@@ -1,13 +1,15 @@
 /**
  * Which computers can't be reached right now, and when their list was last read. The Sessions page dims their chats
- * from this (components/sessions/AwayMark.tsx) and opens a card about them (screens/sessions-screen/AwayCard.tsx).
+ * from this (components/sessions/AwayMark.tsx), and their menu opens a card about them
+ * (screens/sessions-screen/AwayCard.tsx).
  *
  * CDXC:RemoteMachines 2026-12-28 DECISION:
  * The user called the red "Can't reach W · list from 14 min ago" above the list "very ugly" and picked, of six looks,
- * the dimmed chats: the chats of a computer that can't be reached turn dim with a crossed-out laptop, its closed
- * projects say "not live", and nothing stands above the list for it. It shows "After 1 minute", so short drops (a
- * Ghostex that restarts) stay silent. For a computer that can't be reached this supersedes the alert line of
- * 2026-12-06, which stays for what dimming can't say (`saidByRows` in components/sessions/machineNotice.ts).
+ * the dimmed chats, shown "After 1 minute", so short drops (a Ghostex that restarts) stay silent. Then, of what still
+ * stood there: "i thought we agreed we show the sessions dimmed and that's it no saying can't connect in red at the
+ * top", and "no machine icon on the lines". So a chat whose computer can't be reached is dim and that is all: no line
+ * above any list, no crossed-out laptop on the row, no "not live" on a closed project. This supersedes those two marks
+ * of the same day and, for such a computer, the alert line of 2026-12-06 (screens/sessions-screen/MachineNotice.tsx).
  */
 
 import { AppState } from 'react-native';
