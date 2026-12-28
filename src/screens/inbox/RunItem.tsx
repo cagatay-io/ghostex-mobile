@@ -18,7 +18,7 @@ import { ageLabel } from '../../chat/native/cards/questionAge';
 import MarkdownBox from '../../components/common/MarkdownBox';
 import { InboxCopy } from '../../copy';
 import { plainTitle, type InboxItem } from '../../inbox/list';
-import type { InboxRunStep } from '../../inbox/run';
+import type { InboxRunProject, InboxRunStep } from '../../inbox/run';
 import { GhostexRadii, GhostexStrokeWidth, SidebarPalette } from '../../theme/palette';
 import { useAppearance } from '../../theme/useAppearance';
 
@@ -94,6 +94,7 @@ export function Card({ left, children }: { left: number; children: ReactNode }) 
 
 export default function RunItem({
   step,
+  project,
   left,
   tools,
   nowMs,
@@ -101,6 +102,8 @@ export default function RunItem({
   forAgents,
 }: {
   step: InboxRunStep;
+  /** Where its chat is; without it the sender opens nothing. */
+  project: InboxRunProject | undefined;
   /** How many cards are still to come. */
   left: number;
   /** The ⋯ at the end of the card's first line. */
@@ -128,13 +131,14 @@ export default function RunItem({
       <Text accessibilityRole="header" style={[styles.title, { color: foreground }]}>
         {masked(plainTitle(item))}
       </Text>
-      {item.from.length > 0 && item.from !== kindOf(item) ? (
+      {item.sender === null && item.from.length > 0 && item.from !== kindOf(item) ? (
         <Text style={[styles.small, { color: muted }]}>{masked(item.from)}</Text>
       ) : null}
       {item.sender !== null ? (
         <SenderLine
-          row={{ sender: { title: masked(item.sender.title), agent: item.sender.agent }, openThread: {} }}
+          row={{ sender: { title: masked(item.sender.title), agent: item.sender.agent }, openThread: project === undefined ? null : {} }}
           onOpen={() =>
+            project !== undefined &&
             void openInboxSender(project, item).then((opened) => {
               if (!opened) openInboxChat(project, item);
             })

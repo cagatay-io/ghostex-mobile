@@ -447,6 +447,7 @@ function NonPageItem({
   return (
     <RunItem
       step={step}
+      project={run.project(step.entries[0]?.project ?? '')}
       left={run.toCome()}
       tools={<CardMoreMenu rows={rows} dispatch={(command) => runRow(command)} color={appearance.foreground} />}
       nowMs={nowMs}
