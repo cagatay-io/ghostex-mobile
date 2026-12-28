@@ -71,6 +71,7 @@ import { rowGapOf, useRowGap } from './messageSpacing';
 import { StatusTail, statusTailShown } from '../cards/WorkingCard';
 import { quietLinesOf } from './quietLines';
 import { QuietItem, QuietLinesContext, QuietRow, useQuietRow } from './quietView';
+import { ReplyFoldsProvider, SmallPageCardsProvider, useAboveNewestReply } from './replyFolds';
 import {
   clearActiveTranscriptOffset,
   noteActiveTranscriptAnchor,
@@ -230,7 +231,9 @@ export function TranscriptScope({ chat, main, children }: { chat: RustChat; main
         <ChatLookProvider value={chatLook}>
           <RowDetailsProvider value={state?.rowDetails ?? EMPTY_DETAILS}>
             <ChatImagesProvider value={state?.images ?? EMPTY_IMAGES}>
-              <QuestionFormsProvider value={forms}>{children}</QuestionFormsProvider>
+              <QuestionFormsProvider value={forms}>
+                <ReplyFoldsProvider folds={main ? document?.replyFolds : undefined}>{children}</ReplyFoldsProvider>
+              </QuestionFormsProvider>
             </ChatImagesProvider>
           </RowDetailsProvider>
         </ChatLookProvider>
@@ -912,6 +915,7 @@ const TranscriptRowFrame = memo(function TranscriptRowFrame({
   const theme = useTranscriptTheme();
   // Quiet View: a shut line draws nothing for the rows under it, not even their gap.
   const quiet = useQuietRow(index);
+  const smallPageCards = useAboveNewestReply(index);
   // A fresh counter each time the row renders: its text numbers the occurrences in reading order
   // (`searchHighlight.tsx`).
   const find: RowFind | null =
@@ -942,11 +946,13 @@ const TranscriptRowFrame = memo(function TranscriptRowFrame({
         style={[styles.rowInner, bottom !== ROW_GAP && { paddingBottom: bottom }, columnPercentStyle(widthPercent)]}
       >
         <RowFindContext.Provider value={find}>
-          {quiet !== null ? (
-            <QuietRow item={item} index={index} state={quiet} rowGap={rowGap} />
-          ) : (
-            <QuietItem item={item} />
-          )}
+          <SmallPageCardsProvider value={smallPageCards}>
+            {quiet !== null ? (
+              <QuietRow item={item} index={index} state={quiet} rowGap={rowGap} />
+            ) : (
+              <QuietItem item={item} />
+            )}
+          </SmallPageCardsProvider>
         </RowFindContext.Provider>
       </View>
     </FadeInView>

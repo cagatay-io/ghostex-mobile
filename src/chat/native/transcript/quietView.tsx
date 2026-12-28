@@ -286,35 +286,6 @@ function useElapsed(startedAt: number | null): string | null {
 }
 
 /**
- * One quiet line of the Summary view's open "Active work" (gx-chat-core
- * `quiet_view::summary_work_lines`, where the user's decision is; desktop `summary_quiet_run`): the
- * line, and while it is open its rows on the rail an opened Quiet View line draws them on.
- */
-export function SummaryQuietRun({ line, rows }: { line: QuietStretch; rows: ProjectedMessage[] }) {
-  const { disclosures } = useNativeChatUi();
-  const [openRaw, toggle] = useDisclosure(disclosures, line.key, line.open === true);
-  const open = openRaw && line.empty !== true;
-  const onPress = () => {
-    toggle();
-    if (!open && line.openInner) disclosures.open(line.openInner);
-  };
-  return (
-    <View style={[styles.column, { gap: 4 }]}>
-      <StretchLine line={line} open={open} onPress={onPress} />
-      {open ? (
-        <DisclosureBody onCollapse={toggle} label="Collapse" rail="work">
-          <FoldInside foldKey={line.key}>
-            {rows.map((row) => (
-              <MessageRow key={row.id} message={row} />
-            ))}
-          </FoldInside>
-        </DisclosureBody>
-      ) : null}
-    </View>
-  );
-}
-
-/**
  * An answers card drawn shut as its own line, "You answered “…” · 7 answers", with the page's open
  * button; opened, the card follows it. It starts shut whatever Expand the last turn says
  * (CDXC:SessionChat 2026-12-21 DECISION on gx-chat-core `QuietAnswers`).
