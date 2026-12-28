@@ -15,6 +15,7 @@ import type {
 } from '../contract/mobileSummary';
 import { isAutopilotProject, withoutGbots } from '../contract/gbotsFilter';
 import { countTileStatus, isAutopilotRowOf, type TileStatusCounts } from '../contract/grouping';
+import { homeChatsOf } from '../contract/homeChats';
 import { ACTIVE_SPACE_ID, filterSummaryForActiveProjects, type ActiveProjectsContext } from './activeProjects';
 import { isSidebarSpaceProject, isUnassignedSidebarSpaceProject, OTHER_SIDEBAR_SPACE_ID } from './otherSpace';
 
@@ -150,25 +151,24 @@ export function filterSummaryForSpace(
       keepProject(project.projectId, project.worktreeParentProjectId),
   );
   const keptProjectIds = new Set(projects.map((project) => project.projectId));
+  const homeChats = homeChatsOf(summary);
   /*
    * A session whose project the inventory does not list cannot be resolved to a
    * collection or a parent, so no Space claims it and Other is the only view
    * left that can show it — the same call the desktop row predicate makes for
    * an unresolvable project id.
    */
-  // Chief of Staff's row is pinned in Main Hub wherever its session lives (contract/grouping.ts), so
-  // it shows where Main Hub does.
+  // A chat is where it is listed (contract/homeChats.ts): Ghostex AI's with its row, the home project's others with Chats.
   const homeKept = projects.some((project) => project.isHome === true);
-  const sessions = summary.sessions.filter((session) =>
-    session.isChief && homeKept
-      ? true
-      : knownProjectIds.has(session.projectId)
-        ? keptProjectIds.has(session.projectId)
-        : selectedSpace === null,
-  );
+  const homeChatProjectIds = [...homeChats.projectIds];
+  const sessions = summary.sessions.filter((session) => {
+    const place = homeChats.placeOf(session);
+    return knownProjectIds.has(place) ? keptProjectIds.has(place) : selectedSpace === null;
+  });
   if (homeKept && autopilotProjects.length > 0) {
     return {
       ...summary,
+      homeChatProjectIds,
       projects: [...projects, ...autopilotProjects],
       sessions: [...sessions, ...autopilotSessions],
     };
@@ -177,7 +177,7 @@ export function filterSummaryForSpace(
   if (projects.length === summary.projects.length && sessions.length === summary.sessions.length) {
     return summary;
   }
-  return { ...summary, projects, sessions };
+  return { ...summary, homeChatProjectIds, projects, sessions };
 }
 
 /**

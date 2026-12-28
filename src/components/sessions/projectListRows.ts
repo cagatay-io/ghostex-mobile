@@ -25,7 +25,9 @@ export type ProjectListRow = Place &
   (
     | { kind: 'collection'; header: CollectionHeaderItem }
     | { kind: 'project'; header: ProjectHeaderItem }
-    /** Ghostex AI before its first open, and a project's unfolded folders: what stands right under a header. */
+    /** Ghostex AI's one row, on the computer it stands for; without a chat before its first open. */
+    | { kind: 'chief'; item: SessionItem | null }
+    /** A project's unfolded folders: what stands right under a header. */
     | { kind: 'underHeader'; header: ProjectHeaderItem }
     | { kind: 'group'; header: ProjectHeaderItem; item: GroupHeaderItem }
     | { kind: 'heading'; item: SessionKindLabelItem }
@@ -65,9 +67,13 @@ function projectRows(
 ): ProjectListRow[] {
   const { header } = card;
   const place = (key: string, inGroup = false): Place => ({ key, machineId, rail, ...(inGroup ? { inGroup } : {}) });
-  const out: ProjectListRow[] = [{ ...place(`p:${header.key}`), kind: 'project', header }];
+  const chief = header.isHome === true ? (header.chiefRow ?? { machineId, item: null }) : null;
+  const out: ProjectListRow[] =
+    chief !== null
+      ? [{ key: `chief:${header.key}`, machineId: chief.machineId, rail, kind: 'chief', item: chief.item }]
+      : [{ ...place(`p:${header.key}`), kind: 'project', header }];
   if (header.collapsed) return out;
-  if ((header.isHome === true && header.chief === null) || (header.extraFolders ?? []).length > 0) {
+  if (chief === null && (header.extraFolders ?? []).length > 0) {
     out.push({ ...place(`u:${header.key}`), kind: 'underHeader', header });
   }
   const add = (items: readonly DrawerItem[], inGroup: boolean): void => {

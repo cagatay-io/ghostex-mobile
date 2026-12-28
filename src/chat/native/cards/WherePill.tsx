@@ -47,10 +47,13 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import type { WherePill as WherePillState, WherePillButton } from '../../rust/document';
 import type { UserAction } from '../../rust/actions';
 import { ComputerIconGlyph } from '../../../components/sessions/ComputerIconGlyph';
+import { ComputerNameText } from '../../../broadcast/ComputerName';
+import { ComputerIcon } from '../../../components/common/computerSearch';
 import { FlowerGlyph } from '../../../components/sessions/icons';
 import { computerLook, useComputerIconsStore } from '../../../machines/computerIcons';
 import type { UnifiedChoiceMachine } from '../../../contract/unified/choices';
 import { chatMoveComputers, chatMoveProjects } from '../chatMove';
+import { ghostexAiComputers, openGhostexAiOn } from '../ghostexAiComputers';
 import { useServerMachineId } from '../transcript/mentionedSession';
 import { Glyph, type GlyphName } from '../composer/icons';
 import { MachinePickerSheet } from '../composer/MachinePickerSheet';
@@ -151,6 +154,16 @@ export function WherePill({
         <Text style={[styles.text, { maxWidth: caps.project }]} numberOfLines={1}>
           {pill.project}
         </Text>
+      ) : null}
+      {pill.mainHub === true && pill.movable !== true && ghostexAiComputers().length > 0 ? (
+        <>
+          {look !== null ? (
+            <ComputerIconGlyph look={look} size={14} color={P.cardMuted} />
+          ) : (
+            <Glyph name={machineGlyph(pill)} size={14} color={P.cardMuted} />
+          )}
+          <Glyph name="chevron-down" size={12} color={P.cardMuted} />
+        </>
       ) : null}
     </>
   );
@@ -337,6 +350,9 @@ export function WhereSheet({
     () => (movable && open ? chatMoveComputers(chat.machineId, chat.projectId) : null),
     [movable, open, chat?.machineId, chat?.projectId], // eslint-disable-line react-hooks/exhaustive-deps
   );
+  // A Ghostex AI chat's sheet starts with every computer's Ghostex AI.
+  const switches = open && !movable && pill?.mainHub === true;
+  const ghostexAi = useMemo(() => (switches ? ghostexAiComputers() : []), [switches]);
   const elsewhere = computers !== null && computers.machines.length > 1;
   const move = (machine: UnifiedChoiceMachine | undefined, projectId: string, project: string) => {
     onClose();
@@ -433,6 +449,31 @@ export function WhereSheet({
     >
       {pill ? (
         <View style={styles.body}>
+          {ghostexAi.map((computer) => {
+            const on = computer.machineId === chat?.machineId;
+            return (
+              <View key={computer.machineId} style={styles.row}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Ghostex AI on ${computer.label}`}
+                  accessibilityState={{ selected: on }}
+                  onPress={() => {
+                    onClose();
+                    void openGhostexAiOn(computer);
+                  }}
+                  style={({ pressed }) => [styles.rowLine, pressed && styles.rowPressed]}
+                >
+                  <ComputerIcon machineId={computer.machineId} size={15} color={P.cardMuted} />
+                  <View style={styles.rowValue}>
+                    <ComputerNameText machineId={computer.machineId} numberOfLines={1} style={styles.value}>
+                      {computer.label}
+                    </ComputerNameText>
+                  </View>
+                  {on ? <Glyph name="check" size={15} color={P.cardMuted} /> : null}
+                </Pressable>
+              </View>
+            );
+          })}
           {movable ? placeRow('project', pill.card.title) : null}
           {movable ? placeRow('computer', pill.card.subtitle) : null}
           {pill.card.rows.map((row) => {
