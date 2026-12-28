@@ -13,6 +13,7 @@
  * (2026-10-20) and the agent button beside its menu (2026-10-08) for the phone's project list.
  */
 
+import { BellOffGlyph } from '../../notifications/icons';
 import { useCallback, useMemo, useRef, type ReactElement, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -320,6 +321,7 @@ function HeaderRow({
   surface,
   first = false,
   small = false,
+  muted = false,
   onToggle,
   onMenu,
   beside,
@@ -336,6 +338,7 @@ function HeaderRow({
   surface: string;
   first?: boolean;
   small?: boolean;
+  muted?: boolean;
   onToggle: () => void;
   onMenu: () => void;
   beside?: ReactNode;
@@ -360,10 +363,19 @@ function HeaderRow({
         containsActive ? inkStyle.active : pressed ? inkStyle.pressed : null,
       ]}
     >
-      {lead === null ? null : <View style={styles.lead}>{lead}</View>}
-      <Text style={[styles.headerName, small ? styles.groupName : null, { color: ink.selectedText }]} numberOfLines={2}>
+      {lead === null ? null : <View style={[styles.lead, muted ? styles.muted : null]}>{lead}</View>}
+      <Text
+        style={[
+          styles.headerName,
+          small ? styles.groupName : null,
+          { color: ink.selectedText },
+          muted ? styles.muted : null,
+        ]}
+        numberOfLines={2}
+      >
         {shownTitle}
       </Text>
+      {muted ? <BellOffGlyph size={16} color={ink.muted} /> : null}
       {beside}
       {collapsed ? (
         <View style={styles.end}>
@@ -407,6 +419,7 @@ function ProjectHeader({
     <HeaderRow
       title={title}
       lead={lead}
+      muted={header.muted}
       collapsed={header.collapsed}
       containsActive={header.containsActive}
       counts={header}
@@ -671,6 +684,7 @@ const styles = StyleSheet.create({
   buttons: { flexDirection: 'row', marginRight: -12 },
   button: { width: 44, height: 46, alignItems: 'center', justifyContent: 'center' },
   buttonPressed: { opacity: 0.5 },
+  muted: { opacity: 0.5 },
   small: { fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'] },
   heading: {
     flexDirection: 'row',

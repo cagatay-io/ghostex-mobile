@@ -61,6 +61,7 @@ import {
   useSidebarInk,
   type SidebarInk,
 } from './rows';
+import { BellOffGlyph } from '../../notifications/icons';
 import { StarGlyph } from './icons';
 import { TileCornerDot, tileStatusColor } from './StatusDotStack';
 
@@ -232,9 +233,14 @@ export default function SpaceTabs({
             ]}
           >
             <View style={styles.iconBox}>
-              <View style={hasStatus ? styles.iconWithStatus : null}>
+              <View style={item.muted ? styles.iconMuted : hasStatus ? styles.iconWithStatus : null}>
                 <SpaceIcon item={item} size={SPACE_ICON_SIZE} />
               </View>
+              {item.muted ? (
+                <View style={styles.mutedBell}>
+                  <BellOffGlyph size={12} color={ink.muted} />
+                </View>
+              ) : null}
               {hasStatus ? (
                 <TileCornerDot counts={counts} ringColor={ink.light ? '#FFFFFF' : SIDEBAR_BACKGROUND} border={0} />
               ) : null}
@@ -402,6 +408,8 @@ const spaceStyles = inkStyleSheets((ink) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
+    iconMuted: { opacity: 0.5 },
+    mutedBell: { position: 'absolute', top: 0, right: 0 },
     iconWithStatus: {
       opacity: 0.8,
     },

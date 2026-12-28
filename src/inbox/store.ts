@@ -206,6 +206,11 @@ export function muteInboxProject(project: InboxProject, muted: boolean): void {
   void update(project.machineId, { op: 'mute', projectId: project.projectId, muted }, InboxCopy.choiceNotSaved);
 }
 
+/** Mutes a project from the session list, in the same place as the Inbox's own row. */
+export function muteProject(machineId: string, projectId: string, muted: boolean): void {
+  void update(machineId, { op: 'mute', projectId, muted }, InboxCopy.choiceNotSaved);
+}
+
 /** A project ticked or unticked in the Projects menu. */
 export function leaveOutInboxProject(project: InboxProject, leftOut: boolean): void {
   void update(

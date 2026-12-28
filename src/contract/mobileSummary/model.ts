@@ -89,6 +89,10 @@ export type GhostexProject = {
    * the user shows it; the phone has no hiding, so no list or picker shows it (contract/gbotsFilter.ts).
    */
   autopilotSupervisorProject?: boolean;
+  /** Muted by itself: no dots, no alerts, not in the Inbox (server/src/inbox_list/mutes.rs). */
+  muted?: boolean;
+  /** Quiet because its Space is muted. */
+  mutedBySpace?: boolean;
   icon: GhostexProjectIcon;
   /** The colour chosen for its ghost in Gx Air ("#rrggbb"), or "" (server/src/project_icon/chosen.rs). */
   ghostColor?: string;
@@ -287,6 +291,8 @@ export type GhostexSidebarSpace = {
   workspaceId?: string;
   /** Hidden with the desktop's Hide Space: off the Space row, its projects still its members. */
   hidden?: boolean;
+  /** Muted: none of its projects shows a dot or tells the user anything. */
+  muted?: boolean;
   /**
    * The logo uploaded in the desktop's Space editor, a PNG data URL drawn in the tile in place of the icon
    * (gx-protocol `is_space_logo`); a phone that asked for icon refs gets `logoRef` instead, fetched like a

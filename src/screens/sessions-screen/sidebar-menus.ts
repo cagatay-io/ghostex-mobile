@@ -1338,6 +1338,7 @@ export type ProjectOwnAction =
   | 'files'
   | 'automations'
   | 'autopilot'
+  | 'mute'
   | 'projectDetails'
   | 'moveProjectUp'
   | 'moveProjectDown'
@@ -1364,6 +1365,8 @@ export type ProjectMenuInput = {
   ownDisabled: readonly ProjectOwnAction[];
   /** Whether Autopilot covers the project; null where it has no row (../../machines/projectAutopilot.ts). */
   autopilot: boolean | null;
+  /** Null where nothing can be muted. In a muted Space, the Space is what is unmuted. */
+  mute: { muted: boolean; spaceName: string | null } | null;
   /** The project's folders for its Folders row; null for a project without one (a bot's, Main Hub, No project). */
   folders: ProjectFoldersInput | null;
 };
@@ -1534,6 +1537,11 @@ export function buildProjectMenu(input: ProjectMenuInput, layout: SessionMenuLay
       }
       case 'copyPath':
         return [copyPath];
+      case 'mute': {
+        if (input.mute === null) return [];
+        const item = layoutRow(layout, 'mute', { type: 'projectOwn', action: 'mute' }, input.mute.muted);
+        return [input.mute.spaceName === null ? item : { ...item, label: `Unmute ${input.mute.spaceName}` }];
+      }
       case 'projectFolders':
         return input.folders === null || input.folders.main.length === 0
           ? []

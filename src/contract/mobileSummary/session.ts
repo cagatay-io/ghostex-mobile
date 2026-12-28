@@ -244,6 +244,8 @@ export type GhostexSession = {
    * Stuck on a permission prompt or approval card only the user can grant: the red approval dot
    * (false when not, or from a computer that predates the field).
    */
+  /** Its project is muted: the row draws no dot and nothing counts it. */
+  muted?: boolean;
   awaitingApproval: boolean;
   /**
    * Set while a background shell or monitor the agent started is still running
