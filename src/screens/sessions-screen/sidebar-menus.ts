@@ -38,6 +38,7 @@ import { COMMAND_ICONS } from '../../assets/tablerIcons.generated';
 import { MORE_DETAILS_LINE, sessionLinkText, sessionMentionText } from './sessionMention';
 import { claudeCloudPageUrl } from '../../contract/claudeCloud';
 import { agentFamilyIcon, sessionAgentName } from '../../contract/mobileSummary/agentIcons';
+import { CopyPathCopy } from '../../copy/copyPath';
 import { t } from '../../i18n';
 import { hasBackgroundWork } from '../../components/sessions/sessionStatus';
 import type { SessionWorkLinks, WorkLinkKind } from '../../commands/ghostexCli';
@@ -1345,6 +1346,8 @@ export type ProjectOwnAction =
   | 'refreshSessions';
 
 export type ProjectMenuInput = {
+  /** The name of the computer the project is on. */
+  computer: string;
   /** The id the commands name the project by (the phone's project key). */
   groupId: string;
   /** '' for a project the summary gave no stable id. */
@@ -1405,13 +1408,14 @@ export function projectFolderMenu(
   groupId: string,
   folders: ProjectFoldersInput,
   folder: string | null,
+  computer: string,
 ): SidebarMenuItem[] {
   if (folder === null) {
-    return [row('Copy Path', 'copy', command({ type: 'copyProjectFolderPath', path: folders.main }))];
+    return [row(CopyPathCopy.row(computer), 'copy', command({ type: 'copyProjectFolderPath', path: folders.main }))];
   }
   return [
     row('Make Main Folder', 'star', command({ type: 'setProjectMainFolder', groupId, folder })),
-    row('Copy Path', 'copy', command({ type: 'copyProjectFolderPath', path: folder })),
+    row(CopyPathCopy.row(computer), 'copy', command({ type: 'copyProjectFolderPath', path: folder })),
     separator(),
     {
       ...row('Remove from Project', 'folder-minus', command({ type: 'removeProjectFolder', groupId, folder })),
@@ -1424,12 +1428,12 @@ export function projectFolderMenu(
  * The Folders submenu's rows (gx-core `folder_rows`): the starred main folder, then each extra folder. No Add Folder…
  * on the phone: it has no picker for the computer's disk.
  */
-function projectFolderRows(groupId: string, folders: ProjectFoldersInput): SidebarMenuItem[] {
+function projectFolderRows(groupId: string, folders: ProjectFoldersInput, computer: string): SidebarMenuItem[] {
   const labels = projectFolderLabels(folders);
   return [
-    { ...submenu(labels[0], 'star', projectFolderMenu(groupId, folders, null)), suffix: 'main' },
+    { ...submenu(labels[0], 'star', projectFolderMenu(groupId, folders, null, computer)), suffix: 'main' },
     ...folders.extras.map((extra, index) =>
-      submenu(labels[index + 1], 'folder', projectFolderMenu(groupId, folders, extra)),
+      submenu(labels[index + 1], 'folder', projectFolderMenu(groupId, folders, extra, computer)),
     ),
   ];
 }
@@ -1486,7 +1490,10 @@ function projectMembershipMenu(input: ProjectMenuInput, layout: SessionMenuLayou
  */
 export function buildProjectMenu(input: ProjectMenuInput, layout: SessionMenuLayout): SidebarMenuItem[] {
   const groupId = input.groupId;
-  const copyPath = layoutRow(layout, 'copyPath', command({ type: 'copyWorkspaceProjectPathForGroup', groupId }));
+  const copyPath = {
+    ...layoutRow(layout, 'copyPath', command({ type: 'copyWorkspaceProjectPathForGroup', groupId })),
+    label: CopyPathCopy.row(input.computer),
+  };
   if (input.isWorktree) {
     const menu: SidebarMenuItem[] = [copyPath];
     if (input.projectId.length > 0) {
@@ -1545,7 +1552,7 @@ export function buildProjectMenu(input: ProjectMenuInput, layout: SessionMenuLay
       case 'projectFolders':
         return input.folders === null || input.folders.main.length === 0
           ? []
-          : [layoutSubmenu(layout, 'projectFolders', projectFolderRows(groupId, input.folders))];
+          : [layoutSubmenu(layout, 'projectFolders', projectFolderRows(groupId, input.folders, input.computer))];
       case 'projectGroup':
         return projectMembershipMenu(input, layout);
       // CDXC:WorkMode 2026-10-24 DECISION: User: Issues Workflow has "No switch", so the phone's project menu drops its Work Mode row like the desktop's (supersedes the 2026-10-09 tick-row decisions).

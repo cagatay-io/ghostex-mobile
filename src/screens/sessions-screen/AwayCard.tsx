@@ -1,7 +1,7 @@
 /**
- * The card a crossed-out laptop or a "not live" opens (components/sessions/AwayMark.tsx): which computer can't be
- * reached, how old what the page shows is, and Try again. It closes by itself once that computer answers, while its
- * chats light up behind it.
+ * The card about a computer that can't be reached: how old what the page shows is, and Try again. The menu of a dim chat
+ * opens it (SessionMenuComputer.tsx), and the line that says the phone has no internet. It closes by itself once that
+ * computer answers, while its chats light up behind it.
  */
 
 import { useEffect, useRef, useState } from 'react';

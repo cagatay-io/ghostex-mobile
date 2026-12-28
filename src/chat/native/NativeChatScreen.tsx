@@ -19,7 +19,7 @@
  */
 
 import { useNavigation } from '@react-navigation/native';
-import { useMachinesStore } from '../../machines/store';
+import { machineNameById, useMachinesStore } from '../../machines/store';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -38,6 +38,7 @@ import {
 
 import { openAccountsOfThread } from '../../accounts/relayedSignIn';
 import { DocsCopy } from '../../copy';
+import { CopyPathCopy } from '../../copy/copyPath';
 import { openAgentClisScreen, reportMissingAgentError } from '../../agents/missingAgent';
 import { openComputerFile, openComputerFileInBrowser, phoneOpensFile } from '../../docs/openComputerFile';
 import { remotePathForChatFile } from '../../docs/openDoc';
@@ -1856,7 +1857,7 @@ function useTranscriptMenuHost(
       perform: (command) => {
         if (command.type === 'copyText') {
           void Clipboard.setStringAsync(typeof command.text === 'string' ? command.text : '');
-          show('Copied', false);
+          show(command.filePath === true ? CopyPathCopy.copied(machineNameById(machineId)) : 'Copied', false);
           return;
         }
         if (command.action === 'openLink' && typeof command.url === 'string') {
