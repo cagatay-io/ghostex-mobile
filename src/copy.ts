@@ -2431,6 +2431,18 @@ export const PageAnswersCopy = localized({
   tooLate: 'Your answer was already sent.',
 } as const);
 
+/** Send to Claude in a Live page's menu (`sharing/sendToClaude.ts`). */
+export const SendToClaudeCopy = localized({
+  row: 'Send to Claude',
+  starting: 'Sending the page to Claude',
+  startingWords: 'A chat with Claude opens in a moment.',
+  ready: 'Claude has the page',
+  readyWords: 'Its chat is in your chats. The link comes there.',
+  failed: 'The page was not sent to Claude',
+  noChat: 'Claude started, but Ghostex did not say in which chat. Look for it in your chats.',
+  chatTitle: (page: string) => t('Send to Claude: {page}').replace('{page}', () => page),
+} as const);
+
 /** The Inbox of every project: its row on the Sessions screen and the page it opens (`inbox/`). */
 export const InboxCopy = localized({
   /** Under a command an approval would run: the folder it runs in. */

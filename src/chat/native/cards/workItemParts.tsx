@@ -1367,7 +1367,10 @@ export function WorkMenuList({
   const pageRows = usePageRows();
   /** The row whose own rows show in place of the menu's (More). */
   const [inside, setInside] = useState<WorkMenuRow | null>(null);
-  const shown = (inside?.rows ?? rows).filter((row) => row.local?.run !== 'shareLink' || pageRows.shares);
+  const shown = (inside?.rows ?? rows).filter(
+    ({ local }) =>
+      (local?.run !== 'shareLink' || pageRows.shares) && (local?.run !== 'sendToClaude' || pageRows.claude),
+  );
   // Review's Approve waits from when the rows show, the menu open meanwhile; the other rows answer nothing.
   const guard = useAnswerGuard(JSON.stringify([snoozing !== null, inside?.label ?? '']), []);
   if (snoozing !== null) {

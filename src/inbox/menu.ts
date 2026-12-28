@@ -32,9 +32,11 @@ function headed(rows: InboxMenuEntry[]): InboxMenuEntry[] {
 /** What only the computer's own menu of a page has: its web browser. */
 const NOT_HERE: ReadonlySet<string | null> = new Set(['openInBrowser']);
 
-/** The rows of a page's own menu this phone has: `shares` where the computer can make links. */
-export function onThisPhone(rows: readonly InboxMenuEntry[], shares: boolean): InboxMenuEntry[] {
-  return rows.filter(({ action }) => !NOT_HERE.has(action) && (shares || action !== 'shareLink'));
+/** The rows of a page's own menu this phone has: `shares` where the computer can make links, `claude` where it can send a page to Claude. */
+export function onThisPhone(rows: readonly InboxMenuEntry[], shares: boolean, claude: boolean): InboxMenuEntry[] {
+  return rows.filter(
+    ({ action }) => !NOT_HERE.has(action) && (shares || action !== 'shareLink') && (claude || action !== 'sendToClaude'),
+  );
 }
 
 /** `onScreen` for the item open in Catch up; `gone` when it was answered somewhere else. */
