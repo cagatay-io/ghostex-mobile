@@ -1,7 +1,7 @@
 /**
  * Who sent an Inbox item: "From", the agent's logo and the chat's name, on the item's card. A tap
  * opens that chat where the item was sent, without starting its agent. The same is in the item's
- * long-press menu (Open the chat).
+ * long-press menu (Go to and its name).
  * SEE-ALSO: the main repo's packages/gx-chat-core/src/extras/inbox_sender.rs (CDXC:Coordinators
  * 2026-12-28 DECISION, the user's words) and apps/desktop/src/app/native_chat/item_sender.rs.
  */
