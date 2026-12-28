@@ -759,14 +759,22 @@ export default function NativeChatScreen({
   }, [chat, machine.id, projectId, screenFocused, sessionId, visible]);
   // Opened for an Inbox item it sent: to where that was, marked for a moment, with the way back.
   const [wayBack, setWayBack] = useState<ChatVisit['back']>(null);
+  const [landAt, setLandAt] = useState<number | null>(null);
   useEffect(() => {
     if (!visible || !screenFocused || chat.state === null) return;
     const visit = takeChatVisit(machine.id, projectId, sessionId);
     if (visit === null) return;
-    if (visit.at !== null) chat.dispatch({ type: 'sentHistoryJump', messageId: '', timestamp: visit.at, mark: true });
+    setLandAt(visit.at);
     setWayBack(visit.back);
     if (visit.card !== undefined) openWaitingCard(visit.card);
   }, [chat, machine.id, projectId, screenFocused, sessionId, visible]);
+  // In a chat this phone never showed, the core drops the jump until it has read its store: it waits for the first rows.
+  const hasRows = chat.painted !== null || (chat.state?.items.length ?? 0) > 0;
+  useEffect(() => {
+    if (landAt === null || !hasRows) return;
+    setLandAt(null);
+    chat.dispatch({ type: 'sentHistoryJump', messageId: '', timestamp: landAt, mark: true });
+  }, [chat, hasRows, landAt]);
   const handledNote = useRef(openSessionNoteRequestId);
   useEffect(() => {
     if (openSessionNoteRequestId === handledNote.current) return;
