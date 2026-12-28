@@ -24,7 +24,7 @@ import { inboxAnswerSignsIn } from '../accounts/relayedSignIn';
 import { useWasmMaskedTexts } from '../broadcast/wasmMask';
 import { useAnswerGuard } from '../chat/native/cards/AnswerGuard';
 import { useScreenGlassFills } from '../chat/native/transcript/glassFills';
-import { answeredColor } from '../chat/native/cards/askCard';
+import { answeredColor, RecommendedStar } from '../chat/native/cards/askCard';
 import { Glyph, type GlyphName } from '../chat/native/cards/icons';
 import { PageAnswersWaitingNotices } from '../chat/native/cards/PageAnswersWaiting';
 import { useWaitingPages } from '../chat/native/cards/pageAnswers';
@@ -39,6 +39,7 @@ import { ChevronDownGlyph, ChevronRightGlyph, DotsGlyph, FilterGlyph } from '../
 import { InboxCopy } from '../copy';
 import { BellOffGlyph } from '../notifications/icons';
 import { suggestionIcon } from '../chat/native/cards/InboxStatuses';
+import { foldAll, foldAllLook, type FoldSection } from '../inbox/foldAll';
 import { inboxMark } from '../inbox/mark';
 import { inboxMenu, menuAnswer, onThisPhone } from '../inbox/menu';
 import { runPageAction } from '../inbox/pageActions';
@@ -94,6 +95,7 @@ import { ScreenArtBackdrop, useHasScreenArtBackdrop } from '../theme/ScreenArtBa
 import { readableSecondaryText } from '../theme/sidebarAppearance';
 import { useAppearance, useAppearanceIsLight, type Appearance } from '../theme/useAppearance';
 import { InboxCounts, InboxProjectIcon, SuggestionsTile, UrgentTile } from './inbox/parts';
+import { approvalMenuItems } from './inbox/approvalMenuItems';
 import StartSheet from './inbox/StartSheet';
 import { useAppearanceHeader } from './settings/useAppearanceHeader';
 
@@ -196,6 +198,17 @@ function entriesOf(inbox: InboxList, flipped: ReadonlySet<string>): Entry[] {
     if (open) for (const project of muted) entries.push({ type: 'muted', key: `muted:${project.key}`, project });
   }
   return entries;
+}
+
+/** The sections as the list shows them now; what finished in a project folds on its own. */
+function foldSections(entries: readonly Entry[]): FoldSection[] {
+  return entries.flatMap((entry): FoldSection[] => {
+    if (entry.type === 'fold') return entry.finished === null ? [{ key: entry.key, open: entry.open }] : [];
+    if (entry.type === 'urgent' || entry.type === 'suggestions' || entry.type === 'project') {
+      return [{ key: entry.key, open: !entry.folded }];
+    }
+    return [];
+  });
 }
 
 function SmallButton({
@@ -424,6 +437,14 @@ export default function InboxScreen({ navigation }: Props) {
   }, []);
 
   const entries = useMemo(() => entriesOf(inbox, flipped), [inbox, flipped]);
+  const sections = useMemo(() => foldSections(entries), [entries]);
+  /** The sections that were open when all were folded. */
+  const openBefore = useRef<readonly string[]>([]);
+  const flipAll = useCallback(() => {
+    const { flip: keys, previous } = foldAll(sections, openBefore.current);
+    openBefore.current = previous;
+    keys.forEach(flip);
+  }, [flip, sections]);
   const masked = useWasmMaskedTexts(
     useMemo(
       () =>
@@ -467,7 +488,7 @@ export default function InboxScreen({ navigation }: Props) {
       label: string,
       run: () => void,
       icon: GlyphName | null = null,
-      more: { suffix?: string } = {},
+      more: Pick<Extract<ContextMenuItem, { kind: 'item' }>, 'trailingIcon' | 'trailingIconBright' | 'trailingIconLabel'> = {},
     ): ContextMenuItem => {
       const onPress = (): void => {
         setMenu(null);
@@ -481,7 +502,10 @@ export default function InboxScreen({ navigation }: Props) {
         row(key, label, run, icon),
         ...(note === undefined ? [] : [{ kind: 'note', key: `${key}-note`, label: note } as const]),
       ]);
-    if (menu.kind === 'all') return doing(sectionActions(inbox.shown));
+    if (menu.kind === 'all') {
+      const { label, icon } = foldAllLook(sections);
+      return [...(sections.length > 0 ? [row('fold-all', label, flipAll, icon)] : []), ...doing(sectionActions(inbox.shown))];
+    }
     if (menu.kind === 'suggestions') return doing(suggestionActions(inbox.shown));
     if (menu.kind === 'projects') {
       return inbox.projects.map((project): ContextMenuItem => ({
@@ -526,11 +550,7 @@ export default function InboxScreen({ navigation }: Props) {
       items.push({ kind: 'separator', key: 'answer-line' });
     }
     if (item.allows !== null) {
-      const { code, path, more, why } = item.allows;
-      for (const [key, words] of Object.entries({ path, code, more, why })) {
-        if (words.length > 0) items.push({ kind: 'note', key, label: masked(words) });
-      }
-      items.push({ kind: 'separator', key: 'allows-line' });
+      items.push(...approvalMenuItems(item.allows, masked));
     }
     if (!item.finished && !item.busy && item.answers !== null) {
       item.answers.forEach((answer, index) => {
@@ -548,7 +568,13 @@ export default function InboxScreen({ navigation }: Props) {
               if (answer.opensChat === true) openInboxChat(project, item);
             },
             null,
-            answer.recommended === true ? { suffix: InboxCopy.recommended } : {},
+            answer.recommended === true
+              ? {
+                  trailingIcon: <RecommendedStar color={appearance.foreground} />,
+                  trailingIconBright: true,
+                  trailingIconLabel: InboxCopy.recommended,
+                }
+              : {},
           ),
         );
         // What an approval's answer covers, so it is never picked by its name alone.
@@ -626,7 +652,7 @@ export default function InboxScreen({ navigation }: Props) {
     // Remove in its menu and no buttons of its own (the computer's gxserver, inbox_list/read.rs).
     if (item.removable) items.push(row('remove', InboxCopy.removeAnswer, () => removeAnswers([{ project, item }])));
     return items;
-  }, [flipped, machines, menu, more, inbox, masked, muted, navigation, severalComputers]);
+  }, [flipAll, flipped, sections, machines, menu, more, inbox, masked, muted, navigation, severalComputers]);
   // Approve and a ping's answers wait from when they show in the open menu, also again; its other rows answer nothing.
   const answers = (entry: ContextMenuItem) => menu?.kind === 'item' && /^(approve$|answer-)/u.test(entry.key);
   const guard = useAnswerGuard(JSON.stringify(menuItems.filter(answers).map((one) => one.key)), [], menu !== null);
@@ -902,7 +928,7 @@ export default function InboxScreen({ navigation }: Props) {
         <Text accessibilityRole="header" numberOfLines={1} style={[styles.title, { color: appearance.foreground }]}>
           {InboxCopy.title}
         </Text>
-        {sectionActions(inbox.shown).length > 0 ? (
+        {sections.length > 0 || sectionActions(inbox.shown).length > 0 ? (
           <IconButton
             label={InboxCopy.allActions}
             appearance={appearance}

@@ -17,6 +17,7 @@ import { useMachinesStore } from '../../../machines/store';
 import { useMachineShares, useShareLinksSupported } from '../../../sharing/api';
 import { ShareLinkSheet } from '../../../sharing/ShareLinkSheet';
 import { useNativeChatUi, useTranscriptEnv, useTranscriptFlags } from './context';
+import { useSmallPageCards } from './replyFolds';
 import { Glyph as ComposerGlyph } from '../composer/icons';
 import { Glyph } from './icons';
 import { str, type JsonRecord } from './json';
@@ -114,7 +115,8 @@ function PageCardBody({
   const pageId = str(answer, 'pageId');
   const answered = pageId.length > 0 && flags.answeredPages.has(pageId);
   const openQuestions = pageId.length > 0 ? (flags.pageOpenQuestions[pageId] ?? 0) : 0;
-  const collapsible = collapsePageCards === true;
+  const aboveNewestReply = useSmallPageCards();
+  const collapsible = collapsePageCards === true && aboveNewestReply;
   const cardKey = pageId.length > 0 ? pageId : url.length > 0 ? url : title;
   const [expanded, toggleExpanded] = useDisclosure(disclosures, `page-card:${cardKey}`, false);
   // Its questions a later block withdrew, some or all (desktop `page_card.rs`): the card says so

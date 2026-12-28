@@ -31,6 +31,7 @@ import { gitHostTerms, resolveGitHostProvider } from '../../../contract/gitProvi
 import { isIndefinite } from '../../../contract/unified/snooze';
 import { showsCardPullRequest, type SessionLinksDisplay } from '../../../chat/native/sessionLinks';
 import { SessionCopy } from '../../../copy';
+import { t } from '../../../i18n';
 import { SidebarPalette } from '../../../theme/palette';
 import { useHasScreenArtBackdrop } from '../../../theme/ScreenArtBackdrop';
 import { useSettingsStore } from '../../../settings/store';
@@ -639,13 +640,13 @@ export function UnifiedShelfHeader({ shelf, count, open, onToggle }: { shelf: Un
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${SHELF_LABEL[shelf]}, ${count}`}
+      accessibilityLabel={`${t(SHELF_LABEL[shelf])}, ${count}`}
       accessibilityState={{ expanded: open }}
       onPress={onToggle}
       style={({ pressed }) => [styles.shelfHeader, pressed ? styles.shelfPressed : null]}
     >
       <Chevron size={ds(13)} color={ink.muted} />
-      <Text style={styles.shelfLabel}>{SHELF_LABEL[shelf]}</Text>
+      <Text style={styles.shelfLabel}>{t(SHELF_LABEL[shelf])}</Text>
       <Text style={styles.shelfCount}>{count}</Text>
     </Pressable>
   );

@@ -434,8 +434,9 @@ function setFeed(machineId: string, feed: MachineFeedState): void {
 
 /** The computer's feed as just read or changed: the list shows it, the event record keeps its rows. */
 function applySnapshot(machineId: string, snapshot: FeedSnapshot): void {
-  rawFeedRows.set(machineId, snapshot.rows);
-  const rows = overlayOptimisticRows(machineId, snapshot.rows);
+  const told = snapshot.rows.filter((row) => !row.muted);
+  rawFeedRows.set(machineId, told);
+  const rows = overlayOptimisticRows(machineId, told);
   setFeed(machineId, { status: 'ready', rows });
   announcedEvents.retainFeed(machineId, rows);
 }

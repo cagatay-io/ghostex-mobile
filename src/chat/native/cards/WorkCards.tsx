@@ -61,7 +61,7 @@ import { arr, isTrue, obj, realStr, str, type JsonRecord } from './json';
 import { nextOptimisticToggle, reconcileOptimisticToggle, type OptimisticToggle } from './optimisticToggle';
 import { usePageCountRefresh } from './pageCounts';
 import { ToneButton } from './ToneCard';
-import { askColor, tint } from './askCard';
+import { RecommendedStar, spokenAnswer } from './askCard';
 import { AgentMark } from './agentMark';
 import { AutopilotLine, hasAutopilotLine, type AutopilotLeave } from './AutopilotLine';
 import { BoardRelayButtons } from './RelayedApprovalCard';
@@ -73,7 +73,7 @@ import {
   useQuestionFlash,
   type QuestionFlash,
 } from '../transcript/OpenQuestions';
-import { useDropWaitingReply, useQuestionReplyOwner } from '../transcript/QuestionReply';
+import { reopenReply, useDropWaitingReply, useQuestionReplyOwner } from '../transcript/QuestionReply';
 import { useChatGlassFills } from '../transcript/glassFills';
 import { CODE_SIZE, MONO_FONT, PROSE_LINE, PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
 import {
@@ -114,6 +114,7 @@ import { BeingBuiltGroup, dockBeingBuilt } from './BeingBuilt';
 import { nextSuggestion, queuesAny, useKeptListHeight } from './SuggestionQueue';
 import { useQueueListHeight } from '../composer/QueueList';
 import { DockStick, StickyDockScroll, type DockArtPlace } from './DockStick';
+import { foldAll, foldAllLook, type FoldSection } from '../../../inbox/foldAll';
 import { DOCK_HEADER_PAD_R, DockHeaderEnd, PingsHeader, dockPings, pingsOpen } from './InboxPings';
 import { InboxRowIcon, inboxRow } from './InboxRow';
 import {
@@ -358,7 +359,7 @@ export function WorkDock({
   onAskSettled?: (title: string) => void;
   /** Shows the chat's toast with Undo after Clear Inbox or the Statuses' Mark all read (gx-chat-core
    * `workDock.undoToast`): its words, how long it stays and what Undo runs. */
-  onUndoToast?: (message: string, durationMs: number, undo: () => void, detail: string) => void;
+  onUndoToast?: (message: string, durationMs: number, undo: () => void, detail: string, key: string) => void;
   projectId?: string;
   sessionId?: string;
   /** The chat box has the caret with the keyboard up, or a text past three lines: the dock folds to its bar until a tap opens it. */
@@ -606,6 +607,8 @@ export function WorkDock({
   const catchUpButton = dockCatchUpButton(document);
   const finishedCatchUp = dockFinishedCatchUp(document);
   const [headMenu, setHeadMenu] = useState(false);
+  /** The sections that were open when all were folded. */
+  const openBefore = useRef<readonly string[]>([]);
   // The bar's height as drawn: the rows give up what it takes, so the dock stays within its cap.
   const [headHeight, setHeadHeight] = useState(DOCK_HEAD_HEIGHT);
   const kept = useKeptListHeight(queuesAny(arr(obj(dock?.statuses)?.rows)), useQueueListHeight(document));
@@ -616,9 +619,8 @@ export function WorkDock({
   const board = obj(boardValue);
   // CDXC:Coordinators 2026-11-25 DECISION:
   // User (Q4931): undo with a toast, not the full-width "Archived N · Undo" row ("it's too big").
-  // Each new press of Clear Inbox or Mark all read (a new `undoToast.id`; one row's Seen or Not
-  // needed has none since 2026-12-08, gx-chat-core extras/actions.rs) shows the chat's toast
-  // once, for as long as the core keeps the undo; its Undo sends the core's command, which brings
+  // Each new press that can be taken back (a new `undoToast.id`: an answer, one row's Seen or
+  // Dismiss, a whole section) shows the chat's toast once, for as long as the core keeps the undo; its Undo sends the core's command, which brings
   // back exactly what that press hid and takes back the note to the agent (desktop
   // `sync_inbox_undo_toast`).
   const undoToast = obj(dock?.undoToast);
@@ -638,8 +640,13 @@ export function WorkDock({
     onUndoToast?.(
       str(undoToast, 'label'),
       remaining,
-      () => coreChat.dispatch(command as never),
+      () => {
+        coreChat.dispatch(command as never);
+        reopenReply(command);
+      },
       str(undoToast, 'detail'),
+      // After an Undo the one before it is offered again, whose toast can still be up.
+      ['undo', projectId, sessionId, String(undoId)].join('\n'),
     );
     // Only a new press matters, not each new document.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -737,12 +744,48 @@ export function WorkDock({
     }));
     dispatch(actionFor(nextOpen) as never);
   };
+  const togglePings = () =>
+    toggleSection('pings', corePingsOpen, (nextOpen) => ({ type: 'inboxPings', op: nextOpen ? 'unfold' : 'fold' }));
+  const toggleStatuses = () =>
+    toggleSection('statuses', coreStatusesOpen, (nextOpen) => ({
+      type: 'inboxStatuses',
+      op: nextOpen ? 'unfold' : 'fold',
+    }));
+  const toggleBeingBuilt = () =>
+    toggleSection('beingBuilt', coreBeingBuiltOpen, (nextOpen) => ({
+      type: 'beingBuilt',
+      op: nextOpen ? 'open' : 'close',
+    }));
   // An approval the agent waits on (or one just answered) keeps the dock open while typing: it is
   // drawn nowhere else (gx-chat-core extras/dock_approvals.rs; desktop `render_work_dock`).
   const stays = rows.some((row) => isTrue(row, 'stays'));
+  // The open Inbox's sections for Collapse All (inbox/foldAll.ts). A single one folds by its own title.
+  const foldSections: (FoldSection & { press: () => void })[] = [
+    ...(pings !== null ? [{ key: 'pings', open: showPings, press: togglePings }] : []),
+    ...(statuses !== null && statusSections.length === 0
+      ? [{ key: 'statuses', open: showStatuses, press: toggleStatuses }]
+      : statusSections.map((section) => {
+          const id = str(section, 'id');
+          const open = !isTrue(section, 'folded');
+          const command = { type: 'inboxStatuses', op: open ? 'fold' : 'unfold', section: id };
+          return { key: `statuses:${id}`, open, press: () => dispatch(command as never) };
+        })),
+    ...(beingBuilt !== null ? [{ key: 'beingBuilt', open: showBeingBuilt, press: toggleBeingBuilt }] : []),
+    ...(snoozed.length > 0
+      ? [{ key: 'snoozed', open: snoozedOpen, press: () => setSnoozedOpen((was) => !was) }]
+      : []),
+    ...(recent.length > 0 ? [{ key: 'recent', open: recentOpen, press: () => setRecentOpen((was) => !was) }] : []),
+  ];
+  const foldAllSections = () => {
+    const { flip, previous } = foldAll(foldSections, openBefore.current);
+    openBefore.current = previous;
+    animateNextFold();
+    for (const section of foldSections) if (flip.includes(section.key)) section.press();
+  };
   const collapsed = !collapsible || hiddenInCore || (errorShown && !errorPeek) || (typing && !peek && !stays);
   if (shownCollapsed.current !== null && shownCollapsed.current !== collapsed) animateNextFold();
   shownCollapsed.current = collapsed;
+  const canFoldAll = !collapsed && foldSections.length > 1;
   const limit = typeof dock?.phoneLimit === 'number' ? dock.phoneLimit : 3;
   const listRows = heldPings.rows;
   const hidden = Math.max(0, listRows.length - limit);
@@ -827,7 +870,7 @@ export function WorkDock({
               }
               catchUp={catchUpButton}
               onCatchUp={(command) => dispatch(command as never)}
-              onMore={clearInbox !== null ? () => setHeadMenu(true) : undefined}
+              onMore={clearInbox !== null || canFoldAll ? () => setHeadMenu(true) : undefined}
               onHeight={setHeadHeight}
               onOpenWork={
                 onOpenWork ?? (() => dispatch({ type: 'showCoordinatorBoardGroup', group: 'needs' } as never))
@@ -868,12 +911,7 @@ export function WorkDock({
                         value={pings}
                         dispatch={dispatch}
                         openOverride={showPings}
-                        onToggle={() =>
-                          toggleSection('pings', corePingsOpen, (nextOpen) => ({
-                            type: 'inboxPings',
-                            op: nextOpen ? 'unfold' : 'fold',
-                          }))
-                        }
+                        onToggle={togglePings}
                       />
                     </DockStick>
                   ) : null}
@@ -982,12 +1020,7 @@ export function WorkDock({
                         scope={scope}
                         part="header"
                         openOverride={showStatuses}
-                        onToggle={() =>
-                          toggleSection('statuses', coreStatusesOpen, (nextOpen) => ({
-                            type: 'inboxStatuses',
-                            op: nextOpen ? 'unfold' : 'fold',
-                          }))
-                        }
+                        onToggle={toggleStatuses}
                       />
                     </DockStick>
                   ) : null}
@@ -1009,12 +1042,7 @@ export function WorkDock({
                         scope={scope}
                         part="header"
                         openOverride={showBeingBuilt}
-                        onToggle={() =>
-                          toggleSection('beingBuilt', coreBeingBuiltOpen, (nextOpen) => ({
-                            type: 'beingBuilt',
-                            op: nextOpen ? 'open' : 'close',
-                          }))
-                        }
+                        onToggle={toggleBeingBuilt}
                       />
                     </DockStick>
                   ) : null}
@@ -1182,10 +1210,11 @@ export function WorkDock({
         {/* The Inbox header menu (desktop `work_dock_header_menu`): Clear Inbox with the line saying
             what it marks and that nothing is deleted (gx-chat-core `clear_inbox_hint`). Catch up is
             the bar's own ▶ (Q1146 A), so it is not repeated here. */}
-        {clearInbox !== null ? (
+        {clearInbox !== null || canFoldAll ? (
           <Sheet visible={headMenu} onClose={() => setHeadMenu(false)} title={INBOX_NAME}>
             <WorkMenuList
               rows={[
+                ...(canFoldAll ? [{ ...foldAllLook(foldSections), command: FOLD_ALL }] : []),
                 ...(clearInbox !== null
                   ? [
                       {
@@ -1199,7 +1228,8 @@ export function WorkDock({
               ]}
               onPick={(command) => {
                 setHeadMenu(false);
-                dispatch(command as never);
+                if (command === FOLD_ALL) foldAllSections();
+                else dispatch(command as never);
               }}
             />
           </Sheet>
@@ -1208,6 +1238,9 @@ export function WorkDock({
     </TranscriptFlagsProvider>
   );
 }
+
+/** The menu's own row for Collapse All, which no core knows. */
+const FOLD_ALL: JsonRecord = { type: 'foldAll' };
 
 /** The Inbox bar's gap between its items, and the padding inside each count and the Inbox label:
  * together one even space between everything on the bar (desktop `HEAD_GAP`, `HEAD_CHIP_PAD`). */
@@ -1965,6 +1998,7 @@ function DockRow({
         divider={opened}
         room={-(DOCK_INSETS + DOCK_LEAD)}
         question={str(row, 'title')}
+        givenBack={row.ticked}
         scope={scope}
         dispatch={dispatch as never}
         afterSheet={afterSheet}
@@ -2894,14 +2928,12 @@ function WorkCard({ card, dispatch }: { card: JsonRecord; dispatch: Dispatch }) 
                   key={`answer:${index}`}
                   kind="secondary"
                   label={str(button, 'label')}
-                  // The recommended answer carries the question forms' star (`askCard.tsx` `RecommendedMark`).
+                  // The recommended answer carries the question forms' star (`askCard.tsx` `RecommendedStar`).
                   trailing={
-                    isTrue(button, 'recommended') ? (
-                      <Glyph name="star" size={10} color={tint(askColor(P.light), 0.75)} />
-                    ) : undefined
+                    isTrue(button, 'recommended') ? <RecommendedStar color={P.foreground} /> : undefined
                   }
                   accessibilityLabel={
-                    isTrue(button, 'recommended') ? `${str(button, 'label')}, Recommended` : undefined
+                    isTrue(button, 'recommended') ? spokenAnswer(str(button, 'label'), true) : undefined
                   }
                   icon={isTrue(button, 'picked') ? 'check' : undefined}
                   disabled={busy}
