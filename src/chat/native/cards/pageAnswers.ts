@@ -43,7 +43,7 @@ import { pageInRun, pageSent, type PageSend } from '../../../inbox/pageSent';
 import { notePage } from '../../../inbox/store';
 import type { MachineConnectionTarget } from '../../../machines/credentials';
 import { machineNameById } from '../../../machines/store';
-import { unsendMs } from '../../../settingsSync/unsend';
+import { answerUndoMs } from '../../../settingsSync/unsend';
 import { openComputerForward, type ComputerAddress } from '../../../webPreview/machineLinks';
 import { localPreviewUrl } from '../../../webPreview/urls';
 import {
@@ -559,7 +559,7 @@ export function cancelPageAnswers(id: string): void {
 }
 
 function queueWithUndo(entry: PendingAnswers): void {
-  const setting = unsendMs();
+  const setting = answerUndoMs();
   const quiet = entry.change === undefined && isSeenOnlyBody(entry.body);
   const wait = quiet ? Math.max(setting, QUIET_UNDO_MS) : setting;
   if (wait === 0) {

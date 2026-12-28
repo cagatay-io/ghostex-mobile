@@ -39,6 +39,14 @@ export function unsendMs(): number {
   return unsendOn(state) ? unsendSeconds(state) * 1000 : 0;
 }
 
+/**
+ * How long an answer from the Inbox, Catch up or a Live page can be taken back: as long as Unsend, 5 seconds while that
+ * is off. Mirrors `answer_wait_from_settings` in packages/gx-chat-core/src/composer/unsend.rs, which has the user's words.
+ */
+export function answerUndoMs(): number {
+  return unsendMs() || UNSEND_SECONDS_DEFAULT * 1000;
+}
+
 export function setUnsendOn(on: boolean): void {
   void editSyncedEntry(UNSEND_KEY, on);
 }
