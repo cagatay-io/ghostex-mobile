@@ -1136,7 +1136,6 @@ export const MachineNoticeCopy = localized({
   reconnecting: (name: string) => fill('Waiting for Ghostex on {computer}', { computer: name }),
   busy: (name: string) => fill('Ghostex is busy on {computer}', { computer: name }),
   /** More than one computer the line speaks for. */
-  several: (count: number) => fill("{count} computers aren't connected", { count }),
   severalSlow: (count: number) => fill('{count} computers are slow to answer', { count }),
   /** After a computer's name while its list is the copy read before the failure (the composer's computer picker). */
   staleShort: (ago: string) => fill('list from {ago}', { ago }),
@@ -1146,8 +1145,6 @@ export const MachineNoticeCopy = localized({
   daysAgo: (count: number) => fill('{count} d ago', { count }),
   /** The line's hint: a tap opens the Connections sheet. */
   detailsHint: "Shows every computer's connection",
-  /** On a closed project whose computer can't be reached, in place of what its chats would say. */
-  notLive: 'not live',
   /** The card about a computer that can't be reached (screens/sessions-screen/AwayCard.tsx). */
   lastSeenMaybeAsleep: (ago: string) =>
     fill('Last seen {ago}. It may be asleep, or the connection is off.', { ago }),

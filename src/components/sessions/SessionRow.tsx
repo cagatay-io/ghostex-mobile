@@ -81,7 +81,7 @@ import {
   HeadsetGlyph,
   ServerGlyph,
 } from './icons';
-import { AwayMark, useAway, useAwayOpacity } from './AwayMark';
+import { useAway, useAwayOpacity } from './AwayMark';
 import { ComputerIconGlyph } from './ComputerIconGlyph';
 import WorkChips, {
   ChipGlyph,
@@ -924,9 +924,7 @@ export default function SessionRow({
               {session.agentbox !== undefined ? <AgentboxBadge agentbox={session.agentbox} /> : null}
               {session.cloudBox !== undefined ? <CloudBoxBadge cloudBox={session.cloudBox} /> : null}
               {/* Its computer's icon last before the status, as the desktop's row (computer_mark.rs); while it shows, the status and the time sit in a slot of one width so the icons line up down the list (CDXC:RemoteMachines 2026-11-12 in the desktop's native_sidebar/status.rs). */}
-              {away && machineId !== undefined ? (
-                <AwayMark machineId={machineId} size={ds(13)} />
-              ) : showTrailingComputerIcon && computerIcon !== null ? (
+              {showTrailingComputerIcon && computerIcon !== null ? (
                 <ComputerIconGlyph look={computerIcon} size={ds(12)} color={ink.muted} />
               ) : null}
               {question ||
