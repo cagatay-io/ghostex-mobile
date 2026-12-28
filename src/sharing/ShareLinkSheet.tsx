@@ -39,6 +39,7 @@ import {
   type ShareItem,
   type SharingState,
 } from './api';
+import { KeepOnlineRow, onlineCopyNote, useCopyGoingOnline, useOnlineAccount } from './onlineCopy';
 import { createShareLink, isMakingShareLink, shareLinkKey, watchShareLink } from './createShareLink';
 
 export type ShareSheetTarget =
@@ -77,6 +78,7 @@ export function ShareLinkSheet({
   const [error, setError] = useState<string | null>(null);
   const [expiry, setExpiry] = useState<ShareExpiry>('24h');
   const [passcodeOn, setPasscodeOn] = useState(false);
+  const [onlineOn, setOnlineOn] = useState(false);
   const [copied, setCopied] = useState<'link' | 'code' | null>(null);
   /** The computer's own defaults for a new link were taken over. */
   const initialized = useRef(false);
@@ -150,6 +152,9 @@ export function ShareLinkSheet({
   })();
 
   const enabled = state?.config?.enabled ?? true;
+  const account = useOnlineAccount(visible && target?.kind === 'page' ? machine : undefined);
+  const keepsOnline = onlineOn && account?.available === true;
+  useCopyGoingOnline(visible ? machine : undefined, activeShare?.online?.state === 'goingOnline', setState);
 
   const enableSharing = async () => {
     if (!machine || busy) return;
@@ -168,7 +173,7 @@ export function ShareLinkSheet({
     if (!machine || !target || linkKey === null || busy) return;
     const payload =
       target.kind === 'page'
-        ? { op: 'createPage', pageId: target.pageId, expiry, requirePasscode: passcodeOn }
+        ? { op: 'createPage', pageId: target.pageId, expiry, requirePasscode: passcodeOn, online: keepsOnline }
         : { op: 'createPort', port: target.port, title: target.title, expiry, requirePasscode: passcodeOn };
     const subject = target.kind === 'page' || target.title.trim().length > 0 ? target.title : `Port ${target.port}`;
     setBusy(true);
@@ -209,15 +214,21 @@ export function ShareLinkSheet({
   const shownError = useWasmMaskedText(error ?? '');
   if (!visible || !target) return null;
 
+  const online = activeShare?.online;
+  const goingOnline = online?.state === 'goingOnline';
+  const copyNote = online === undefined ? null : onlineCopyNote(online);
+  const leaving = state?.copiesLeaving;
   const privacyNote =
     target.kind === 'page'
-      ? 'Anyone with the link can view this Live page and answer its questions. Outside answers arrive in this chat labeled with their name.'
+      ? online !== undefined || (activeShare === null && keepsOnline)
+        ? 'Anyone with the link can view this Live page, also while your computer is off. Their answers arrive in this chat, labeled with their name, once your computer is on. Stopping takes the page offline within about ten minutes.'
+        : 'Anyone with the link can view this Live page and answer its questions. Outside answers arrive in this chat labeled with their name.'
       : `Anyone with the link can reach localhost:${target.port} while Ghostex is open on this computer.`;
 
   const green = appearance.light ? '#168049' : '#34d399';
   const amber = appearance.light ? '#b45309' : '#fbbf24';
   const offline = activeShare?.offline === true;
-  const statusColor = offline ? amber : green;
+  const statusColor = offline || goingOnline ? amber : green;
   const danger = appearance.light ? '#b91c1c' : '#f87171';
   const panelBg = appearance.light ? 'rgba(0,0,0,0.04)' : 'rgba(255,255,255,0.055)';
   const raisedBg = appearance.light ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.08)';
@@ -248,7 +259,9 @@ export function ShareLinkSheet({
                 {activeShare ? (
                   <View style={[styles.livePill, { backgroundColor: `${statusColor}24` }]}>
                     <View style={[styles.liveDot, { backgroundColor: statusColor }]} />
-                    <Text style={[styles.liveText, { color: statusColor }]}>{offline ? 'Offline' : 'Live'}</Text>
+                    <Text style={[styles.liveText, { color: statusColor }]}>
+                      {offline ? 'Offline' : goingOnline ? 'Going online' : 'Live'}
+                    </Text>
                   </View>
                 ) : null}
               </View>
@@ -295,6 +308,9 @@ export function ShareLinkSheet({
             <View style={styles.section}>
               {offline && activeShare.offlineReason ? (
                 <Text style={[styles.noteText, { color: amber }]}>{activeShare.offlineReason}</Text>
+              ) : null}
+              {copyNote !== null ? (
+                <Text style={[styles.noteText, { color: copyNote.wrong ? amber : appearance.muted }]}>{copyNote.text}</Text>
               ) : null}
               <View style={[styles.noteBox, { backgroundColor: panelBg, borderColor: hairline }]}>
                 <Text style={[styles.noteText, { color: appearance.muted }]}>{privacyNote}</Text>
@@ -417,6 +433,24 @@ export function ShareLinkSheet({
                   );
                 })}
               </View>
+
+              {leaving !== undefined && leaving.count > 0 ? (
+                <Text style={[styles.noteText, { color: leaving.problem ? amber : appearance.muted }]}>
+                  {leaving.problem
+                    ? `The copy you stopped is still online. Ghostex keeps trying to take it off. ${leaving.problem}`
+                    : 'The copy you stopped is going offline. That can take ten minutes.'}
+                </Text>
+              ) : null}
+
+              {account !== null ? (
+                <KeepOnlineRow
+                  account={account}
+                  value={keepsOnline}
+                  onValueChange={setOnlineOn}
+                  disabled={busy}
+                  style={[styles.switchRow, { backgroundColor: panelBg, borderColor: hairline }]}
+                />
+              ) : null}
 
               <SwitchRow
                 label="Require passcode"
