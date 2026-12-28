@@ -36,6 +36,10 @@ export const MachinesCopy = localized({
       count === 1
         ? `An older entry for ${computer} was removed. Its saved data is now here.`
         : `${count} older entries for ${computer} were removed. Their saved data is now here.`,
+    same: (count: number, computer: string) =>
+      count === 1
+        ? `${computer} was saved twice, so its chats showed twice. The extra entry is now hidden.`
+        : `${computer} was saved ${count + 1} times, so its chats showed more than once. The extra entries are now hidden.`,
   },
   remove: {
     title: (name: string) => `Remove ${name}?`,

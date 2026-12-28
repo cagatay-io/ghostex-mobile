@@ -25,6 +25,7 @@ import { create } from 'zustand';
 import { logAppEvent } from '../app/appLog';
 import { chatMachineLink, onChatLinkHandshake } from '../chat/rust/machine-link';
 import { isDemoMachine } from '../demo/identity';
+import { useInventoryStore } from '../inventory/store';
 import { askMeshChange, cancelMeshChange, readMesh, revealToMesh, type MeshRequest, type MeshView } from '../security/meshRequests';
 import { useComputerIconsStore } from './computerIcons';
 import { getDeviceApiToken, setPassphrase, setPublicKey, setSshKey, type MachineConnectionTarget } from './credentials';
@@ -41,7 +42,8 @@ import { cardSshKey, phoneCard } from './phoneCard';
 import { onPhonePaired } from './phonePaired';
 import { removeComputerFromPhone } from './removeComputer';
 import { sshPairingRunning, startSshPairing } from './sshPairing';
-import { machineSyncsSettings, useMachinesStore, type MachineRecord } from './store';
+import { answers, serverIdOfList } from './sameServer';
+import { enabledMachines, machineSyncsSettings, useMachinesStore, type MachineRecord } from './store';
 
 /** What a computer lists when it answers `/api/computerPhones`. */
 const CAPABILITY = 'computerPhones';
@@ -167,7 +169,41 @@ const syncs = (machineId: string): boolean => {
 /** This phone's computer that is `serverId`, however it was added. */
 export function machineOfServer(serverId: string): MachineRecord | undefined {
   const { facts } = useComputerIconsStore.getState();
-  return useMachinesStore.getState().machines.find((machine) => facts[machine.id]?.serverId === serverId);
+  const { machines } = useMachinesStore.getState();
+  return machines.find((machine) => facts[machine.id]?.serverId === serverId) ?? answeringAs(serverId);
+}
+
+/** The computer whose chats are `serverId`'s, while it answers. */
+function answeringAs(serverId: string): MachineRecord | undefined {
+  const { inventoriesByMachineId: lists } = useInventoryStore.getState();
+  return useMachinesStore
+    .getState()
+    .machines.find(({ id }) => answers(lists[id]) && serverIdOfList(lists[id]?.summary) === serverId);
+}
+
+/** How long a computer that is still connecting may take to say who it is. */
+const SAYS_WHO_MS = 15_000;
+
+/**
+ * Waits until every computer of this phone that never said which one it is has answered or failed.
+ *
+ * CDXC:RemotePairing 2026-12-28 WHY:
+ * An entry the person typed in long ago has no id here until its first answer. At a start the other computers answer in
+ * the same second, so one of them named it before it could, it was taken for a new one and saved a second time, and
+ * every chat showed twice.
+ */
+async function everyoneSaidWho(): Promise<void> {
+  const open = (): boolean => {
+    const { facts } = useComputerIconsStore.getState();
+    const { inventoriesByMachineId: lists } = useInventoryStore.getState();
+    return enabledMachines(useMachinesStore.getState()).some((machine) => {
+      const list = lists[machine.id];
+      return !isDemoMachine(machine) && !facts[machine.id]?.serverId && (list === undefined || !list.hasLoaded);
+    });
+  };
+  for (const end = Date.now() + SAYS_WHO_MS; open() && Date.now() < end;) {
+    await new Promise((done) => setTimeout(done, 250));
+  }
 }
 
 /** How this phone would get to `computer`; `pick`: over Easy Connect, once the person says so. */
@@ -301,6 +337,7 @@ async function followNow(source: MachineConnectionTarget, view: GroupView): Prom
       // Taken off this phone by the person.
       entry.removed = true;
     } else {
+      if (machineOfServer(serverId) === undefined) await everyoneSaidWho();
       const own = machineOfServer(serverId);
       if (own === undefined) await add(source, computer, false);
       else await takeOver(own, computer);

@@ -8,7 +8,8 @@
  * code; the Android notification, its one Android-only attention surface, reads the same inbox.
  */
 
-import { enabledMachines, machineDisplayLabel, useMachinesStore, type MachineRecord } from '../machines/store';
+import { computersOnce } from '../machines/computersInUse';
+import { machineDisplayLabel, useMachinesStore, type MachineRecord } from '../machines/store';
 import { useInventoryStore, type MachineInventory } from '../inventory/store';
 import { useSettingsStore } from '../settings/store';
 import type { ClosedSession } from '../sessions/sessionSearch';
@@ -36,11 +37,11 @@ export type AttentionInboxState = {
 };
 
 /**
- * Every enabled computer's inbox. Until the removed sessions are loaded no Done or Failed row shows, whether its
+ * Every enabled computer's inbox, each computer once. Until the removed sessions are loaded no Done or Failed row shows, whether its
  * computer answers or not, so a removed one never flashes up there (`buildAttentionList`).
  */
 export function attentionInboxOf(inputs: AttentionInboxInputs): AttentionInboxState {
-  const enabled = enabledMachines({ machines: [...inputs.machines] });
+  const enabled = computersOnce(inputs.machines, inputs.inventories);
   const shown: MachineFeed[] = [];
   const loadingIds: string[] = [];
   const legacyIds: string[] = [];
