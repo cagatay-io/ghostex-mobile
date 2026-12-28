@@ -324,7 +324,7 @@
  "An agent waits for this": "Этого ждёт агент",
  "An earlier change was applied": "Предыдущее изменение применено",
  "An extension: share a chat through a link that opens it in a browser.": "Расширение: поделиться чатом по ссылке, которая открывает его в браузере.",
- "An idle chat this long is compacted, and so is a session before Ghostex carries it on after a restart or a usage-limit reset. An agent can have its own size on its page.": "Простаивающий чат такого размера сжимается, как и сессия перед тем, как Ghostex продолжит её после перезапуска или сброса лимита. У агента может быть свой размер на его странице.",
+ "An idle chat this long is compacted, and so is a session before Ghostex carries it on after a restart or a usage-limit reset. An agent can have its own size on its page. A coordinator this big is compacted at its next quiet moment, without a long idle wait.": "Простаивающий чат такого размера сжимается, как и сессия перед тем, как Ghostex продолжит её после перезапуска или сброса лимита. У агента может быть свой размер на его странице. Координатор такого размера сжимается в ближайший спокойный момент, без долгого ожидания в неактивности.",
  "An update": "Обновление",
  "An update is ready. Please restart to update first: it may already be fixed.": "Обновление готово. Сначала перезапустите для обновления: возможно, это уже исправлено.",
  "Analytics": "Аналитика",

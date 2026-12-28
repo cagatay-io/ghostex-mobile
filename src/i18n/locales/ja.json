@@ -324,7 +324,7 @@
  "An agent waits for this": "エージェントが待っています",
  "An earlier change was applied": "以前の変更が適用されました",
  "An extension: share a chat through a link that opens it in a browser.": "拡張機能: ブラウザで開くリンクでチャットを共有します。",
- "An idle chat this long is compacted, and so is a session before Ghostex carries it on after a restart or a usage-limit reset. An agent can have its own size on its page.": "この長さのアイドルチャットは圧縮されます。再起動や使用量上限のリセット後に Ghostex が再開する前のセッションも同様です。エージェントのページで個別のサイズを設定できます。",
+ "An idle chat this long is compacted, and so is a session before Ghostex carries it on after a restart or a usage-limit reset. An agent can have its own size on its page. A coordinator this big is compacted at its next quiet moment, without a long idle wait.": "この長さのアイドルチャットは圧縮されます。再起動や使用量上限のリセット後に Ghostex が再開する前のセッションも同様です。エージェントのページで個別のサイズを設定できます。この大きさのコーディネーターは、長いアイドル時間を待たず、次に手が空いたときに圧縮されます。",
  "An update": "アップデート",
  "An update is ready. Please restart to update first: it may already be fixed.": "アップデートの準備ができました。先に再起動してアップデートしてください。すでに修正されている可能性があります。",
  "Analytics": "分析",

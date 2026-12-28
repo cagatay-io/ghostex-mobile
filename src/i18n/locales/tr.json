@@ -324,7 +324,7 @@
  "An agent waits for this": "Bir ajan bunu bekliyor",
  "An earlier change was applied": "Önceki bir değişiklik uygulandı",
  "An extension: share a chat through a link that opens it in a browser.": "Bir eklenti: sohbeti tarayıcıda açılan bir bağlantıyla paylaşın.",
- "An idle chat this long is compacted, and so is a session before Ghostex carries it on after a restart or a usage-limit reset. An agent can have its own size on its page.": "Bu kadar boşta kalan bir sohbet sıkıştırılır; Ghostex'in yeniden başlatma veya kullanım sınırı sıfırlamasından sonra sürdürdüğü oturumlar da. Her ajanın kendi sayfasında kendi boyutu olabilir.",
+ "An idle chat this long is compacted, and so is a session before Ghostex carries it on after a restart or a usage-limit reset. An agent can have its own size on its page. A coordinator this big is compacted at its next quiet moment, without a long idle wait.": "Bu kadar boşta kalan bir sohbet sıkıştırılır; Ghostex'in yeniden başlatma veya kullanım sınırı sıfırlamasından sonra sürdürdüğü oturumlar da. Her ajanın kendi sayfasında kendi boyutu olabilir. Bu boyuttaki bir koordinatör, uzun süre boşta kalması beklenmeden bir sonraki sakin anında sıkıştırılır.",
  "An update": "Bir güncelleme",
  "An update is ready. Please restart to update first: it may already be fixed.": "Bir güncelleme hazır. Lütfen önce güncellemek için yeniden başlatın: sorun zaten düzelmiş olabilir.",
  "Analytics": "Analiz",

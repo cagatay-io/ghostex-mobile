@@ -324,7 +324,7 @@
  "An agent waits for this": "Ein Agent wartet darauf",
  "An earlier change was applied": "Eine frühere Änderung wurde angewendet",
  "An extension: share a chat through a link that opens it in a browser.": "Eine Erweiterung: Einen Chat über einen Link teilen, der ihn in einem Browser öffnet.",
- "An idle chat this long is compacted, and so is a session before Ghostex carries it on after a restart or a usage-limit reset. An agent can have its own size on its page.": "Ein so lange inaktiver Chat wird verdichtet, ebenso eine Sitzung, bevor Ghostex sie nach Neustart oder Limit-Zurücksetzung weiterführt. Ein Agent kann auf seiner Seite eine eigene Größe haben.",
+ "An idle chat this long is compacted, and so is a session before Ghostex carries it on after a restart or a usage-limit reset. An agent can have its own size on its page. A coordinator this big is compacted at its next quiet moment, without a long idle wait.": "Ein so lange inaktiver Chat wird verdichtet, ebenso eine Sitzung, bevor Ghostex sie nach Neustart oder Limit-Zurücksetzung weiterführt. Ein Agent kann auf seiner Seite eine eigene Größe haben. Ein Koordinator dieser Größe wird im nächsten ruhigen Moment verdichtet, ohne lange Wartezeit im Leerlauf.",
  "An update": "Ein Update",
  "An update is ready. Please restart to update first: it may already be fixed.": "Ein Update ist bereit. Bitte starten Sie zuerst neu, um zu aktualisieren: Es ist möglicherweise schon behoben.",
  "Analytics": "Analysen",
