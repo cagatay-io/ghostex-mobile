@@ -295,6 +295,10 @@ function CatchUpBody({
                 .join(' · ')}
               above={
                 <View style={styles.abovePage}>
+                  <SenderLine
+                    row={phase === 'status' ? item : obj(item?.row)}
+                    onOpen={(command) => dispatch(command as never)}
+                  />
                   <GoneNotice gone={obj(item?.gone)} dispatch={dispatch} />
                   <Why why={obj(item?.why)} oneLine />
                 </View>
