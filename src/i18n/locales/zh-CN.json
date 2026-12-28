@@ -2850,6 +2850,7 @@
  "Reply-length check": "回复长度检查",
  "Replying, Stop and typing from this phone go through now.": "现在可从这部手机回复、停止和输入。",
  "Replying, Stop and typing from this phone still wait for approval there each time.": "从这部手机回复、停止和输入时，每次仍需在那里批准。",
+ "Report a Bug with AI": "用 AI 报告 Bug",
  "Report text": "报告文本",
  "Report to": "汇报给",
  "Reports with details from an agent on a good model get fixed within 1 day and help Ghostex improve faster. What the agent gathers stays completely private until you edit and confirm the post.": "由使用优秀模型的智能体提供详情的报告，会在 1 天内得到修复，并帮助 Ghostex 更快改进。在你编辑并确认发布之前，智能体收集的内容完全保密。",
@@ -5010,5 +5011,8 @@
  "list from {ago}": "列表更新于{ago}",
  "Your chats are safe and update when you're online again.": "你的聊天是安全的，恢复网络后会更新。",
  "{count} min ago": "{count} 分钟前",
- "No internet on this phone": "这部手机没有网络"
+ "No internet on this phone": "这部手机没有网络",
+ "Copy Path on {computer}": "复制 {computer} 上的路径",
+ "Copy path on {computer}": "复制 {computer} 上的路径",
+ "Copied path on {computer}": "已复制 {computer} 上的路径"
 }

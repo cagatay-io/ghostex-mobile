@@ -148,6 +148,7 @@ import {
 } from '../../machines/store';
 import { AchievementsCopy } from '../../copy/achievements';
 import { GxAirCopy } from '../../copy/gxAir';
+import { CopyPathCopy } from '../../copy/copyPath';
 import { SessionsMenuCopy } from '../../copy/sessionsMenu';
 import { useGxAirShown } from '../../gxAir/store';
 import { useSettingsStore } from '../../settings/store';
@@ -811,7 +812,7 @@ export function useSessionsScreenMenus({
         return;
       case 'copyWorkspaceProjectPathForGroup': {
         const { header } = requireProject();
-        copyToClipboard(header.projectPath, COPY_NOTICES.path);
+        copyToClipboard(header.projectPath, CopyPathCopy.copied(machineName(machine)));
         return;
       }
       case 'copySessionDetails':
@@ -821,7 +822,7 @@ export function useSessionsScreenMenus({
         copyToClipboard(message.text, COPY_NOTICES.text);
         return;
       case 'copyProjectFolderPath':
-        copyToClipboard(message.path, COPY_NOTICES.path);
+        copyToClipboard(message.path, CopyPathCopy.copied(machineName(machine)));
         return;
       case 'setSessionWorkLinks': {
         const { session } = requireSession().item;
@@ -1345,6 +1346,7 @@ export function useSessionsScreenMenus({
     if (!home && bot !== true && header.projectId.length > 0) own.push('renameProject');
     const menu = buildProjectMenu(
       {
+        computer: machineName(ctx.machine),
         groupId: header.projectKey,
         projectId: header.projectId,
         isWorktree: header.icon.isWorktree,
@@ -1393,7 +1395,7 @@ export function useSessionsScreenMenus({
     const folders = projectFoldersOf(ctx.header);
     if (folders === null) return [];
     const view = sidebarMenuView(
-      projectFolderMenu(ctx.header.projectKey, folders, folder),
+      projectFolderMenu(ctx.header.projectKey, folders, folder, machineName(ctx.machine)),
       [],
       {
         openPath: () => undefined,

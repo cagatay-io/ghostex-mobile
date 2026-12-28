@@ -30,7 +30,9 @@ export type OtherTarget =
   | { kind: 'file'; file: ProjectFileHit }
   | { kind: 'bot'; machineId: string; botId: string; name: string; face: string; picture: string; color: string }
   | { kind: 'automation'; machineId: string; projectId: string; projectName: string }
-  | { kind: 'prompt'; content: string };
+  | { kind: 'prompt'; content: string }
+  /** Send Bug / Feedback. */
+  | { kind: 'feedback' };
 
 export type SearchTarget = ChatTarget | OtherTarget;
 
