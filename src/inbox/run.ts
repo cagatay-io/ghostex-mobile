@@ -12,6 +12,7 @@
  */
 
 import { inboxItemKey, itemsOf, secretsFirst, type InboxItem, type InboxList, type InboxProject } from './list';
+import { bySuggestionRating } from './rating';
 
 /** What an item asks for, and the parts the start offers alone. */
 export type InboxPart = 'quick' | 'page' | 'review' | 'suggestion' | 'finished';
@@ -283,9 +284,9 @@ export class InboxRun {
         .sort((left, right) => RANK[left.part] - RANK[right.part]);
       if (entries.length > 0) sections.push({ group: 'project', project, entries });
     }
-    const suggestions = this.projects.flatMap(({ key }) =>
-      this.entries.filter((entry) => entry.project === key && suggestion(entry)),
-    );
+    const suggestions = this.projects
+      .flatMap(({ key }) => this.entries.filter((entry) => entry.project === key && suggestion(entry)))
+      .sort((left, right) => bySuggestionRating(left.item, right.item));
     if (suggestions.length > 0) sections.push({ group: 'suggestions', project: null, entries: suggestions });
     return sections;
   }

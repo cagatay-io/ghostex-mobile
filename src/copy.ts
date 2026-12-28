@@ -2608,6 +2608,9 @@ export const InboxCopy = localized({
   asksMerge: 'Merge?',
   asksAllow: 'Allow?',
   asksSecret: 'Secret',
+  /** A suggestion's rating, in its menu (`inbox/rating.ts`). */
+  rating: 'Rating',
+  ratingNotSaved: 'Rating not saved',
   whatToCheck: 'What to check',
   /** Before a reviewed item's title while it can be taken back. */
   approved: 'Approved',

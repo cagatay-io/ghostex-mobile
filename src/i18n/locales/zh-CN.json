@@ -5013,5 +5013,11 @@
  "list from {ago}": "列表更新于{ago}",
  "Your chats are safe and update when you're online again.": "你的聊天是安全的，恢复网络后会更新。",
  "{count} min ago": "{count} 分钟前",
- "No internet on this phone": "这部手机没有网络"
+ "No internet on this phone": "这部手机没有网络",
+ "Rating": "重要程度",
+ "P0: broken or unsafe now": "P0：目前已损坏或不安全",
+ "P1: worth doing soon": "P1：值得尽快处理",
+ "P2: good, no hurry": "P2：不错，不着急",
+ "P3: nice to have": "P3：有了更好",
+ "Rating not saved": "重要程度未保存"
 }

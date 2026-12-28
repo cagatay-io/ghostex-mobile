@@ -5011,5 +5011,11 @@
  "list from {ago}": "liste : {ago}",
  "Your chats are safe and update when you're online again.": "Vos chats sont en sécurité et se mettront à jour dès votre retour en ligne.",
  "{count} min ago": "il y a {count} min",
- "No internet on this phone": "Pas d’internet sur ce téléphone"
+ "No internet on this phone": "Pas d’internet sur ce téléphone",
+ "Rating": "Priorité",
+ "P0: broken or unsafe now": "P0 : cassé ou dangereux maintenant",
+ "P1: worth doing soon": "P1 : à faire bientôt",
+ "P2: good, no hurry": "P2 : utile, pas pressé",
+ "P3: nice to have": "P3 : un plus",
+ "Rating not saved": "Priorité non enregistrée"
 }

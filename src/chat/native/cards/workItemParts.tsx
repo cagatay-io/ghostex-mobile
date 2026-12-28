@@ -1217,6 +1217,18 @@ function menuAction(action: string, label: string, row: JsonRecord): WorkMenuRow
         });
       return rows.length > 0 ? [{ label, icon: 'edit', rows }] : [];
     }
+    // A suggestion's P0 to P3 (gx-chat-core extras/suggestion_rating.rs).
+    case 'rate': {
+      const rows = arr(row.rate)
+        .map(obj)
+        .flatMap((choice): WorkMenuRow[] => {
+          const command = choice === null ? null : obj(choice.command);
+          return command === null
+            ? []
+            : [{ label: str(choice, 'label'), command, checked: isTrue(choice ?? {}, 'checked') }];
+        });
+      return rows.length > 0 ? [{ label, icon: 'arrows-sort', rows }] : [];
+    }
     case 'openThread':
       return run('message-share', row.openThread).map((item) => ({ ...item, agent: str(obj(row.sender), 'agent') }));
     case 'copyText':

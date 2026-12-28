@@ -11,6 +11,7 @@
 import { coreText } from '../i18n/coreText';
 import type { ApprovalRequest } from '../security/approvalPayload';
 import type { Gone } from './gone';
+import { bySuggestionRating } from './rating';
 
 export type InboxAnswer = {
   label: string;
@@ -73,6 +74,10 @@ export type InboxItem = {
   suggestion: { word: string; icon: string } | null;
   /** "3 times +1": how often a suggestion came up and how many belong with it, empty for one of its own. */
   count: string;
+  /** A suggestion's rating (`p0` to `p3`), empty for one without and for everything else. */
+  rating: string;
+  /** The rows of its Rating menu; none from a computer that takes no rating. */
+  ratings: { id: string; label: string; checked: boolean }[];
   title: string;
   /** What a notice asks in a few words ("Run: git push"), for its row; empty for everything else. */
   notice: string;
@@ -291,6 +296,12 @@ function itemOf(row: Fields): InboxItem {
     finished: row.finished === true,
     suggestion: text(suggestion.word).length > 0 ? { word: text(suggestion.word), icon: text(suggestion.icon) } : null,
     count: text(row.count),
+    rating: text(row.priority),
+    ratings: list(row.rate).map((choice) => ({
+      id: text(choice.id),
+      label: coreText(text(choice.label)),
+      checked: choice.checked === true,
+    })),
     title: text(row.title),
     notice: text(row.notice),
     chat: text(row.chat),
@@ -462,9 +473,11 @@ export function urgentIn(inbox: InboxList): InboxEntry[] {
     .sort((left, right) => secretsFirst(left.item, right.item));
 }
 
-/** What the agents of the projects shown suggest, for the group under the projects. */
+/** What the agents of the projects shown suggest, for the group under the projects: by their rating over all of them. */
 export const suggestionsIn = (inbox: InboxList): InboxEntry[] =>
-  inbox.shown.flatMap((project) => project.suggestions.map((item) => ({ project, item })));
+  inbox.shown
+    .flatMap((project) => project.suggestions.map((item) => ({ project, item })))
+    .sort((left, right) => bySuggestionRating(left.item, right.item));
 
 /**
  * What the line above the Sessions screen's bottom bar counts, in the main Catch up's order (`run.ts`): what an agent has stopped for, then project by project its pings before what waits for a review, each chat's own together,

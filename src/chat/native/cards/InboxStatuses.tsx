@@ -40,6 +40,7 @@ import {
   type WorkMenuRow,
 } from './workItemParts';
 import { useDropWaitingReply, useQuestionReplyOwner } from '../transcript/QuestionReply';
+import { ratingMark } from '../../../inbox/rating';
 import { restMark } from '../../../inbox/restMark';
 
 /** The dock's Statuses section, or null when no status is unread. */
@@ -306,6 +307,7 @@ export function StatusesSection({
             // A suggestion's row has its word and title; its card names the thread.
             const suggestion = note && str(row, 'noteKind') === 'suggestion';
             const word = suggestionWord(row);
+            const rating = ratingMark(row.priority);
             const thread = suggestion ? '' : str(row, 'thread');
             const key = str(row, 'key');
             const sent = str(row, 'age') || str(row, 'sent');
@@ -318,7 +320,7 @@ export function StatusesSection({
               ) : null;
             const belowTitle = finished && (thread.length > 0 || seenCommand !== null);
             const seenLabel = str(row, 'seenLabel') || 'Seen';
-            const rowLabel = [word, str(row, 'title'), thread, sent].filter((part) => part.length > 0).join(', ');
+            const rowLabel = [word, str(row, 'title'), rating.word, thread, sent].filter((part) => part.length > 0).join(', ');
             const hasLongPressMenu = arr(row.menu).length > 0;
             // Queue it beside the check, so many can be queued one after the other (SuggestionQueue.tsx).
             const queueIt = obj(obj(row.suggestion)?.doIt);
@@ -357,6 +359,9 @@ export function StatusesSection({
                         </View>
                       ) : null}
                     </View>
+                    {rating.word.length > 0 ? (
+                      <Text style={[styles.rowSent, rating.first && { color: P.foreground }]}>{rating.word}</Text>
+                    ) : null}
                     {finished || threadName === null ? sentTime : null}
                   </View>
                   {belowTitle ? (

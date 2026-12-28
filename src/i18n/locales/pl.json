@@ -5013,5 +5013,11 @@
  "list from {ago}": "lista: {ago}",
  "Your chats are safe and update when you're online again.": "Twoje czaty są bezpieczne i zaktualizują się, gdy znów będziesz online.",
  "{count} min ago": "{count} min temu",
- "No internet on this phone": "Brak internetu w tym telefonie"
+ "No internet on this phone": "Brak internetu w tym telefonie",
+ "Rating": "Ważność",
+ "P0: broken or unsafe now": "P0: teraz zepsute lub niebezpieczne",
+ "P1: worth doing soon": "P1: warto zrobić wkrótce",
+ "P2: good, no hurry": "P2: dobre, bez pośpiechu",
+ "P3: nice to have": "P3: miły dodatek",
+ "Rating not saved": "Nie zapisano ważności"
 }

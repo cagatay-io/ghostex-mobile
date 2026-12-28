@@ -5013,5 +5013,11 @@
  "list from {ago}": "liste: {ago}",
  "Your chats are safe and update when you're online again.": "Sohbetleriniz güvende; yeniden çevrimiçi olunca güncellenir.",
  "{count} min ago": "{count} dk önce",
- "No internet on this phone": "Bu telefonda internet yok"
+ "No internet on this phone": "Bu telefonda internet yok",
+ "Rating": "Önem",
+ "P0: broken or unsafe now": "P0: şu anda bozuk veya güvensiz",
+ "P1: worth doing soon": "P1: yakında yapmaya değer",
+ "P2: good, no hurry": "P2: iyi, acelesi yok",
+ "P3: nice to have": "P3: olsa iyi olur",
+ "Rating not saved": "Önem kaydedilmedi"
 }

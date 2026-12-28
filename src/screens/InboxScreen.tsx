@@ -46,6 +46,7 @@ import { inboxMenu, menuAnswer, onThisPhone } from '../inbox/menu';
 import { runPageAction } from '../inbox/pageActions';
 import { supportsShareLinks } from '../sharing/api';
 import { openInboxChat, openInboxItem, openInboxSender } from '../inbox/open';
+import { ratingMark } from '../inbox/rating';
 import { restMark } from '../inbox/restMark';
 import {
   canClearFinished,
@@ -78,6 +79,7 @@ import {
   answerInboxItem,
   leaveOutInboxProject,
   muteInboxProject,
+  rateSuggestion,
   refreshEveryInbox,
   useInbox,
 } from '../inbox/store';
@@ -124,6 +126,9 @@ const PAGE_ICONS: Partial<Record<string, GlyphName>> = {
   exportPage: 'file-down',
   importAnswers: 'file-up',
 };
+
+/** What `more` holds while an item's menu shows its ratings. */
+const RATING = 'rating';
 
 type Menu =
   | { kind: 'projects'; frame: MenuAnchor }
@@ -638,6 +643,29 @@ export default function InboxScreen({ navigation }: Props) {
       });
       items.unshift({ ...sender, icon: <AgentMark icon={agent} size={14} /> } as ContextMenuItem);
     }
+    if (item.ratings.length > 0 && !item.busy) {
+      // Made here too, for the same reason.
+      if (more === RATING) {
+        return [
+          row('back', InboxCopy.rating, () => setMore(null), 'chevron-left'),
+          ...item.ratings.map(
+            ({ id, label, checked }): ContextMenuItem => ({
+              kind: 'item',
+              key: `rating-${id}`,
+              label,
+              selected: checked,
+              onPress: () => {
+                setMenu(null);
+                setMore(null);
+                void rateSuggestion(project, item, id);
+              },
+            }),
+          ),
+        ];
+      }
+      const rating = { ...row('rating', InboxCopy.rating, () => setMore(RATING), 'arrows-sort'), submenu: true };
+      items.splice(items.findIndex(({ key }) => key === 'openSender') + 1, 0, rating as ContextMenuItem);
+    }
     const under = more === null ? null : inboxMenu(item, { onScreen: false }).find(({ rows }) => rows !== undefined);
     if (under !== null && under !== undefined) {
       const back = row('back', under.label, () => setMore(null), 'chevron-left');
@@ -797,6 +825,7 @@ export default function InboxScreen({ navigation }: Props) {
         // CDXC:Inbox 2026-12-26 DECISION: User: "i want every item in the inbox to just be 1 line item pls". So its project stands beside the title, never under it (desktop native_inbox/rows.rs).
         const beside = named ? masked(project.name) : '';
         const asks = item.busy ? '' : restMark(item);
+        const rating = ratingMark(item.rating);
         // What is to review reads like a ping until it was opened.
         const quiet =
           item.kind === 'suggestion' || item.kind === 'savedAnswer'
@@ -840,6 +869,9 @@ export default function InboxScreen({ navigation }: Props) {
               >
                 {asks}
               </Text>
+            ) : null}
+            {rating.word.length > 0 && !item.busy ? (
+              <Text style={[styles.asks, { color: rating.first ? appearance.foreground : muted }]}>{rating.word}</Text>
             ) : null}
             <Text style={[styles.age, { color: muted }]}>
               {item.busy ? InboxCopy.sending : item.count || age(item.at)}

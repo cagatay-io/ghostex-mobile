@@ -5013,5 +5013,11 @@
  "list from {ago}": "daftar dari {ago}",
  "Your chats are safe and update when you're online again.": "Chat Anda aman dan akan diperbarui saat Anda online lagi.",
  "{count} min ago": "{count} mnt lalu",
- "No internet on this phone": "Ponsel ini tidak ada internet"
+ "No internet on this phone": "Ponsel ini tidak ada internet",
+ "Rating": "Prioritas",
+ "P0: broken or unsafe now": "P0: rusak atau tidak aman sekarang",
+ "P1: worth doing soon": "P1: layak segera dikerjakan",
+ "P2: good, no hurry": "P2: bagus, tidak mendesak",
+ "P3: nice to have": "P3: boleh ada",
+ "Rating not saved": "Prioritas tidak tersimpan"
 }
