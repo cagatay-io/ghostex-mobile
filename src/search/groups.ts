@@ -4,7 +4,7 @@
  *
  * CDXC:Sessions 2026-12-25 DECISION:
  * User: "yo i like something about t3code which is that their cmd + k searches everything. can we please implement something like this? I hate how ours is split between different things ... it even searches in messages so u can jump to thread easily". They picked one list with a heading per kind, names first and messages in a group of their own. On the phone too: Chats, In messages, Projects, Inbox and Live pages, Settings, Files, GBots and automations, Saved prompts; four chats, five messages and three of the rest, each heading saying how many more there are. For a search this replaces the 2026-11-27 choice of one list, best match first.
- * SEE-ALSO: packages/gx-core/src/quick_access/search_rows.rs in the main repo (the desktop's groups; its commands and best match are not on the phone).
+ * SEE-ALSO: packages/gx-core/src/quick_access/search_rows.rs in the main repo (the desktop's groups; of its commands only Send Bug / Feedback is on the phone, and its best match is not).
  */
 
 import { HOME_LABEL } from '../contract/chief';
@@ -18,6 +18,7 @@ import type { InboxItem, InboxList } from '../inbox/list';
 import type { SettingsSearchResult } from '../screens/settings/search/settingsSearchIndex';
 import type { ProjectFileHit } from '../sessions/projectFileSearch';
 import { chatFindQuery } from '../sessions/sessionSearch';
+import { asksForFeedback, FEEDBACK_SEARCH_TEXT, feedbackTitle } from './feedbackCommand';
 import type { SearchKind } from './kinds';
 import { closedProjectsOf, type SavedPromptName } from './lists';
 import { fold, Matcher, NEARLY, type Name } from './match';
@@ -26,7 +27,8 @@ import { chatId, openChats, type ClosedChat, type ComputerNames, type OpenChat }
 import { detailOf, type ChatFind, type SearchRow, type SearchTarget } from './rows';
 import type { ComputerAnswer } from './useComputerSearch';
 
-export type GroupKey = 'chats' | 'messages' | 'projects' | 'inbox' | 'settings' | 'files' | 'bots' | 'prompts';
+export type GroupKey =
+  'commands' | 'chats' | 'messages' | 'projects' | 'inbox' | 'settings' | 'files' | 'bots' | 'prompts';
 
 /** A group before its rows are cut to what it shows (order.ts). */
 export type SearchGroup = {
@@ -74,6 +76,7 @@ const OPEN_FIRST = 0.05;
 type Found = { score: number; at: number; key: string; row: () => SearchRow };
 
 const CAPS: Record<GroupKey, number> = {
+  commands: 1,
   chats: 4,
   messages: 5,
   projects: 3,
@@ -84,6 +87,7 @@ const CAPS: Record<GroupKey, number> = {
   prompts: 3,
 };
 const KIND_OF: Record<GroupKey, SearchKind | null> = {
+  commands: null,
   chats: 'chats',
   messages: 'chats',
   projects: 'projects',
@@ -329,6 +333,16 @@ function inboxGroup(input: SearchInput, matcher: Matcher): SearchGroup {
   return group(input, 'inbox', found);
 }
 
+/** Send Bug / Feedback, the one command of the desktop's the phone has a screen for. */
+function commandGroup(input: SearchInput, matcher: Matcher): SearchGroup {
+  const title = feedbackTitle(input.query);
+  const asked = asksForFeedback(input.query);
+  const score = asked ? 2 : matcher.score(fold(title), FEEDBACK_SEARCH_TEXT);
+  const key = 'command:feedback';
+  const made = (): SearchRow => row(matcher, key, title, [], { kind: 'feedback' });
+  return group(input, 'commands', score === null ? [] : [{ score, at: 0, key, row: made }]);
+}
+
 /** Settings are matched and ordered as in the Settings screen's own search. */
 function settingsGroup(input: SearchInput, matcher: Matcher): SearchGroup {
   return group(
@@ -459,12 +473,16 @@ export function searchGroups(input: SearchInput): SearchGroup[] {
     files: () => [fileGroup(input, matcher)],
     prompts: () => [promptGroup(input, matcher)],
   };
+  const commands = input.kind === 'all' ? [commandGroup(input, matcher)] : [];
+  const asked = asksForFeedback(input.query);
   const groups =
     input.kind === 'all'
       ? [
+          ...(asked ? commands : []),
           ...chatGroups(input, matcher),
           projectGroup(input, matcher),
           inboxGroup(input, matcher),
+          ...(asked ? [] : commands),
           settingsGroup(input, matcher),
           fileGroup(input, matcher),
           botGroup(input, matcher),
