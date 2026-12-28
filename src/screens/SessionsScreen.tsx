@@ -642,11 +642,9 @@ export default function SessionsScreen({ navigation }: Props) {
   }, [machine, machines, machineSpaces, listSummary, selectedSummary, spaceInventories, selectedWorkspaceId, workspaceIdOf]);
   const spaceItems = useMemo(() => spaceRowItems(machineSpaces, spaceProjectIcons), [machineSpaces, spaceProjectIcons]);
   const hideProjectIcons = followsFirstProject(listSummary, selectedSpaceId);
-  /** The Space row's ids in its order, for the list's swipe between Spaces. */
-  const spaceSwipeOrder = useMemo(
-    () => spaceRowOrder(spaceItems, activeProjects).map((item) => item.spaceId),
-    [spaceItems, activeProjects],
-  );
+  /** The Space row in its order, for the list's swipe between Spaces. */
+  const spaceRow = useMemo(() => spaceRowOrder(spaceItems, activeProjects), [spaceItems, activeProjects]);
+  const spaceSwipeOrder = useMemo(() => spaceRow.map((item) => item.spaceId), [spaceRow]);
   /**
    * Where a project's agent pick is remembered and which pick it starts (./agentChoice.ts): the
    * computer's "Remember the agent you pick", the project (a worktree counts as its parent) and the
@@ -2193,7 +2191,7 @@ export default function SessionsScreen({ navigation }: Props) {
         <View style={{ overflow: 'hidden' }}>
           {hasScreenArt ? null : <HeaderBackdrop baseColor={sidebarAppearance.background} />}
           <SpacesTitle
-            spaces={spaceRowOrder(spaceItems, activeProjects)}
+            spaces={spaceRow}
             selectedSpaceId={selectedSpaceId}
             countsBySpaceId={spaceCounts}
             // The tile of the list that shows takes it away again, as the row's does.
@@ -2597,7 +2595,7 @@ export default function SessionsScreen({ navigation }: Props) {
         {swipeTarget !== null && machine !== null ? (
           <SpaceSwipeLine
             target={swipeTarget}
-            name={spaceItems.find((space) => space.spaceId === swipeTarget.spaceId)?.name ?? ''}
+            name={spaceRow.find((space) => space.spaceId === swipeTarget.spaceId)?.name ?? ''}
             bottom={BOTTOM_BAR_OVER_LIST + 8 + inboxLineHeight}
             onGo={() => selectSpace(machine.id, swipeTarget.spaceId)}
           />
