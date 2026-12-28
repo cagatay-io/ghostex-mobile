@@ -504,6 +504,9 @@ export default function InboxScreen({ navigation }: Props) {
       const item = { kind: 'item', key, label, ...more, onPress } as const;
       return icon === null ? item : { ...item, icon: <Glyph name={icon} size={14} color={muted} /> };
     };
+    /** A row that turns the open menu to its page `to`, or back to its first with null. */
+    const turn = (key: string, label: string, to: string | null, icon: GlyphName): ContextMenuItem =>
+      ({ ...row(key, label, () => {}, icon), onPress: () => setMore(to), submenu: to !== null }) as ContextMenuItem;
     const doing = (actions: readonly SectionAction[]): ContextMenuItem[] =>
       actions.flatMap(({ key, label, icon, note, run }) => [
         row(key, label, run, icon),
@@ -647,7 +650,7 @@ export default function InboxScreen({ navigation }: Props) {
       // Made here too, for the same reason.
       if (more === RATING) {
         return [
-          row('back', InboxCopy.rating, () => setMore(null), 'chevron-left'),
+          turn('back', InboxCopy.rating, null, 'chevron-left'),
           ...item.ratings.map(
             ({ id, label, checked }): ContextMenuItem => ({
               kind: 'item',
@@ -663,12 +666,12 @@ export default function InboxScreen({ navigation }: Props) {
           ),
         ];
       }
-      const rating = { ...row('rating', InboxCopy.rating, () => setMore(RATING), 'arrows-sort'), submenu: true };
-      items.splice(items.findIndex(({ key }) => key === 'openSender') + 1, 0, rating as ContextMenuItem);
+      const rating = turn('rating', InboxCopy.rating, RATING, 'arrows-sort');
+      items.splice(items.findIndex(({ key }) => key === 'openSender') + 1, 0, rating);
     }
     const under = more === null ? null : inboxMenu(item, { onScreen: false }).find(({ rows }) => rows !== undefined);
     if (under !== null && under !== undefined) {
-      const back = row('back', under.label, () => setMore(null), 'chevron-left');
+      const back = turn('back', under.label, null, 'chevron-left');
       const own = onThisPhone(under.rows ?? [], shares).map(({ action, label }) => pageRow(action ?? '', label));
       return [back, ...own.filter((one) => one !== null)];
     }
@@ -676,7 +679,7 @@ export default function InboxScreen({ navigation }: Props) {
       if (action === null && label.length === 0) items.push({ kind: 'separator', key: 'page-line' });
       else if (action === null) items.push({ kind: 'heading', key: `heading-${label}`, label });
       else if (rows !== undefined) {
-        items.push({ ...row(action, label, () => setMore(item.id), 'dots'), submenu: true } as ContextMenuItem);
+        items.push(turn(action, label, item.id, 'dots'));
       } else if (action !== 'copyReference' && pageRow(action, label) !== null) {
         items.push(pageRow(action, label) as ContextMenuItem);
       }
@@ -822,6 +825,7 @@ export default function InboxScreen({ navigation }: Props) {
         const { project, item, named } = entry;
         const mark = inboxMark(item, appearance.light);
         const title = masked(item.notice || plainTitle(item));
+        // CDXC:Inbox 2026-12-29 WHY: A suggestion's icon alone says what it is about here: with the word, its rating, its project and two buttons, a phone's row had room for one word of the title. The word is in its menu, in Catch up and in what a screen reader says.
         // CDXC:Inbox 2026-12-26 DECISION: User: "i want every item in the inbox to just be 1 line item pls". So its project stands beside the title, never under it (desktop native_inbox/rows.rs).
         const beside = named ? masked(project.name) : '';
         const asks = item.busy ? '' : restMark(item);
@@ -852,12 +856,14 @@ export default function InboxScreen({ navigation }: Props) {
                 numberOfLines={1}
                 style={[styles.itemTitle, styles.itemWords, { color: quiet ? muted : appearance.foreground }]}
               >
-                {item.suggestion !== null ? <Text style={{ color: muted }}>{`${coreText(item.suggestion.word)}  `}</Text> : null}
                 {title}
                 {item.refused.length > 0 ? <Text style={{ color: danger }}>{`  ${masked(item.refused)}`}</Text> : null}
               </Text>
               {beside.length > 0 ? (
-                <Text numberOfLines={1} style={[styles.small, styles.beside, { color: muted }]}>
+                <Text
+                  numberOfLines={1}
+                  style={[styles.small, styles.beside, item.suggestion !== null && styles.besideShort, { color: muted }]}
+                >
                   {beside}
                 </Text>
               ) : null}
@@ -1167,6 +1173,7 @@ const styles = StyleSheet.create({
   itemLine: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
   itemWords: { flex: 1, minWidth: 0 },
   beside: { flexShrink: 0, maxWidth: '38%' },
+  besideShort: { maxWidth: '27%' },
   itemText: { flex: 1, minWidth: 0, gap: 2 },
   itemTitle: { fontSize: 15.5 },
   small: { fontSize: 13, lineHeight: 18 },

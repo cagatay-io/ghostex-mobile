@@ -17,7 +17,9 @@ import { Glyph } from '../../chat/native/cards/icons';
 import { ageLabel } from '../../chat/native/cards/questionAge';
 import MarkdownBox from '../../components/common/MarkdownBox';
 import { InboxCopy } from '../../copy';
+import { coreText } from '../../i18n/coreText';
 import { plainTitle, type InboxItem } from '../../inbox/list';
+import { ratingMark } from '../../inbox/rating';
 import type { InboxRunProject, InboxRunStep } from '../../inbox/run';
 import { GhostexRadii, GhostexStrokeWidth, SidebarPalette } from '../../theme/palette';
 import { useAppearance } from '../../theme/useAppearance';
@@ -45,9 +47,16 @@ function kindOf(item: InboxItem): string {
   }
 }
 
-/** What an item is and how old: the line at the top of its card. */
+/** What an item is and how old: the line at the top of its card ("Suggestion · P0 · Bug · 4h"). */
 export function runItemKind(item: InboxItem, nowMs: number): string {
-  return [kindOf(item), item.at === null ? '' : ageLabel(nowMs, item.at)].filter((part) => part.length > 0).join(' · ');
+  return [
+    kindOf(item),
+    ratingMark(item.rating).word,
+    item.suggestion === null ? '' : coreText(item.suggestion.word),
+    item.at === null ? '' : ageLabel(nowMs, item.at),
+  ]
+    .filter((part) => part.length > 0)
+    .join(' · ');
 }
 
 function CardHead({
