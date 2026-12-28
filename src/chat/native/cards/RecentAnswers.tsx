@@ -110,7 +110,6 @@ export function RecentRow({ row, chat, onPress }: { row: JsonRecord; chat: RustC
   const age = str(row, 'age');
   const pressable = obj(row.open) !== null || obj(row.readOnly) !== null || obj(row.showInChat) !== null;
   const held = menuRows.length > 0;
-  const sender = isTrue(obj(row.sender), 'own') ? '' : str(obj(row.sender), 'title');
   return (
     <>
       <Pressable
@@ -127,11 +126,6 @@ export function RecentRow({ row, chat, onPress }: { row: JsonRecord; chat: RustC
         <Text style={styles.rowTitle} numberOfLines={1}>
           {str(row, 'title')}
         </Text>
-        {sender.length > 0 ? (
-          <Text style={styles.rowSender} numberOfLines={1}>
-            {sender}
-          </Text>
-        ) : null}
         {showOutcome ? (
           <Text style={styles.rowOutcome} numberOfLines={1}>
             {outcome}
@@ -570,7 +564,6 @@ const useStyles = themedStyles((P) => ({
     fontSize: PROSE_SIZE - 1,
     color: P.muted,
   },
-  rowSender: { flexShrink: 1, maxWidth: '28%', lineHeight: PROSE_LINE, fontSize: PROSE_SIZE - 1, color: P.muted },
   rowAge: { flexShrink: 0, lineHeight: PROSE_LINE, fontSize: PROSE_SIZE - 1, color: P.muted },
   undoBtn: {
     flexShrink: 0,
