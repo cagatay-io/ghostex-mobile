@@ -836,7 +836,7 @@ export default function InboxScreen({ navigation }: Props) {
             {asks.length > 0 ? (
               <Text
                 numberOfLines={1}
-                style={[styles.asks, { color: appearance.foreground, backgroundColor: pressedFill }]}
+                style={[styles.asks, { color: appearance.foreground }]}
               >
                 {asks}
               </Text>
@@ -1138,7 +1138,7 @@ const styles = StyleSheet.create({
   itemText: { flex: 1, minWidth: 0, gap: 2 },
   itemTitle: { fontSize: 15.5 },
   small: { fontSize: 13, lineHeight: 18 },
-  asks: { flexShrink: 0, fontSize: 12, lineHeight: 18, paddingHorizontal: 8, borderRadius: 9, overflow: 'hidden' },
+  asks: { flexShrink: 0, fontSize: 13 },
   age: { fontSize: 13, fontVariant: ['tabular-nums'] },
   rowButtons: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   rowButton: { width: 34, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },

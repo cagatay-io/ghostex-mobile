@@ -543,11 +543,9 @@ export function RestMark({ words }: { words: string }) {
   const styles = useStyles();
   if (words.length === 0) return null;
   return (
-    <View style={styles.restMark}>
-      <Text style={styles.restMarkText} numberOfLines={1}>
-        {words}
-      </Text>
-    </View>
+    <Text style={styles.restMark} numberOfLines={1}>
+      {words}
+    </Text>
   );
 }
 
@@ -813,14 +811,7 @@ const useStyles = themedStyles((P) => ({
   footer: { paddingLeft: inboxRow.icon.width + inboxRow.line.gap },
   withSeen: { minHeight: 44, paddingRight: 44 },
   reviewFooter: { minHeight: 44, paddingRight: 96 },
-  restMark: {
-    flexShrink: 0,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 999,
-    backgroundColor: P.ink(0.1),
-  },
-  restMarkText: { fontSize: 12, lineHeight: 16, color: P.foreground },
+  restMark: { flexShrink: 0, fontSize: PROSE_SIZE, lineHeight: PROSE_LINE, color: P.foreground },
   reviewButton: { position: 'absolute', bottom: 10, right: 8 },
   whatToCheck: { marginTop: 10, gap: 2 },
   whatLabel: { fontSize: PROSE_SIZE, lineHeight: PROSE_LINE, fontWeight: '500', color: P.foreground },
