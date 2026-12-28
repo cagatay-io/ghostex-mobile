@@ -46,7 +46,7 @@ import { initPushNotifications } from './src/notifications/pushStore';
 import { useAgentHotkeysStore } from './src/settings/agentHotkeys';
 import { useExtraKeysStore } from './src/settings/extraKeys';
 import { initSettingsNativeSync } from './src/settings/nativeSync';
-import { useSettingsStore } from './src/settings/store';
+import { useSettingsStore, useWordsInUse } from './src/settings/store';
 import { initChatGridClaim } from './src/terminal/chatGridClaim';
 import { initTerminalKeepAwake } from './src/terminal/keepAwake';
 import { initTerminalEvents, useTerminalStore } from './src/terminal/sessions';
@@ -232,6 +232,8 @@ export default function App() {
 }
 
 function AppContent() {
+  // The screens' titles below are read here.
+  useWordsInUse();
   const appearance = useAppearance();
   const terminalSurface = useTerminalColours().chrome;
   const navigationTheme = useMemo<Theme>(() => {

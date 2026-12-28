@@ -231,6 +231,7 @@ export function openWorkReply(
       ...(isTrue(reply, 'sendOnly') ? { sendOnly: true } : {}),
       ...(str(reply, 'sendLabel').length > 0 ? { sendLabel: str(reply, 'sendLabel'), hint: str(reply, 'hint') } : {}),
       ...(str(reply, 'refuseKeys').length > 0 ? { refuseKeys: str(reply, 'refuseKeys'), holdsTyped } : {}),
+      ...(str(reply, 'undoable').length > 0 ? { undoable: str(reply, 'undoable') } : {}),
       scope,
       arrow: true,
     },
@@ -707,6 +708,7 @@ export function WorkAnswerLine({
   replyIconOnly = false,
   context = null,
   fit = false,
+  givenBack,
 }: {
   /** The question these answers belong to (`askIdentity`). */
   card: string;
@@ -769,6 +771,8 @@ export function WorkAnswerLine({
    * other content (Autopilot's words, `AutopilotLine`), so its own width says nothing about the room it has.
    */
   fit?: boolean;
+  /** The answers an Undo took back from a pick-several ask, by their labels: ticked again (gx-chat-core `row.ticked`). */
+  givenBack?: unknown;
 }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
@@ -785,6 +789,11 @@ export function WorkAnswerLine({
     setTickedIn(guard.asked);
     setTicked([]);
   }
+  const back = JSON.stringify(Array.isArray(givenBack) ? givenBack : []);
+  useEffect(() => {
+    const labels = JSON.parse(back) as string[];
+    if (labels.length > 0) setTicked(labels);
+  }, [back]);
   // The answer whose description shows under the line, by its label (`AnswerInfo`).
   const [info, setInfo] = useState<string | null>(null);
   // The line's own width and each button's whole width, measured (`measured`), so the fold holds at

@@ -66,7 +66,8 @@ import { RECOMMENDED_STAR_ROOM, RecommendedStar, spokenAnswer } from './askCard'
 import { AutopilotLine, hasAutopilotLine } from './AutopilotLine';
 import { RequestWords } from './RequestWords';
 import { RelayedAsk, RelayedAskEnd } from './RelayedApprovalCard';
-import { useQuestionReplyOwner } from '../transcript/QuestionReply';
+import { UndoNotice } from '../../../components/common/UndoNotice';
+import { reopenReply, useQuestionReplyOwner } from '../transcript/QuestionReply';
 import { SecretPing, secretOfRow } from './SecretRequestCard';
 
 type Dispatch = (action: never) => void;
@@ -176,6 +177,15 @@ export function CatchUpSheet({ value, chat }: { value: JsonRecord | null; chat: 
     if (Platform.OS === 'ios') replyAfter.current = open;
     else open();
   };
+  // Words of a Reply that still waited go back into its sheet, which opens the same way.
+  const undo = (command: JsonRecord) => {
+    dispatch(command as never);
+    if (typeof command.typed !== 'string') return;
+    const open = () => reopenReply(command);
+    if (close !== null) dispatch(close as never);
+    if (Platform.OS === 'ios') replyAfter.current = open;
+    else open();
+  };
   const [size, setSize] = useState<SheetSize | null>(null);
   const clearAll = value !== null && phase === 'status' ? clearAllOf(value) : null;
   return (
@@ -201,7 +211,17 @@ export function CatchUpSheet({ value, chat }: { value: JsonRecord | null; chat: 
       }
       maxHeight="100%"
     >
-      {value !== null ? <CatchUpBody value={value} chat={chat} dispatch={dispatch} onReply={reply} sheetSize={size} leaving={leaving} /> : null}
+      {value !== null ? (
+        <CatchUpBody
+          value={value}
+          chat={chat}
+          dispatch={dispatch}
+          onReply={reply}
+          onUndo={undo}
+          sheetSize={size}
+          leaving={leaving}
+        />
+      ) : null}
     </Sheet>
   );
 }
@@ -211,6 +231,7 @@ function CatchUpBody({
   chat,
   dispatch,
   onReply,
+  onUndo,
   sheetSize,
   leaving,
 }: {
@@ -218,6 +239,7 @@ function CatchUpBody({
   chat: RustChat;
   dispatch: Dispatch;
   onReply: (reply: JsonRecord) => void;
+  onUndo: (command: JsonRecord) => void;
   sheetSize: SheetSize | null;
   leaving: RefObject<(() => Promise<void>) | null>;
 }) {
@@ -309,7 +331,7 @@ function CatchUpBody({
         </View>
         {done !== null ? (
           <View style={styles.sides}>
-            <LastDone done={done} dispatch={dispatch} />
+            <LastDone done={done} onUndo={onUndo} />
           </View>
         ) : null}
       </View>
@@ -856,18 +878,14 @@ function Done({ title, chips }: { title: string; chips: unknown[] }) {
 
 /** What was done last, with Undo while it can be taken back: it stays as long as the run is open (CDXC:Coordinators
  * 2026-12-26 in gx-chat-core `inbox_catch_up/steps.rs`). */
-function LastDone({ done, dispatch }: { done: JsonRecord; dispatch: Dispatch }) {
-  const P = useTranscriptTheme();
-  const styles = useStyles();
+function LastDone({ done, onUndo }: { done: JsonRecord; onUndo: (command: JsonRecord) => void }) {
   const command = obj(done.undo);
   return (
-    <View style={styles.undo}>
-      <Glyph name="check" size={13} color={P.cardMuted} />
-      <Text style={styles.undoText} numberOfLines={1}>
-        {[str(done, 'what'), str(done, 'title')].filter((part) => part.length > 0).join(': ')}
-      </Text>
-      {command !== null ? <TextButton label="Undo" onPress={() => dispatch(command as never)} /> : null}
-    </View>
+    <UndoNotice
+      words={[str(done, 'what'), str(done, 'title')].filter((part) => part.length > 0).join(': ')}
+      undo={InboxCopy.undo}
+      onUndo={command === null ? null : () => onUndo(command)}
+    />
   );
 }
 
@@ -1025,6 +1043,4 @@ const useStyles = themedStyles((P) => ({
   keptRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 8 },
   keptRule: { borderTopWidth: 1, borderTopColor: P.inputBorder },
   keptTitle: { flex: 1, minWidth: 0, fontSize: PROSE_SIZE, color: P.foreground },
-  undo: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
-  undoText: { flex: 1, minWidth: 0, fontSize: PROSE_SIZE, color: P.muted },
 }));
