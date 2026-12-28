@@ -324,7 +324,7 @@
  "An agent waits for this": "有智能体在等它",
  "An earlier change was applied": "此前的更改已应用",
  "An extension: share a chat through a link that opens it in a browser.": "扩展：通过可在浏览器中打开的链接分享聊天。",
- "An idle chat this long is compacted, and so is a session before Ghostex carries it on after a restart or a usage-limit reset. An agent can have its own size on its page.": "闲置且达到此大小的聊天会被压缩；重启或用量上限重置后 Ghostex 继续某个会话之前也一样。智能体可在其页面设置自己的大小。",
+ "An idle chat this long is compacted, and so is a session before Ghostex carries it on after a restart or a usage-limit reset. An agent can have its own size on its page. A coordinator this big is compacted at its next quiet moment, without a long idle wait.": "闲置且达到此大小的聊天会被压缩；重启或用量上限重置后 Ghostex 继续某个会话之前也一样。智能体可在其页面设置自己的大小。达到此大小的协调器会在下一个空闲间隙被压缩，无需长时间空闲等待。",
  "An update": "一个更新",
  "An update is ready. Please restart to update first: it may already be fixed.": "有更新已就绪。请先重启以更新：问题可能已经修复。",
  "Analytics": "分析",

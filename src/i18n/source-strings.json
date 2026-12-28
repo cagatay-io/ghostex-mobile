@@ -380,7 +380,7 @@
  "An earlier change was applied",
  "An earlier message wasn’t sent. Retry or remove it to send this one.",
  "An extension: share a chat through a link that opens it in a browser.",
- "An idle chat this long is compacted, and so is a session before Ghostex carries it on after a restart or a usage-limit reset. An agent can have its own size on its page.",
+ "An idle chat this long is compacted, and so is a session before Ghostex carries it on after a restart or a usage-limit reset. An agent can have its own size on its page. A coordinator this big is compacted at its next quiet moment, without a long idle wait.",
  "An update",
  "An update is ready. Please restart to update first: it may already be fixed.",
  "Analytics",

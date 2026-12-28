@@ -324,7 +324,7 @@
  "An agent waits for this": "Ada agen yang menunggu ini",
  "An earlier change was applied": "Perubahan sebelumnya diterapkan",
  "An extension: share a chat through a link that opens it in a browser.": "Ekstensi: bagikan chat lewat tautan yang membukanya di browser.",
- "An idle chat this long is compacted, and so is a session before Ghostex carries it on after a restart or a usage-limit reset. An agent can have its own size on its page.": "Chat yang menganggur selama ini diringkas, begitu juga sesi sebelum Ghostex melanjutkannya setelah mulai ulang atau reset batas penggunaan. Setiap agen bisa punya ukuran sendiri di halamannya.",
+ "An idle chat this long is compacted, and so is a session before Ghostex carries it on after a restart or a usage-limit reset. An agent can have its own size on its page. A coordinator this big is compacted at its next quiet moment, without a long idle wait.": "Chat yang menganggur selama ini diringkas, begitu juga sesi sebelum Ghostex melanjutkannya setelah mulai ulang atau reset batas penggunaan. Setiap agen bisa punya ukuran sendiri di halamannya. Koordinator sebesar ini diringkas pada saat tenang berikutnya, tanpa menunggu menganggur lama.",
  "An update": "Sebuah pembaruan",
  "An update is ready. Please restart to update first: it may already be fixed.": "Pembaruan sudah siap. Mulai ulang untuk memperbarui dulu: mungkin sudah diperbaiki.",
  "Analytics": "Analitik",
