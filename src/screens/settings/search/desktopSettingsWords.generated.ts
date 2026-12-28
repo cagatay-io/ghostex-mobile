@@ -918,16 +918,26 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "keywords": []
   },
   "mediaGenConfirmAbove": {
-    "title": "Confirm paid calls above ($)",
-    "subtitle": "Show a confirmation card in chat before running a paid generation estimated above this amount (default $0.25). Plan-included workers never trip this limit.",
+    "title": "Ask me before a picture or video costs more than",
+    "subtitle": "Your agents ask you in the chat before they make one that costs more than this, $0.25 at first.",
     "options": [],
-    "keywords": []
+    "keywords": [
+      "confirm paid calls",
+      "spending limit",
+      "budget",
+      "money"
+    ]
   },
   "mediaGenDailyCap": {
-    "title": "Daily spending cap ($)",
-    "subtitle": "Maximum daily paid Media Gen spend before asking for explicit approval (default $5.00).",
+    "title": "Today",
+    "subtitle": "What your agents may spend on pictures and videos in a day, $5 at first. At the limit they ask you before each paid one, until midnight. What your plans make doesn't count.",
     "options": [],
-    "keywords": []
+    "keywords": [
+      "daily spending cap",
+      "spending limit",
+      "budget",
+      "money"
+    ]
   },
   "memoryGuardEnabled": {
     "title": "Stop sessions that run the computer out of memory",

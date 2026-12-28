@@ -551,6 +551,14 @@ const GLYPHS = {
     ],
   },
   'player-play': { paths: ['M7 4v16l13 -8z'] },
+  /** Sound in Media Gen (desktop `titlebar/volume.svg`). */
+  volume: {
+    paths: [
+      'M15 8a5 5 0 0 1 0 8',
+      'M17.7 5a9 9 0 0 1 0 14',
+      'M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5',
+    ],
+  },
   'player-stop': { paths: ['M5 7a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2l0 -10'] },
   user: { paths: ['M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0', 'M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2'] },
   send: { paths: ['M10 14l11 -11', 'M21 3l-6.5 18a.55 .55 0 0 1 -1 0l-3.5 -7l-7 -3.5a.55 .55 0 0 1 0 -1l18 -6.5'] },
