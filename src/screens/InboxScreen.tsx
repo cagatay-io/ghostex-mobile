@@ -452,6 +452,7 @@ export default function InboxScreen({ navigation }: Props) {
           project.name,
           ...itemsOf(project).flatMap((item) => [
             item.title,
+            item.answeredBy,
             item.chat,
             item.notice,
             item.from,
@@ -782,7 +783,8 @@ export default function InboxScreen({ navigation }: Props) {
         const mark = inboxMark(item, appearance.light);
         const title = masked(item.notice || plainTitle(item));
         // CDXC:Inbox 2026-12-26 DECISION: User: "i want every item in the inbox to just be 1 line item pls". So its project and what is to review stand beside the title, never under it (desktop native_inbox/rows.rs).
-        const beside = [item.review?.pill ?? '', named ? masked(project.name) : ''].filter((part) => part.length > 0).join(' · ');
+        const answered = item.answeredBy === '' ? '' : InboxCopy.answeredBy(masked(item.answeredBy));
+        const beside = [answered, item.review?.pill ?? '', named ? masked(project.name) : ''].filter((part) => part.length > 0).join(' · ');
         // What is to review reads like a ping until it was opened.
         const quiet =
           item.kind === 'suggestion' || item.kind === 'savedAnswer'
@@ -792,7 +794,7 @@ export default function InboxScreen({ navigation }: Props) {
               : !item.unread;
         return (
           <HeldRow
-            label={[title, masked(item.refused), item.review?.pill ?? '', masked(item.from), named ? masked(project.name) : '', age(item.at)]
+            label={[title, answered, masked(item.refused), item.review?.pill ?? '', masked(item.from), named ? masked(project.name) : '', age(item.at)]
               .filter((part) => part.length > 0)
               .join('. ')}
             style={styles.item}

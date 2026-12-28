@@ -66,6 +66,8 @@ export type InboxItem = {
   notice: string;
   /** The name of the chat it is in. */
   chat: string;
+  /** "Sam": who answered its page's share link, unseen; empty when nobody did. */
+  answeredBy: string;
   /** "To-do from Checkout": what it is and who asks. */
   from: string;
   at: number | null;
@@ -259,6 +261,7 @@ function itemOf(row: Fields): InboxItem {
     title: text(row.title),
     notice: text(row.notice),
     chat: text(row.chat),
+    answeredBy: text(row.peopleAnswered),
     from: text(row.from),
     at: typeof row.at === 'number' ? row.at : null,
     detail: row.kind === 'savedAnswer' ? coreText(text(row.detail)) : text(row.detail),
