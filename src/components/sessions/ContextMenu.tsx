@@ -63,6 +63,8 @@ type ContextMenuAction = {
   /** Optional right-aligned informational glyph. */
   trailingIcon?: ReactElement;
   trailingIconLabel?: string;
+  /** Draws `trailingIcon` in its own colour, not dimmed. */
+  trailingIconBright?: boolean;
   /** What a press does, for VoiceOver, where the label alone does not say it (a checked row that still acts). */
   hint?: string;
   /**
@@ -545,7 +547,7 @@ export default function ContextMenu({
                   </Text>
                 ) : null}
                 {item.trailingIcon !== undefined ? (
-                  <View style={styles.itemTrailingIcon}>{item.trailingIcon}</View>
+                  <View style={[styles.itemTrailingIcon, item.trailingIconBright === true && styles.itemTrailingIconBright]}>{item.trailingIcon}</View>
                 ) : null}
                 {item.secondary !== undefined ? (
                   <Pressable
@@ -768,6 +770,7 @@ const createStyles = (appearance: Appearance) => StyleSheet.create({
     justifyContent: 'center',
     opacity: 0.58,
   },
+  itemTrailingIconBright: { opacity: 1 },
   /** The (i): 44 pt wide over the row's full height (HIG target), its glyph where it stood inside the row. */
   itemInfo: {
     width: 44,

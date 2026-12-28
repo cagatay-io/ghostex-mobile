@@ -439,7 +439,7 @@ function Answers({ of: ask, dispatch }: { of: JsonRecord | null; dispatch: Dispa
             {description.length > 0 ? <Text style={styles.answerHint}>{description}</Text> : null}
           </View>
         )}
-        {recommended ? <RecommendedStar corner /> : null}
+        {recommended ? <RecommendedStar corner color={P.foreground} /> : null}
       </Pressable>
     );
   });
@@ -918,7 +918,7 @@ function FilledButton({
     >
       {icon !== undefined ? <Glyph name={icon} size={13} color={P.cardMuted} /> : null}
       <Text style={styles.buttonText}>{label}</Text>
-      {recommended ? <RecommendedStar /> : null}
+      {recommended ? <RecommendedStar color={P.foreground} /> : null}
     </Pressable>
   );
 }
