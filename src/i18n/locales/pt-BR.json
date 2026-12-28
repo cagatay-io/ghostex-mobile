@@ -4964,5 +4964,9 @@
  "Please shorten {file}. {agent} reads only {limit} bytes of rules files in all, and {others} count too, so part of {file} never reaches it. Bring them under {limit} bytes together.": "Encurte {file}, por favor. {agent} lê só {limit} bytes de arquivos de regras no total, e {others} também contam, então parte de {file} nunca chega a ele. Deixe todos juntos abaixo de {limit} bytes.",
  "Keep what every task needs, with the most important rules first. Move rules for one area into files of their own, and say in {file} when to read each one. Don't drop a rule or change what it means without asking me: show me first what you want to cut.": "Mantenha o que toda tarefa precisa, com as regras mais importantes primeiro. Passe as regras de uma área específica para arquivos próprios e diga em {file} quando ler cada um. Não remova nenhuma regra nem mude o sentido dela sem me perguntar: mostre primeiro o que você quer cortar.",
  "This project isn't in your project list on that computer.": "Este projeto não está na sua lista de projetos nesse computador.",
- "Couldn't start the new chat. Try again.": "Não foi possível iniciar o novo chat. Tente de novo."
+ "Couldn't start the new chat. Try again.": "Não foi possível iniciar o novo chat. Tente de novo.",
+ "Swipe left to go to the next space": "Deslize para a esquerda para ir ao próximo Espaço",
+ "Swipe right to go to the previous space": "Deslize para a direita para ir ao Espaço anterior",
+ "Next space: {space}": "Próximo Espaço: {space}",
+ "Previous space: {space}": "Espaço anterior: {space}"
 }
