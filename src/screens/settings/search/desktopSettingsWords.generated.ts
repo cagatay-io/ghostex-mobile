@@ -74,7 +74,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "antigravityIdleCompactAbove": {
     "title": "Compact Antigravity chats above",
-    "subtitle": "The size at and above which Ghostex compacts an idle Antigravity chat. Inherit follows Compact chats above under Defaults. In Antigravity's row, shown while its Compact idle chats is on.",
+    "subtitle": "The size at and above which Ghostex compacts an idle Antigravity chat. Inherit follows Compact chats above under For every agent. On Antigravity's page, shown while its Compact idle chats is on.",
     "options": [
       "Inherit",
       "inherit",
@@ -298,7 +298,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "claudeCodeIdleCompactAbove": {
     "title": "Compact Claude Code chats above",
-    "subtitle": "The size at and above which Claude Code compacts an idle chat. Inherit follows Compact chats above under Defaults. In Claude Code's row, shown while its Compact idle chats is on. Applies to Claude sessions started or resumed after you change it.",
+    "subtitle": "The size at and above which Claude Code compacts an idle chat. Inherit follows Compact chats above under For every agent. On Claude Code's page, shown while its Compact idle chats is on. Applies to Claude sessions started or resumed after you change it.",
     "options": [
       "Inherit",
       "inherit",
@@ -411,7 +411,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "compactWorkersBeforeReturn": {
     "title": "Compact workers before giving them more work",
-    "subtitle": "When a worker thread has been idle for a while, Ghostex compacts it before its coordinator sends it something new. This saves usage. Your own messages never wait.\n\nOnly workers as big as Compact chats above, under Defaults, are compacted.",
+    "subtitle": "When a worker thread has been idle for a while, Ghostex compacts it before its coordinator sends it something new. This saves usage. Your own messages never wait.\n\nOnly workers as big as Compact chats above, under For every agent, are compacted.",
     "options": [],
     "keywords": []
   },
@@ -584,10 +584,11 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     ]
   },
   "defaultAgentId": {
-    "title": "Default agent",
-    "subtitle": "New chats start with this agent, in every project where you haven't picked another one.",
+    "title": "New chats start with",
+    "subtitle": "The default agent: new chats start with it, in every project where you haven't picked another one.",
     "options": [],
     "keywords": [
+      "default agent",
       "default",
       "new chat agent",
       "new session agent",
@@ -624,7 +625,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "grokIdleCompactAbove": {
     "title": "Compact Grok Build chats above",
-    "subtitle": "The size at and above which Ghostex compacts an idle Grok Build chat. Inherit follows Compact chats above under Defaults. In Grok Build's row, shown while its Compact idle chats is on.",
+    "subtitle": "The size at and above which Ghostex compacts an idle Grok Build chat. Inherit follows Compact chats above under For every agent. On Grok Build's page, shown while its Compact idle chats is on.",
     "options": [
       "Inherit",
       "inherit",
@@ -953,7 +954,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "opencodeIdleCompactAbove": {
     "title": "Compact OpenCode chats above",
-    "subtitle": "The size at and above which Ghostex compacts an idle OpenCode chat. Inherit follows Compact chats above under Defaults. In OpenCode's row, shown while its Compact idle chats is on.",
+    "subtitle": "The size at and above which Ghostex compacts an idle OpenCode chat. Inherit follows Compact chats above under For every agent. On OpenCode's page, shown while its Compact idle chats is on.",
     "options": [
       "Inherit",
       "inherit",
@@ -988,15 +989,18 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "keywords": []
   },
   "preferredAgentInterface": {
-    "title": "Default view for compatible agents",
-    "subtitle": "Automatically switch to chat as soon as Ghostex detects that an agent session supports it.",
+    "title": "Open their chats in",
+    "subtitle": "The default view for compatible agents: Chat switches on automatically as soon as Ghostex detects that an agent session supports it. The terminal stays live in the background.",
     "options": [
       "Terminal",
       "terminal",
       "Chat",
       "chat"
     ],
-    "keywords": []
+    "keywords": [
+      "default view for compatible agents",
+      "default agent view"
+    ]
   },
   "projectSessionOrder": {
     "title": "Session order (Project sidebar)",

@@ -127,7 +127,7 @@ export const COMPUTER_ONLY_SETTINGS: readonly ComputerOnlySetting[] = [
   {"key":"permissionsHomeFolders","title":"Folders agents can't read in your home folder","page":"Agent Permissions","tab":"permissions","words":[]},
   {"key":"autopilotAnswerLivePages","title":"When it shows a Live page","page":"Autopilot","tab":"autopilot","words":[]},
   {"key":"defaultPromptAgent","title":"Agent for Ghostex's own prompts","page":"Agents","tab":"agents","words":["default prompt agent","prompt agent"]},
-  {"key":"addCustomAgent","title":"Add custom agent","page":"Agents","tab":"agents","words":[]},
+  {"key":"addCustomAgent","title":"Your own agent","page":"Agents","tab":"agents","words":[]},
   {"key":"claudeInChrome","title":"Claude in Chrome","page":"Agents","tab":"agents","words":[]},
   {"key":"chatStatusLineCommand","title":"Status line command","page":"Agents","tab":"agents","words":[]},
   {"key":"claudeMemory","title":"Claude memory","page":"Agents","tab":"agents","words":[]},
