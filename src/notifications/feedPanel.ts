@@ -24,7 +24,7 @@
  */
 
 import { NotificationsCopy } from '../copy';
-import { blocksWork, isAccountPoolRow, isAccountRow, isComputerRow, isSecurityRow, isSignInEndsRow, type FeedKind, type FeedRow } from './feedContract';
+import { blocksWork, isAccountPoolRow, isAccountRow, isComputerRow, isSecurityRow, isSignInEndsRow, type FeedRow } from './feedContract';
 
 /** One computer's feed as the store holds it. */
 export type PanelMachineFeed = {
@@ -113,14 +113,14 @@ export function feedRowUrgent(row: FeedRow): boolean {
   );
 }
 
-/** The kind's word in the card's footer, as the desktop's (`GpuiNotificationFeedKind::label`). */
-export function feedKindLabel(kind: FeedKind): string {
-  return NotificationsCopy.feed.kind[kind];
+/** The card's heading, as the desktop's (`GpuiNotificationFeedItem::label`). */
+export function feedKindLabel(row: FeedRow): string {
+  return row.limit === true ? NotificationsCopy.feed.limit : NotificationsCopy.feed.kind[row.kind];
 }
 
 /** "Project · Finished" as the card's footer; the kind alone when the project name is unknown. */
 export function feedRowMeta(row: FeedRow): string {
-  const label = feedKindLabel(row.kind);
+  const label = feedKindLabel(row);
   return row.subtitle.length === 0 ? label : `${row.subtitle} · ${label}`;
 }
 

@@ -2702,6 +2702,8 @@ export const NotificationsCopy = localized({
       security: 'Check this was you',
       computerLoad: 'Low on space',
     },
+    /** The heading of a row about an account's limit. */
+    limit: 'Limit',
     unread: 'Unread',
     read: 'Read',
     markAllRead: 'Mark all read',

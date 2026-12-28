@@ -93,6 +93,8 @@ export type FeedRow = {
    * A computer that predates it never sends it (`blocksWork`).
    */
   blocks?: boolean;
+  /** An account runs low or is at its limit: the card is headed "Limit", not "Failed". */
+  limit?: boolean;
   /** Present on account rows only. */
   accountId?: string;
   /**
@@ -171,6 +173,7 @@ export function parseFeedRow(value: unknown): FeedRow | null {
     ...(accountId !== undefined && accountId.length > 0 ? { accountId } : {}),
     ...(raw.awaitingApproval === true ? { awaitingApproval: true } : {}),
     ...(typeof raw.blocks === 'boolean' ? { blocks: raw.blocks } : {}),
+    ...(raw.limit === true ? { limit: true } : {}),
     ...(raw.coordinatorAsk === true ? { coordinatorAsk: true } : {}),
     ...(inboxItem.length > 0 ? { inboxItem } : {}),
     ...(openSessionId !== undefined && openSessionId.length > 0 ? { openSessionId } : {}),

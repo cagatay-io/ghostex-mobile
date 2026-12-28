@@ -264,7 +264,7 @@ function RowContent({
   // card's full text on hover instead. Supersedes the 2026-12-13 chevron disclosure (Q1582's bounded title and
   // description stay). A phone has no hover, so its stand-in is the long press: the copy of the card lifted above
   // the menu (long press or ⋯) shows every field in full. The footer keeps the subtitle as plain text.
-  const kind = feedKindLabel(row.kind);
+  const kind = feedKindLabel(row);
   const deviceId = row.kind === 'security' && /^[0-9a-f]{32}$/i.test(row.subtitle);
   const subtitle = deviceId
     ? `${NotificationsCopy.feed.deviceId} ${row.subtitle}`
