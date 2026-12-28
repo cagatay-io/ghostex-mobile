@@ -9,6 +9,10 @@
  *
  * CDXC:Spaces 2026-12-28 DECISION: No row of coloured dots, one for each Space, under the buttons: "i dont like the dots
  * thing at the top right with colors etc just remove it". The sheet still says which Space needs the user.
+ *
+ * CDXC:Spaces 2026-12-29 DECISION: The user, of the title at 25 points: "the active projects thing at the very top left is
+ * huge, so it's getting cut off". So it is small enough for the usual names on a phone 360 wide, and grows with the
+ * phone's text size only as far as the whole name fits (`titleScale`); only a name too long at its own size is cut.
  */
 
 import { useState, type ReactElement, type ReactNode } from 'react';
@@ -73,6 +77,16 @@ export function ChatsLine({ blocks, named }: { blocks: readonly DrawerBlock[]; n
   );
 }
 
+/** Each title's width at its unscaled size, kept so a name is measured once. */
+const titleWidths = new Map<string, number>();
+
+/** How far the title may grow with the phone's text size; as it is until both widths are known. */
+function titleScale(title: string, rowWidth: number): number {
+  const wanted = titleWidths.get(title) ?? 0;
+  const room = rowWidth - TITLE_START - TITLE_GAP - TITLE_ARROW;
+  return wanted === 0 || room <= wanted ? 1 : Math.floor((room / wanted) * 100) / 100;
+}
+
 export type SpacesTitleProps = {
   /** The row's order (SpaceTabs.tsx `spaceRowOrder`). */
   spaces: readonly SpaceRowItem[];
@@ -98,6 +112,8 @@ export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
   const appearance = useAppearance();
   const ink = useSidebarInk();
   const [open, setOpen] = useState(false);
+  const [titleRoom, setTitleRoom] = useState(0);
+  const [, setMeasured] = useState(0);
   const projectsBySpace = new Map(open ? spaces.map((space) => [space.spaceId, props.projectsIn(space.spaceId)]) : []);
   const mask = useWasmMaskedTexts(
     spaces.flatMap((space) => [
@@ -172,14 +188,39 @@ export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
           accessibilityState={{ expanded: open }}
           onPress={() => setOpen(true)}
           onLongPress={props.onMenu}
+          onLayout={(event) => setTitleRoom(event.nativeEvent.layout.width)}
           style={styles.title}
         >
-          <Text style={[styles.titleText, { color: appearance.foreground }]} numberOfLines={1}>
+          <Text
+            style={[styles.titleText, { color: appearance.foreground }]}
+            numberOfLines={1}
+            maxFontSizeMultiplier={titleScale(title, titleRoom)}
+          >
             {title}
           </Text>
-          <ChevronDownGlyph size={20} color={ink.muted} />
+          <ChevronDownGlyph size={TITLE_ARROW} color={ink.muted} />
         </Pressable>
         {props.buttons}
+        {titleWidths.has(title) ? null : (
+          <View
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={styles.measure}
+          >
+            <Text
+              key={title}
+              allowFontScaling={false}
+              style={styles.titleText}
+              onLayout={(event) => {
+                titleWidths.set(title, Math.ceil(event.nativeEvent.layout.width));
+                setMeasured((count) => count + 1);
+              }}
+            >
+              {title}
+            </Text>
+          </View>
+        )}
       </View>
       <View style={styles.second}>{props.line}</View>
       <BottomSheet visible={open} onClose={() => setOpen(false)}>
@@ -228,12 +269,17 @@ export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
 }
 
 const LEAD = 22;
+const TITLE_START = 4;
+const TITLE_GAP = 4;
+const TITLE_ARROW = 18;
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
-  title: { flex: 1, minWidth: 0, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 4 },
-  titleText: { flexShrink: 1, fontSize: 25, lineHeight: 31, fontWeight: '700', letterSpacing: -0.3 },
-  second: { marginTop: -4, paddingHorizontal: 4, minHeight: 18 },
+  title: { flex: 1, minWidth: 0, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: TITLE_GAP, paddingLeft: TITLE_START },
+  titleText: { flexShrink: 1, fontSize: 20, lineHeight: 26, fontWeight: '700', letterSpacing: -0.2 },
+  /** Wide enough for any name; nobody sees it. */
+  measure: { position: 'absolute', left: 0, top: 0, width: 2000, flexDirection: 'row', opacity: 0 },
+  second: { marginTop: -6, paddingHorizontal: 4, minHeight: 18 },
   dot: { width: 9, height: 9, borderRadius: 5 },
   sheet: { paddingBottom: 12 },
   sheetHead: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: 20, paddingBottom: 8 },
