@@ -205,6 +205,8 @@ export function TranscriptScope({ chat, main, children }: { chat: RustChat; main
           document.rewindEnabled,
           obj(document.composerActions)?.stash,
           obj(document.queue)?.capabilities,
+          document.deliveryCards,
+          document.sendFailureCardPromptId,
           document.queueTakeBackIds,
           document.queueTakeBackBusy,
           document.attachingMessages,
