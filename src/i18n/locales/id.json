@@ -5019,5 +5019,8 @@
  "P1: worth doing soon": "P1: layak segera dikerjakan",
  "P2: good, no hurry": "P2: bagus, tidak mendesak",
  "P3: nice to have": "P3: boleh ada",
- "Rating not saved": "Prioritas tidak tersimpan"
+ "Rating not saved": "Prioritas tidak tersimpan",
+ "Copy Path on {computer}": "Salin path di {computer}",
+ "Copy path on {computer}": "Salin path di {computer}",
+ "Copied path on {computer}": "Path di {computer} disalin"
 }

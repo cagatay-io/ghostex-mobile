@@ -5019,5 +5019,8 @@
  "P1: worth doing soon": "P1: 早めにやる価値あり",
  "P2: good, no hurry": "P2: 良い提案、急ぎではない",
  "P3: nice to have": "P3: あるとうれしい",
- "Rating not saved": "重要度を保存できませんでした"
+ "Rating not saved": "重要度を保存できませんでした",
+ "Copy Path on {computer}": "{computer} のパスをコピー",
+ "Copy path on {computer}": "{computer} のパスをコピー",
+ "Copied path on {computer}": "{computer} のパスをコピーしました"
 }
