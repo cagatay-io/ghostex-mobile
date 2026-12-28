@@ -97,7 +97,8 @@ export default function ConnectorsPage() {
     setConnectError(null);
     setWorkspaceId(null);
     setView({ kind: 'home' });
-  }, [machine]);
+    // Another computer, not every store update of the same one, which would empty the page under the finger.
+  }, [machine?.id]);
 
   useFocusEffect(
     useCallback(() => {

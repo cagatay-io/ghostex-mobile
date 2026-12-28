@@ -38,7 +38,9 @@ export function ConnectorsStartSection({
     return () => {
       turn.current += 1;
     };
-  }, [machine, programs]);
+    // Another computer or a new read of the map, not every store update of the same computer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [machine.id, programs]);
 
   const change = useCallback(
     async (row: string, before: WhenConnectorsStart, next: Partial<WhenConnectorsStart>) => {
