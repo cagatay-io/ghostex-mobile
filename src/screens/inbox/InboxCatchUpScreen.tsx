@@ -122,7 +122,7 @@ function Run({
   const keyboardUp = useKeyboardTop() !== null;
   const [listOpen, setListOpen] = useState(false);
   const [changeBox, setChangeBox] = useState(false);
-  const [reply, setReply] = useState<string | null>(null);
+  const [box, setBox] = useState<{ on: string; words: string } | null>(null);
   const [asks, setAsks] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   /** Item key picked directly from `RunListSheet`, so its Live page stands at full size at once. */
@@ -140,6 +140,9 @@ function Run({
 
   const step = run.step();
   const on = JSON.stringify(run.current);
+  // Only of the item it was opened on: drawn once under the next one, it calls the keyboard back up over the Undo.
+  const reply = box?.on === on ? box.words : null;
+  const setReply = (words: string | null): void => setBox(words === null ? null : { on, words });
   const backToList = run.fromList && run.phase === 'end';
   useEffect(() => {
     if (!backToList) return;
@@ -154,7 +157,9 @@ function Run({
   useEffect(() => {
     const now = inboxRun();
     const write = takeInboxWrite(now?.current ?? null);
-    setReply(write?.with === 'reply' ? (write.words ?? now?.step()?.entries[0]?.item.unsent ?? '') : null);
+    setBox(
+      write?.with === 'reply' ? { on, words: write.words ?? now?.step()?.entries[0]?.item.unsent ?? '' } : null,
+    );
     setAsks(write?.with === 'askForChanges');
     setChangeBox(false);
   }, [on]);
