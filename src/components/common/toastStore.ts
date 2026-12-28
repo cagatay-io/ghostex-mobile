@@ -26,6 +26,8 @@ export type Notice = {
   action?: { label: string; onPress: () => void };
   /** Its distance from the bottom of the screen, where no `ToastPlace` says one. */
   bottom?: number;
+  /** What it is about: while a notice with this key is up, it is not shown a second time. */
+  key?: string;
 };
 
 /** How long a notice stays before it leaves. */
@@ -88,12 +90,15 @@ export function staysUnderNext<Shown>(
 }
 
 export type ToastOptions = Partial<
-  Pick<Notice, 'error' | 'title' | 'action' | 'lasting' | 'kind' | 'durationMs' | 'bottom'>
+  Pick<Notice, 'error' | 'title' | 'action' | 'lasting' | 'kind' | 'durationMs' | 'bottom' | 'key'>
 >;
 
 /** Shows a notice; the answer is its id for `clearToast` and `replaceToastMessage`, 0 when there was nothing to say. */
 export function showToast(message: string, { error = false, ...options }: ToastOptions = {}): number {
   if (message.length === 0) return 0;
+  const { key } = options;
+  const same = key === undefined ? undefined : stack.find((shown) => shown.notice.key === key && !shown.leaving);
+  if (same !== undefined) return same.notice.id;
   const id = nextId++;
   const notice: Notice = { ...options, id, message, error, announce: true };
   const stays = staysUnderNext(stack, (shown) => shown.notice.action !== undefined, options.action !== undefined);

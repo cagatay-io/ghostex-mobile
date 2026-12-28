@@ -65,11 +65,12 @@ mock.module('../copy', () => ({
 }));
 
 const { clearFinished } = require('./clearAll') as { clearFinished: (projects: readonly unknown[]) => void };
-const { currentInbox, refreshInbox, UNDO_MS } = require('./store') as {
+const { currentInbox, quietUndoMs, refreshInbox } = require('./store') as {
   currentInbox: () => { shown: { finished: { id: string }[] }[] };
+  quietUndoMs: () => number;
   refreshInbox: (machineId: string) => Promise<void>;
-  UNDO_MS: number;
 };
+const UNDO_MS = quietUndoMs();
 const shown = (): string[] => currentInbox().shown.flatMap((project) => project.finished.map(({ id }) => id));
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 

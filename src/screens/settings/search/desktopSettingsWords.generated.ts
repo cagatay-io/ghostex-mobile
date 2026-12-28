@@ -261,7 +261,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "chatUnsend": {
     "title": "Unsend",
-    "subtitle": "Every message you send waits a few seconds before the agent gets it, so you can unsend it. Press Esc or Ctrl+Z (Cmd+Z on a Mac), or the arrow beside the message, to get it back in the chat box. Answers to an agent's question go right away. Your phone follows this switch.",
+    "subtitle": "Every message you send waits a few seconds before the agent gets it, so you can unsend it. Press Esc or Ctrl+Z (Cmd+Z on a Mac), or the arrow beside the message, to get it back in the chat box. Answers from your Inbox, Catch up and Live pages wait too, with an Undo button. A question you answer in its own chat goes right away. Your phone follows this switch.",
     "options": [],
     "keywords": [
       "undo",
@@ -275,7 +275,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "chatUnsendSeconds": {
     "title": "Unsend for",
-    "subtitle": "How many seconds a message waits before the agent gets it, from 1 to 60.",
+    "subtitle": "How many seconds a message or an answer waits before the agent gets it, from 1 to 60.",
     "options": [],
     "keywords": [
       "undo",
