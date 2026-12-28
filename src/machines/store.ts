@@ -43,9 +43,11 @@ import { decodeSavedAddresses } from './easyConnectAddresses';
 import { adoptEasyConnectRoute } from './easyConnectAdopt';
 import { EASY_CONNECT_LINK_KEYS_STORAGE_KEY, forgetRegisteredLinkKeys } from './easyConnectLinkKeyState';
 import { migrateMachineData } from './machineDataMigration';
+import { GROUP_COMPUTERS_STORAGE_KEY } from './groupEntries';
 import { beginMachineRemoval, isMachineBeingRemoved, machineWritesSettled } from './machineWrites';
 import { noteDuplicateEntries } from './duplicateNotice';
 import { notePairingChanged } from './pairingEpoch';
+import { hideSameComputers } from './sameServerHeal';
 import { forgetProvenServerKeys, loadMachineProofs, PROVEN_SERVER_KEYS_STORAGE_KEY } from './provenComputer';
 import { demoMachineRecord, DEMO_MACHINE_ID, DEMO_MACHINE_NAME, isDemoMachine } from '../demo/identity';
 import { resetDemoWorld } from '../demo/world';
@@ -653,6 +655,14 @@ export const useMachinesStore = create<MachinesState>()((set, get) => ({
       } else {
         healed = (await healDuplicateComputers(loaded, currentSig)).machines;
       }
+    }
+    // Two entries whose chats were the same ones (sameServer.ts): the extra one is hidden, with its data moved.
+    if (nonDemoCount > 1) {
+      healed = await hideSameComputers(
+        healed,
+        MACHINES_STORAGE_KEY,
+        new Set([PROVEN_SERVER_KEYS_STORAGE_KEY, EASY_CONNECT_LINK_KEYS_STORAGE_KEY, GROUP_COMPUTERS_STORAGE_KEY]),
+      );
     }
     // The demo record carries its name, so one saved as "Demo computer" takes the current name.
     const machines = normalizeDemo(healed);

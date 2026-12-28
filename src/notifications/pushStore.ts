@@ -31,6 +31,7 @@ import { AppState } from 'react-native';
 import { logAppEvent } from '../app/appLog';
 import { chatMachineLink, onChatLinkHandshake } from '../chat/rust/machine-link';
 import { useInventoryStore } from '../inventory/store';
+import { hiddenDoublesOf } from '../machines/sameServer';
 import { enabledMachines, machineDisplayLabel, useMachinesStore } from '../machines/store';
 import { useSettingsStore } from '../settings/store';
 import { ensureSettingsSyncLoaded } from '../settingsSync/settingsSync';
@@ -163,6 +164,18 @@ async function sendPushToken(
     if (!offersKnownBefore) return 'superseded';
   }
   let answer = await link.rpc(REGISTER_PUSH_TOKEN_METHOD, params, PUSH_TOKEN_REQUEST_TIMEOUT_MS);
+  if (answer.error !== null && answer.error.code === 'conflict' && params.action === 'register') {
+    // The computer takes one registration per phone, and it can still be a hidden double's (machines/sameServer.ts).
+    const { machines } = useMachinesStore.getState();
+    const hidden = hiddenDoublesOf(machineId).filter((id) => machines.find((entry) => entry.id === id)?.disabled);
+    for (const id of hidden) {
+      const removal = { action: 'unregister', machineId: id } as const;
+      const removed = await link.rpc(REGISTER_PUSH_TOKEN_METHOD, removal, PUSH_TOKEN_REQUEST_TIMEOUT_MS);
+      // Registered under a pairing of its own, which only that one may end.
+      if (removed.error !== null) await sendPushToken(id, removal, current);
+    }
+    if (hidden.length > 0) answer = await link.rpc(REGISTER_PUSH_TOKEN_METHOD, params, PUSH_TOKEN_REQUEST_TIMEOUT_MS);
+  }
   if (
     answer.error !== null &&
     answer.error.code === 'badRequest' &&
