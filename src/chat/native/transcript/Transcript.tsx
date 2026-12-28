@@ -69,7 +69,7 @@ import { REPLY_FADE_MS, useReplyArrival } from './replyArrival';
 import { chatLookOf } from './context';
 import { rowGapOf, useRowGap } from './messageSpacing';
 import { StatusTail, statusTailShown } from '../cards/WorkingCard';
-import { quietLinesOf } from './quietLines';
+import { foldsKeyOf, quietLinesOf } from './quietLines';
 import { QuietItem, QuietLinesContext, QuietRow, useQuietRow } from './quietView';
 import { ReplyFoldsProvider, SmallPageCardsProvider, useAboveNewestReply } from './replyFolds';
 import {
@@ -479,6 +479,7 @@ export function NativeTranscript({ chat, items, main = true, active = true, sess
   const place = useReaderPlace({
     enabled: main,
     rowKeys,
+    foldsKey: main ? foldsKeyOf(document) : '',
     listRef,
     listOffset,
     rootRef,
@@ -608,7 +609,7 @@ export function NativeTranscript({ chat, items, main = true, active = true, sess
       applyPendingRestoreScroll();
       return;
     }
-    place.onContentSizeChange();
+    place.onSizeChange();
   }, [applyPendingRestoreScroll, place]);
   const jumpToBottom = useCallback(() => {
     restoreTargetRef.current = null;
@@ -752,9 +753,10 @@ export function NativeTranscript({ chat, items, main = true, active = true, sess
         onEndReachedThreshold={0.6}
         onScrollToIndexFailed={onScrollToIndexFailed}
         // Near the bottom new rows scroll into view; after an answer sent from a row they do not,
-        // so the tapped row stays put until the reader moves the list (`answerHold.ts`).
+        // so the tapped row stays put until the reader moves the list (`answerHold.ts`). Nor while rows
+        // fold under a reader who scrolled up (`readerPlace.ts`).
         maintainVisibleContentPosition={
-          answerHeld
+          answerHeld || place.foldHeld
             ? { minIndexForVisible: 0 }
             : { minIndexForVisible: 0, autoscrollToTopThreshold: SCROLL_BOTTOM.edgeThreshold }
         }
@@ -763,6 +765,7 @@ export function NativeTranscript({ chat, items, main = true, active = true, sess
         onMomentumScrollBegin={place.onCoastStart}
         onMomentumScrollEnd={place.onCoastEnd}
         onContentSizeChange={onContentSizeChange}
+        onLayout={place.onSizeChange}
         onViewableItemsChanged={place.onViewableItemsChanged}
         viewabilityConfig={VIEWABILITY}
         keyboardDismissMode="interactive"
