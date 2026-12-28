@@ -152,9 +152,10 @@ function Run({
   const since = useRef({ on: '', at: 0 });
   if (since.current.on !== on) since.current = { on, at: Date.now() };
   useEffect(() => {
-    const write = takeInboxWrite(inboxRun()?.current ?? null);
-    setReply(write === 'reply' ? '' : null);
-    setAsks(write === 'askForChanges');
+    const now = inboxRun();
+    const write = takeInboxWrite(now?.current ?? null);
+    setReply(write?.with === 'reply' ? (write.words ?? now?.step()?.entries[0]?.item.unsent ?? '') : null);
+    setAsks(write?.with === 'askForChanges');
     setChangeBox(false);
   }, [on]);
   // Clear `pickedKey` once the run moves on from that item.

@@ -438,12 +438,19 @@ export async function takeBackInboxAnswer(
   machineId: string,
   item: InboxItem | InboxSnoozed,
   answerId: string,
+  /** What was written, when it was a reply: its box has it again. */
+  reply?: string,
 ): Promise<void> {
   const key = keyOf(machineId, item);
   takenBack.add(answerId);
   comesBack(key);
   const answer = await keepChanging(machineId, { op: 'undo', answerId }, () => true);
-  if (answer.ok) return;
+  if (answer.ok) {
+    // Now that the list has its item again: words for one it lacks are let go. Unless it was answered again meanwhile.
+    if (reply !== undefined && useInboxStore.getState().gone[key] === undefined)
+      useInboxStore.setState((state) => ({ notSent: { ...state.notSent, [key]: { line: '', unsent: reply } } }));
+    return;
+  }
   void refreshInbox(machineId);
   showToast(answer.message || InboxCopy.unreachable, { error: true, title: InboxCopy.tooLate });
 }
