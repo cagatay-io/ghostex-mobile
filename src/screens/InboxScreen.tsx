@@ -46,6 +46,7 @@ import { inboxMenu, menuAnswer, onThisPhone } from '../inbox/menu';
 import { runPageAction } from '../inbox/pageActions';
 import { supportsShareLinks } from '../sharing/api';
 import { openInboxChat, openInboxItem, openInboxSender } from '../inbox/open';
+import { restMark } from '../inbox/restMark';
 import {
   canClearFinished,
   clearFinished,
@@ -793,8 +794,9 @@ export default function InboxScreen({ navigation }: Props) {
         const { project, item, named } = entry;
         const mark = inboxMark(item, appearance.light);
         const title = masked(item.notice || plainTitle(item));
-        // CDXC:Inbox 2026-12-26 DECISION: User: "i want every item in the inbox to just be 1 line item pls". So its project and what is to review stand beside the title, never under it (desktop native_inbox/rows.rs).
-        const beside = [item.review?.pill ?? '', named ? masked(project.name) : ''].filter((part) => part.length > 0).join(' · ');
+        // CDXC:Inbox 2026-12-26 DECISION: User: "i want every item in the inbox to just be 1 line item pls". So its project stands beside the title, never under it (desktop native_inbox/rows.rs).
+        const beside = named ? masked(project.name) : '';
+        const asks = item.busy ? '' : restMark(item);
         // What is to review reads like a ping until it was opened.
         const quiet =
           item.kind === 'suggestion' || item.kind === 'savedAnswer'
@@ -804,7 +806,7 @@ export default function InboxScreen({ navigation }: Props) {
               : !item.unread;
         return (
           <HeldRow
-            label={[title, masked(item.refused), item.review?.pill ?? '', masked(item.from), named ? masked(project.name) : '', age(item.at)]
+            label={[title, masked(item.refused), asks, masked(item.from), named ? masked(project.name) : '', age(item.at)]
               .filter((part) => part.length > 0)
               .join('. ')}
             style={styles.item}
@@ -831,6 +833,14 @@ export default function InboxScreen({ navigation }: Props) {
                 </Text>
               ) : null}
             </View>
+            {asks.length > 0 ? (
+              <Text
+                numberOfLines={1}
+                style={[styles.asks, { color: appearance.foreground, backgroundColor: pressedFill }]}
+              >
+                {asks}
+              </Text>
+            ) : null}
             <Text style={[styles.age, { color: muted }]}>
               {item.busy ? InboxCopy.sending : item.count || age(item.at)}
             </Text>
@@ -1128,6 +1138,7 @@ const styles = StyleSheet.create({
   itemText: { flex: 1, minWidth: 0, gap: 2 },
   itemTitle: { fontSize: 15.5 },
   small: { fontSize: 13, lineHeight: 18 },
+  asks: { flexShrink: 0, fontSize: 12, lineHeight: 18, paddingHorizontal: 8, borderRadius: 9, overflow: 'hidden' },
   age: { fontSize: 13, fontVariant: ['tabular-nums'] },
   rowButtons: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   rowButton: { width: 34, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },

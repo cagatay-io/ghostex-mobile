@@ -97,6 +97,8 @@ export type InboxItem = {
   urgent: boolean;
   /** Its agent went on without it (a step Autopilot held). */
   nobodyWaits: boolean;
+  /** It waits for a yes to merge the work (gx-chat-core `row_asks`). */
+  asksMerge: boolean;
   /** A ping not marked read. */
   unread: boolean;
   /** An answer to a deleted chat that can be taken out of the list (`clearAll.ts`). */
@@ -133,7 +135,7 @@ export type InboxItem = {
   /** The command that marks a finished item seen. */
   read: unknown;
   /** For something the reader should look at (gx-chat-core `inbox_review`); null for the rest. */
-  review: { pill: string; icon: string; what: string; opened: boolean; approve: unknown } | null;
+  review: { icon: string; what: string; opened: boolean; approve: unknown } | null;
   /** The computer's print of what it offers, sent back with an answer so it never lands on something else. */
   offer: string;
   /** Why the last answer did not go through. */
@@ -305,6 +307,7 @@ function itemOf(row: Fields): InboxItem {
     approval: text(approval.id).length > 0 ? (approval as ApprovalRequest) : null,
     urgent: row.urgent === true,
     nobodyWaits: row.nobodyWaits === true,
+    asksMerge: row.asksMerge === true,
     unread: row.unread === true,
     removable: row.removable === true,
     body: text(row.body),
@@ -358,9 +361,6 @@ function itemOf(row: Fields): InboxItem {
     review:
       typeof row.review === 'object' && row.review !== null
         ? {
-            // The computer that holds the chat names the row, and one from before 2026-12-25 still names
-            // every row (Pictures, Page, To check; gx-chat-core `extras/inbox_review.rs`).
-            pill: text(review.icon) === 'git-pull-request' ? text(review.pill) : '',
             icon: text(review.icon),
             what: text(review.what),
             opened: review.opened === true,

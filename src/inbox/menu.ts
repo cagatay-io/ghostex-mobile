@@ -52,7 +52,7 @@ export function inboxMenu(item: InboxItem, { onScreen, gone = false }: { onScree
   const rows: InboxMenuEntry[] = [{ action: 'openChat', label: InboxCopy.showInChat }];
   if (gone || item.busy) return rows;
   if (!onScreen && item.review !== null && item.review.approve !== null) {
-    rows.push({ action: 'approve', label: InboxCopy.approve });
+    rows.push({ action: 'approve', label: item.asksMerge ? InboxCopy.merge : InboxCopy.approve });
   } else if (!onScreen && item.finished && item.read !== null) {
     rows.push({ action: 'seen', label: InboxCopy.read });
   }

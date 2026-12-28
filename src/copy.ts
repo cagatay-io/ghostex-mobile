@@ -2602,6 +2602,12 @@ export const InboxCopy = localized({
   dismissed: 'Dismissed',
   markedAnswered: 'Marked answered',
   approve: 'Approve',
+  /** Approve on work whose pull request is ready: that is what it does. */
+  merge: 'Merge',
+  /** The marks of the rows that wait for a yes (`inbox/restMark.ts`). */
+  asksMerge: 'Merge?',
+  asksAllow: 'Allow?',
+  asksSecret: 'Secret',
   whatToCheck: 'What to check',
   /** Before a reviewed item's title while it can be taken back. */
   approved: 'Approved',
