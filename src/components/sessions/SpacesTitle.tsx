@@ -168,6 +168,8 @@ export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
     onPress: () => void,
     onLongPress: (() => void) | undefined,
     trailing: ReactNode,
+    /** The row has a handle beside it, and the two share one highlight. */
+    withHandle = false,
   ): ReactElement => {
     const color = colorOf(counts);
     return (
@@ -191,7 +193,7 @@ export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
                 onLongPress();
               }
         }
-        style={({ pressed }) => [styles.sheetRow, shown || pressed ? { backgroundColor: appearance.cardActive } : null]}
+        style={({ pressed }) => [styles.sheetRow, (shown && !withHandle) || (pressed && !shown) ? { backgroundColor: appearance.cardActive } : null]}
       >
         <View style={styles.lead}>{icon}</View>
         <View style={styles.words}>
@@ -257,7 +259,7 @@ export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
           })}
         </Pressable>
       </View>
-      <BottomSheet visible={open} onClose={() => setOpen(false)}>
+      <BottomSheet visible={open} onClose={() => setOpen(false)} scrollEnabled={drag === null}>
         {/* Android's windows are outside the app's own gesture root. */}
         <GestureHandlerRootView style={styles.sheet}>
           <View style={styles.sheetHead}>
@@ -336,12 +338,15 @@ export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
                   <MoreGlyph size={18} color={ink.muted} />
                 </Pressable>
               ) : null,
+              at >= 0,
             );
             if (at < 0) return line;
             const dy = drag !== null && drag.id === space.spaceId ? drag.dy : null;
             return (
+              // A view of its own from the start: one Android only makes once the row lifts takes the touch away.
               <View
                 key={space.spaceId}
+                collapsable={false}
                 onLayout={(event) => {
                   const { y, height } = event.nativeEvent.layout;
                   frames.current.set(space.spaceId, { y, height });
@@ -349,7 +354,9 @@ export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
                 style={[
                   styles.movable,
                   dy === null
-                    ? null
+                    ? shown
+                      ? { backgroundColor: appearance.cardActive }
+                      : null
                     : [styles.lifted, { backgroundColor: appearance.cardActive, transform: [{ translateY: dy }] }],
                 ]}
               >
