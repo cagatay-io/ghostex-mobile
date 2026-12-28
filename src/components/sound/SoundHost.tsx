@@ -56,7 +56,11 @@ function PlayingSound({ start, address }: { start: number; address: string }) {
   const web = useRef<WebView<object>>(null);
   const paused = useSoundStage((stage) => stage.current?.phase === 'paused');
   const source = useMemo(
-    () => ({ html: page(address, useSoundStage.getState().current?.position ?? 0), baseUrl: address }),
+    () => ({
+      html: page(address, useSoundStage.getState().current?.position ?? 0),
+      // A gallery's sound comes as its bytes, which have no origin.
+      baseUrl: address.startsWith('data:') ? 'about:blank' : address,
+    }),
     [address],
   );
   const run = useCallback((script: string) => {

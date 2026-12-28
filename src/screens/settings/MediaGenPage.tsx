@@ -1,5 +1,5 @@
 /**
- * Settings › Media Gen: the gallery, and how much pictures and videos may cost, for the computer picked at the top.
+ * Settings › Media Gen: the gallery, and how much pictures, videos and sounds may cost, for the computer picked at the top.
  *
  * CDXC:MediaGen 2026-12-24 DECISION: User (phone Settings page 2): the API keys, the Antigravity and Codex workers, the
  * main and second models, Ask which video model each time and Main computer for Media Gen leave the phone; "Open gallery,
@@ -39,7 +39,7 @@ export default function MediaGenPage() {
   return (
     <SettingsScreenLayout>
       {machine === null ? (
-        <NoComputerCard detail="Your computer makes the pictures and videos. Add one to see them." />
+        <NoComputerCard detail="Your computer makes the pictures, videos and sounds. Add one to see them." />
       ) : (
         <MediaGenBody key={machine.id} machine={machine} />
       )}
