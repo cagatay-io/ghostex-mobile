@@ -75,6 +75,11 @@ export function normalizeTrigger(raw: unknown): StandingRuleTrigger {
   return hit ? hit.key : 'always';
 }
 
+export type CoordinatorMemoryEntry = {
+  id: string;
+  text: string;
+};
+
 export type CoordinatorDetails = {
   title: string;
   goal: string;
@@ -83,8 +88,11 @@ export type CoordinatorDetails = {
   standingRules: StandingRule[];
   hasStandingRules: boolean;
   sharedNotes: string[];
+  sharedMemoryEntries?: CoordinatorMemoryEntry[];
+  sharedMemoryRevision?: string;
   hasSharedMemory: boolean;
   sharedStandingRules: StandingRule[];
+  sharedStandingRulesRevision?: string;
   hasSharedStandingRules: boolean;
 };
 
@@ -104,7 +112,9 @@ export type CoordinatorDetailsEdit = {
   notes?: string[];
   standingRules?: StandingRule[];
   sharedNotes?: string[];
+  expectedSharedMemoryRevision?: string;
   sharedStandingRules?: StandingRule[];
+  expectedSharedStandingRulesRevision?: string;
 };
 
 export type CoordinatorDetailsTarget = {
@@ -292,22 +302,35 @@ export function parseCoordinatorDetails(json: unknown): CoordinatorDetails {
   const sharedMemory = hasSharedMemory ? (coordinator.sharedMemory as unknown[]) : [];
   const hasSharedStandingRules = Array.isArray(coordinator.sharedStandingRules);
   const sharedStandingRules = hasSharedStandingRules ? parseStandingRules(coordinator.sharedStandingRules) : [];
-  const extractNotes = (list: unknown[]): string[] =>
+  const extractEntries = (list: unknown[]): CoordinatorMemoryEntry[] =>
     list.flatMap((note) => {
-      if (typeof note === 'string') return [note];
-      const value = typeof note === 'object' && note !== null ? (note as Record<string, unknown>).text : undefined;
-      return typeof value === 'string' ? [value] : [];
+      if (typeof note === 'string') return [{ id: '', text: note }];
+      if (typeof note !== 'object' || note === null) return [];
+      const obj = note as Record<string, unknown>;
+      if (typeof obj.text !== 'string') return [];
+      return [
+        {
+          id: typeof obj.id === 'string' ? obj.id.trim() : '',
+          text: obj.text,
+        },
+      ];
     });
+  const sharedMemoryEntries = extractEntries(sharedMemory);
+  const sharedMemoryRevision = text('sharedMemoryRevision') || undefined;
+  const sharedStandingRulesRevision = text('sharedStandingRulesRevision') || undefined;
   return {
     title: text('title'),
     goal: text('goal'),
     instructions: text('instructions'),
-    notes: extractNotes(memory),
+    notes: extractEntries(memory).map((e) => e.text),
     standingRules,
     hasStandingRules,
-    sharedNotes: extractNotes(sharedMemory),
+    sharedNotes: sharedMemoryEntries.map((e) => e.text),
+    sharedMemoryEntries,
+    sharedMemoryRevision,
     hasSharedMemory,
     sharedStandingRules,
+    sharedStandingRulesRevision,
     hasSharedStandingRules,
   };
 }
@@ -324,10 +347,14 @@ function storeDetails(key: string, parsed: CoordinatorDetails, standingRulesKnow
           standingRules: existing.standingRules,
           hasStandingRules: existing.hasStandingRules,
           sharedNotes: parsed.hasSharedMemory ? parsed.sharedNotes : existing.sharedNotes,
+          sharedMemoryEntries: parsed.hasSharedMemory ? parsed.sharedMemoryEntries : existing.sharedMemoryEntries,
+          sharedMemoryRevision: parsed.sharedMemoryRevision ?? existing.sharedMemoryRevision,
           hasSharedMemory: parsed.hasSharedMemory || existing.hasSharedMemory,
           sharedStandingRules: parsed.hasSharedStandingRules
             ? parsed.sharedStandingRules
             : existing.sharedStandingRules,
+          sharedStandingRulesRevision:
+            parsed.sharedStandingRulesRevision ?? existing.sharedStandingRulesRevision,
           hasSharedStandingRules: parsed.hasSharedStandingRules || existing.hasSharedStandingRules,
           standingRulesKnown: true,
           fetchedAt: Date.now(),
@@ -394,7 +421,10 @@ export function recordSavedCoordinatorDetails(
     notes?: string[];
     standingRules?: StandingRule[];
     sharedNotes?: string[];
+    sharedMemoryEntries?: CoordinatorMemoryEntry[];
+    sharedMemoryRevision?: string;
     sharedStandingRules?: StandingRule[];
+    sharedStandingRulesRevision?: string;
   },
 ): void {
   const key = coordinatorCacheKey(machineId, projectId, sessionId);
@@ -413,9 +443,17 @@ export function recordSavedCoordinatorDetails(
       standingRules: update.standingRules !== undefined ? update.standingRules : existing.standingRules,
       hasStandingRules: update.standingRules !== undefined ? true : existing.hasStandingRules,
       sharedNotes: update.sharedNotes !== undefined ? update.sharedNotes : existing.sharedNotes,
+      sharedMemoryEntries:
+        update.sharedMemoryEntries !== undefined ? update.sharedMemoryEntries : existing.sharedMemoryEntries,
+      sharedMemoryRevision:
+        update.sharedMemoryRevision !== undefined ? update.sharedMemoryRevision : existing.sharedMemoryRevision,
       hasSharedMemory: update.sharedNotes !== undefined ? true : existing.hasSharedMemory,
       sharedStandingRules:
         update.sharedStandingRules !== undefined ? update.sharedStandingRules : existing.sharedStandingRules,
+      sharedStandingRulesRevision:
+        update.sharedStandingRulesRevision !== undefined
+          ? update.sharedStandingRulesRevision
+          : existing.sharedStandingRulesRevision,
       hasSharedStandingRules:
         update.sharedStandingRules !== undefined ? true : existing.hasSharedStandingRules,
       standingRulesKnown:
@@ -916,6 +954,11 @@ export async function saveCoordinatorDetailsRpc(
       ...(edit.instructions !== undefined ? { instructions: edit.instructions } : {}),
       ...(edit.notes !== undefined ? { memory: edit.notes } : {}),
       ...(edit.sharedNotes !== undefined ? { sharedMemory: edit.sharedNotes } : {}),
+      ...(edit.sharedNotes !== undefined &&
+      edit.expectedSharedMemoryRevision !== undefined &&
+      edit.expectedSharedMemoryRevision.length > 0
+        ? { expectedSharedMemoryRevision: edit.expectedSharedMemoryRevision }
+        : {}),
     };
     const outcome = await httpCoordinatorRpc(machine, 'updateCoordinator', params, EXPLICIT_RPC_TIMEOUT_MS, {
       allowDial: true,
@@ -929,13 +972,19 @@ export async function saveCoordinatorDetailsRpc(
       }
       await runGhostexCli(machine, coordinatorEditCommand(target.globalRef, edit));
     }
+    const savedParsed =
+      outcome.kind === 'ok' && hasCoordinatorObject(outcome.result)
+        ? parseCoordinatorDetails(outcome.result)
+        : null;
     if (samePairing(machine.id, startedPairing)) {
       recordSavedCoordinatorDetails(machine.id, target.projectId, target.sessionId, {
         title: target.title,
         goal: edit.goal,
         instructions: edit.instructions,
         notes: edit.notes,
-        sharedNotes: edit.sharedNotes,
+        sharedNotes: savedParsed?.hasSharedMemory ? savedParsed.sharedNotes : edit.sharedNotes,
+        sharedMemoryEntries: savedParsed?.sharedMemoryEntries,
+        sharedMemoryRevision: savedParsed?.sharedMemoryRevision,
       });
     }
   }
@@ -987,6 +1036,10 @@ export async function saveCoordinatorDetailsRpc(
         op: 'ruleSave',
         shared: true,
         rules: edit.sharedStandingRules,
+        ...(edit.expectedSharedStandingRulesRevision !== undefined &&
+        edit.expectedSharedStandingRulesRevision.length > 0
+          ? { expectedRevision: edit.expectedSharedStandingRulesRevision }
+          : {}),
       },
       15_000,
     );
@@ -1001,10 +1054,15 @@ export async function saveCoordinatorDetailsRpc(
       resultObj !== null && Array.isArray(resultObj.rules)
         ? parseStandingRules(resultObj.rules)
         : edit.sharedStandingRules;
+    const savedSharedRulesRev =
+      resultObj !== null && typeof resultObj.sharedRulesRevision === 'string'
+        ? resultObj.sharedRulesRevision
+        : undefined;
     if (samePairing(machine.id, startedPairing)) {
       recordSavedCoordinatorDetails(machine.id, target.projectId, target.sessionId, {
         title: target.title,
         sharedStandingRules: savedSharedRules,
+        sharedStandingRulesRevision: savedSharedRulesRev,
       });
     }
   }

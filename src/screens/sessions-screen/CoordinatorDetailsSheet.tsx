@@ -176,6 +176,13 @@ export default function CoordinatorDetailsSheet({
   const [ruleWhen, setRuleWhen] = useState<StandingRuleTrigger>('always');
   const [ruleText, setRuleText] = useState('');
   const [sharedNotes, setSharedNotes] = useState<string[]>(initialSeed?.sharedNotes ?? []);
+  const [sharedNoteIds, setSharedNoteIds] = useState<Record<string, string>>(() => {
+    const map: Record<string, string> = {};
+    for (const entry of initialSeed?.sharedMemoryEntries ?? []) {
+      if (entry.id.trim().length > 0) map[entry.text.toLowerCase()] = entry.id.trim();
+    }
+    return map;
+  });
   const [hasSharedMemory, setHasSharedMemory] = useState(initialSeed?.hasSharedMemory ?? false);
   const [sharedNote, setSharedNote] = useState('');
   const [sharedRules, setSharedRules] = useState<StandingRule[]>(initialSeed?.sharedStandingRules ?? []);
@@ -207,6 +214,8 @@ export default function CoordinatorDetailsSheet({
   sharedNotesRef.current = sharedNotes;
   const sharedRulesRef = useRef(sharedRules);
   sharedRulesRef.current = sharedRules;
+  const sharedMemoryRevisionRef = useRef<string | undefined>(initialSeed?.sharedMemoryRevision);
+  const sharedStandingRulesRevisionRef = useRef<string | undefined>(initialSeed?.sharedStandingRulesRevision);
 
   const lastSyncedGoalRef = useRef(initialSeed?.goal ?? '');
   const lastSyncedInstructionsRef = useRef(initialSeed?.instructions ?? '');
@@ -294,6 +303,16 @@ export default function CoordinatorDetailsSheet({
           }
           if (fresh.hasSharedMemory) {
             setHasSharedMemory(true);
+            if (fresh.sharedMemoryEntries !== undefined) {
+              const nextIds: Record<string, string> = {};
+              for (const entry of fresh.sharedMemoryEntries) {
+                if (entry.id.trim().length > 0) nextIds[entry.text.toLowerCase()] = entry.id.trim();
+              }
+              setSharedNoteIds(nextIds);
+            }
+            if (fresh.sharedMemoryRevision !== undefined) {
+              sharedMemoryRevisionRef.current = fresh.sharedMemoryRevision;
+            }
             if (sharedNotesDirtyRef.current) {
               setSharedNotes(
                 mergeNotes(baselineSharedNotesRef.current, sharedNotesRef.current, fresh.sharedNotes),
@@ -305,6 +324,9 @@ export default function CoordinatorDetailsSheet({
           }
           if (standingRulesKnown && fresh.hasSharedStandingRules) {
             setHasSharedStandingRules(true);
+            if (fresh.sharedStandingRulesRevision !== undefined) {
+              sharedStandingRulesRevisionRef.current = fresh.sharedStandingRulesRevision;
+            }
             if (sharedRulesDirtyRef.current) {
               setSharedRules(
                 mergeStandingRules(
@@ -470,8 +492,18 @@ export default function CoordinatorDetailsSheet({
       edit = {
         ...(notesChanged ? { notes: finalNotes } : {}),
         ...(rulesChanged ? { standingRules: finalRules } : {}),
-        ...(sharedNotesChanged ? { sharedNotes: finalSharedNotes } : {}),
-        ...(sharedRulesChanged ? { sharedStandingRules: finalSharedRules } : {}),
+        ...(sharedNotesChanged
+          ? {
+              sharedNotes: finalSharedNotes,
+              expectedSharedMemoryRevision: sharedMemoryRevisionRef.current,
+            }
+          : {}),
+        ...(sharedRulesChanged
+          ? {
+              sharedStandingRules: finalSharedRules,
+              expectedSharedStandingRulesRevision: sharedStandingRulesRevisionRef.current,
+            }
+          : {}),
       };
     }
     setBusy(true);
@@ -629,21 +661,25 @@ export default function CoordinatorDetailsSheet({
                           {sharedNotes.length === 0 ? (
                             <Text style={styles.empty}>No shared project notes yet.</Text>
                           ) : null}
-                          {sharedNotes.map((entry, index) => (
-                            <View key={`pm:${index}:${entry}`} style={styles.noteRow}>
-                              <Text style={styles.noteNumber}>{`PM${index + 1}.`}</Text>
-                              <Text style={styles.noteText}>{entry}</Text>
-                              <Pressable
-                                accessibilityRole="button"
-                                accessibilityLabel={`Remove shared note ${index + 1}`}
-                                hitSlop={8}
-                                style={styles.noteRemove}
-                                onPress={() => removeSharedNote(index)}
-                              >
-                                <XGlyph size={14} color={appearance.muted} />
-                              </Pressable>
-                            </View>
-                          ))}
+                          {sharedNotes.map((entry, index) => {
+                            const noteId = sharedNoteIds[entry.toLowerCase()];
+                            const label = noteId !== undefined && noteId.length > 0 ? `${noteId}.` : '•';
+                            return (
+                              <View key={`pm:${noteId ?? index}:${entry}`} style={styles.noteRow}>
+                                <Text style={styles.noteNumber}>{label}</Text>
+                                <Text style={styles.noteText}>{entry}</Text>
+                                <Pressable
+                                  accessibilityRole="button"
+                                  accessibilityLabel={`Remove shared note ${noteId || index + 1}`}
+                                  hitSlop={8}
+                                  style={styles.noteRemove}
+                                  onPress={() => removeSharedNote(index)}
+                                >
+                                  <XGlyph size={14} color={appearance.muted} />
+                                </Pressable>
+                              </View>
+                            );
+                          })}
                           <View style={styles.addRow}>
                             <TextInput
                               keyboardAppearance={appearance.light ? 'light' : 'dark'}
@@ -805,6 +841,15 @@ export default function CoordinatorDetailsSheet({
                 <DialogButton label="Cancel" kind="neutral" onPress={onCancel} />
                 {showRetry ? (
                   <DialogButton label="Try again" kind="primary" onPress={startLoad} />
+                ) : saveError !== null && saveError.toLowerCase().includes('changed while you were editing') ? (
+                  <DialogButton
+                    label="Reload"
+                    kind="primary"
+                    onPress={() => {
+                      setSaveError(null);
+                      startLoad();
+                    }}
+                  />
                 ) : (
                   <DialogButton label="Save" kind="primary" busy={busy} disabled={!canSave} onPress={save} />
                 )}
