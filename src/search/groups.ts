@@ -340,6 +340,7 @@ function pageGroup(input: SearchInput, matcher: Matcher): SearchGroup {
     const current = answered && pages.value !== null;
     settled ||= current;
     // An answer without words lists every page, so it says nothing about the words typed since.
+    const before = found.length;
     const useless = answer === null || (!current && (pages?.query === '' || matcher.empty));
     // A computer that still reads its pages does not know all of them yet: the names do.
     if (useless || (answer.partial && !matcher.empty)) {
@@ -366,7 +367,7 @@ function pageGroup(input: SearchInput, matcher: Matcher): SearchGroup {
       }
     }
     if (useless) continue;
-    if (current) unsent += Math.max(0, answer.total - answer.pages.length);
+    if (current) unsent += Math.max(0, answer.total - answer.pages.length - (found.length - before));
     const marker = Matcher.ofPages(answer.terms);
     for (const page of answer.pages) {
       // An older answer's pages stay only while they hold what is typed now.
