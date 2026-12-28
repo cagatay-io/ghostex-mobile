@@ -5013,5 +5013,8 @@
  "list from {ago}": "{ago}の一覧",
  "Your chats are safe and update when you're online again.": "チャットは安全です。オンラインに戻ると更新されます。",
  "{count} min ago": "{count} 分前",
- "No internet on this phone": "このスマートフォンはオフラインです"
+ "No internet on this phone": "このスマートフォンはオフラインです",
+ "Copy Path on {computer}": "{computer} のパスをコピー",
+ "Copy path on {computer}": "{computer} のパスをコピー",
+ "Copied path on {computer}": "{computer} のパスをコピーしました"
 }

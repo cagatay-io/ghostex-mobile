@@ -5013,5 +5013,8 @@
  "list from {ago}": "список: {ago}",
  "Your chats are safe and update when you're online again.": "Ваши чаты в сохранности и обновятся, когда появится интернет.",
  "{count} min ago": "{count} мин назад",
- "No internet on this phone": "На телефоне нет интернета"
+ "No internet on this phone": "На телефоне нет интернета",
+ "Copy Path on {computer}": "Копировать путь на {computer}",
+ "Copy path on {computer}": "Копировать путь на {computer}",
+ "Copied path on {computer}": "Скопирован путь на {computer}"
 }
