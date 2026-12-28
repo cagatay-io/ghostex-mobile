@@ -39,7 +39,7 @@ import {
   type ShareItem,
   type SharingState,
 } from './api';
-import { KeepOnlineRow, ONLINE_NOTE, onlineCopyNote, useCopyGoingOnline, useOnlineAccount } from './onlineCopy';
+import { KeepOnlineRow, onlineCopyNote, onlineNote, useCopyGoingOnline, useOnlineAccount } from './onlineCopy';
 import { createShareLink, isMakingShareLink, shareLinkKey, watchShareLink } from './createShareLink';
 
 export type ShareSheetTarget =
@@ -221,7 +221,7 @@ export function ShareLinkSheet({
   const privacyNote =
     target.kind === 'page'
       ? online !== undefined
-        ? ONLINE_NOTE
+        ? onlineNote(online)
         : 'Anyone with the link can view this Live page and answer its questions. Outside answers arrive in this chat labeled with their name.'
       : `Anyone with the link can reach localhost:${target.port} while Ghostex is open on this computer.`;
 
