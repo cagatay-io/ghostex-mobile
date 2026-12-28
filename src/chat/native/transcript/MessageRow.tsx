@@ -27,7 +27,6 @@ import { WORDS_BLEED } from './wordsArrow';
 import {
   quietStyle,
   useChatLook,
-  useInSummaryTurn,
   useNativeChatUi,
   useTranscriptEnv,
   useTranscriptFlags,
@@ -54,6 +53,7 @@ import {
 } from './MessageActions';
 import { PageAnswersCard } from './PageAnswersCard';
 import { ReplyChip, useReplyChipLabel } from './ReplyChip';
+import { FoldedReply } from './replyFolds';
 import { openTranscriptMenu, type MessageMenuAction } from './transcriptMenuStore';
 import { highlightLabel, useRowFind } from './searchHighlight';
 import { useDisclosure } from './state';
@@ -127,18 +127,21 @@ export const MessageRow = memo(function MessageRow({ message }: { message: Proje
   if (obj(message.systemCard) !== null) return <SystemCard message={message} />;
   // A reply always starts from the standard prose colour: Text strength alone raises it, and Grey thinking
   // only greys the thinking (CDXC:SessionChat 2026-11-09, desktop `ChatTextColors::reply_base`).
-  return <AgentMessageWithWork message={message} proseColor={theme.prose} />;
+  return (
+    <FoldedReply message={message}>
+      <AgentMessageWithWork message={message} proseColor={theme.prose} />
+    </FoldedReply>
+  );
 });
 
 /**
  * An agent's message, with the coordinator's work item cards that sit under it (`workCards`,
- * `cards/WorkCards.tsx`); a summary-mode turn draws them under the whole turn instead.
+ * `cards/WorkCards.tsx`).
  */
 function AgentMessageWithWork({ message, proseColor }: { message: ProjectedMessage; proseColor: string }) {
   const { dispatch } = useTranscriptEnv();
   const { workCards } = useTranscriptFlags();
-  const inSummary = useInSummaryTurn();
-  const cards = message.role === 'assistant' && !inSummary ? (workCards.byAnchor[message.id] ?? []) : [];
+  const cards = message.role === 'assistant' ? (workCards.byAnchor[message.id] ?? []) : [];
   if (cards.length === 0) return <AgentMessage message={message} proseColor={proseColor} />;
   return (
     <View>
@@ -346,7 +349,7 @@ function AgentMessage({ message, proseColor }: { message: ProjectedMessage; pros
   const toolCard = obj(message.toolCard) !== null;
   const hasTools = message.toolsFlat !== true && !toolCard && arr(message.tools).length > 0;
   const toolsKey = reasoning ? `reasoning:${id}` : `tools:${id}`;
-  // A running summary turn's newest row opens its tools (gx-chat-core `summary_mode_turns`).
+  // A call waiting on an approval opens its tools (gx-chat-core `approval_wait.rs`).
   const [toolsOpen, toggleTools] = useDisclosure(disclosures, toolsKey, workOpen || message.toolsOpen === true);
   const openMenu = useMessageMenu(message, useReplyMenuActions(message));
   // Agent work Quiet: the reply that carries its turn's work button (`hiddenWork.tsx`).
