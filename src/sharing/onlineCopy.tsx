@@ -75,12 +75,11 @@ const STOPPING = 'Stopping takes up to ten minutes, and people who had the link 
 /** Over the link of a page that has a copy online. */
 export const ONLINE_NOTE = `Anyone with the link can view this Live page, also while your computer is off. Answers arrive in this chat when your computer is on and their page is open.\n\n${STOPPING}`;
 
-function accountText(account: OnlineAccount, on: boolean): string {
+function accountText(account: OnlineAccount): string {
   if (!account.available) return account.reason ?? 'Needs GitHub on your computer.';
-  const where = account.first
-    ? `Opens while your computer is off. Makes the public repository ${account.repository}. Only your link opens the page.`
-    : `Opens while your computer is off, from your public repository ${account.repository}. Only your link opens it.`;
-  return on ? `${where}\n\n${STOPPING}` : where;
+  return account.first
+    ? "Opens while your computer is off. We'll create a public GitHub repository for your Live pages and serve them from there, so don't use this for private content."
+    : "Opens while your computer is off. It is served from the public GitHub repository for your Live pages, so don't use this for private content.";
 }
 
 export function KeepOnlineRow({
@@ -97,7 +96,7 @@ export function KeepOnlineRow({
   style: StyleProp<ViewStyle>;
 }) {
   const appearance = useAppearance();
-  const detail = useWasmMaskedText(accountText(account, value));
+  const detail = useWasmMaskedText(accountText(account));
   const off = disabled || !account.available;
   return (
     <SwitchRow label="Keep a copy online" value={value} onValueChange={onValueChange} disabled={off} style={style}>
