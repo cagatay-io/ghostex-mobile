@@ -36,12 +36,7 @@ export type SearchGroups = {
   groups: ShownGroup[];
   /** Whether a computer is still looking for the words typed now. */
   loading: boolean;
-  /**
-   * The computers whose messages were not searched, once none answered at all.
-   *
-   * CDXC:Sessions 2026-12-28 DECISION:
-   * User, on the desktop's lines "<computer> is offline. Its messages are not searched.": "maybe hide these". A computer that does not answer is left out of the search without a word while another one did answer.
-   */
+  /** The computers whose messages were not searched. */
   unanswered: readonly string[];
   /** Chats read so far, while a computer still builds what it finds messages with. */
   building: { checked: number; total: number } | null;
@@ -154,10 +149,9 @@ export function useSearchGroups({
   return {
     groups,
     loading: messages.loading || files.loading,
-    unanswered:
-      asked && machines.every((machine) => messages.byMachine[machine.id]?.value === null)
-        ? machines.map((machine) => machineDisplayLabel(machine))
-        : [],
+    unanswered: machines
+      .filter((machine) => asked && messages.byMachine[machine.id]?.value === null)
+      .map((machine) => machineDisplayLabel(machine)),
     building,
     retry: messages.retry,
     touch: useCallback(() => order.touch(), [order]),
