@@ -1550,10 +1550,16 @@ export default function SessionsScreen({ navigation }: Props) {
   const openChiefEarlierChat = useCallback(
     (target: MachineRecord, { chat }: ChiefEarlierRow): void => {
       setChiefEarlierSheet(null);
+      // The one list of every computer holds that computer already; with one computer shown, the list goes to it.
+      const apart = machine !== null && inventoriesByMachineId[machine.id]?.summary?.separateByMachine === true;
+      if (apart && machine.id !== target.id) selectMachine(target.id);
       if (chat.closed) {
         setProgress('Opening the chat…');
         void restoreClosedSession(target, chat)
-          .then(({ sessionId }) => attachCreated(target, sessionId))
+          .then(({ sessionId }) => {
+            revealSessionWorkspace(target.id, sessionId);
+            return attachCreated(target, sessionId);
+          })
           .catch((error: unknown) => setTransientStatus(error instanceof Error ? error.message : String(error)))
           .finally(() => setProgress(null));
         return;
@@ -1561,9 +1567,6 @@ export default function SessionsScreen({ navigation }: Props) {
       const existing = inventoriesByMachineId[target.id]?.summary?.sessions.find(
         (session) => session.sessionId === chat.sessionId,
       );
-      // The one list of every computer holds that computer already; with one computer shown, the list goes to it.
-      const apart = machine !== null && inventoriesByMachineId[machine.id]?.summary?.separateByMachine === true;
-      if (apart && machine.id !== target.id) selectMachine(target.id);
       revealSessionWorkspace(target.id, chat.sessionId);
       if (existing !== undefined) {
         void attach(target, existing);
