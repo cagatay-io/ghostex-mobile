@@ -28,6 +28,7 @@ export const SearchCopy = localized({
     prompts: 'Prompts',
   },
   groups: {
+    commands: 'Commands',
     chats: 'Chats',
     pages: 'Live pages',
     messages: 'In messages',

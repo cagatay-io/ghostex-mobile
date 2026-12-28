@@ -7,7 +7,7 @@
  *
  * CDXC:Sessions 2026-12-29 DECISION:
  * User's picks on "Search for 15.1: find your Live pages": Live pages get a group of their own right under Chats, five rows with a small picture and a play sign for videos, and a chip "Pages" that lists them all; the search also finds snoozed and answered Inbox items, the coordinators' work items by number and title (a tap opens the chat that did the work) and Spaces by name. The other groups stay as they were.
- * SEE-ALSO: packages/gx-core/src/quick_access/search_rows.rs in the main repo (the desktop's groups; its commands and best match are not on the phone).
+ * SEE-ALSO: packages/gx-core/src/quick_access/search_rows.rs in the main repo (the desktop's groups; of its commands only Send Bug / Feedback is on the phone, and its best match is not).
  */
 
 import { HOME_LABEL } from '../contract/chief';
@@ -24,6 +24,7 @@ import type { ProjectFileHit } from '../sessions/projectFileSearch';
 import { chatFindQuery } from '../sessions/sessionSearch';
 import { spaceRowItems } from '../spaces/spaceFilter';
 import { resolveWorkspaceId } from '../workspaces/workspaceFilter';
+import { asksForFeedback, FEEDBACK_SEARCH_TEXT, feedbackTitle } from './feedbackCommand';
 import type { SearchKind } from './kinds';
 import { closedProjectsOf, type SavedPromptName } from './lists';
 import { fold, Matcher, NEARLY, type Name } from './match';
@@ -42,6 +43,7 @@ import { detailOf, type ChatFind, type ChatTarget, type SearchRow, type SearchTa
 import type { ComputerAnswer } from './useComputerSearch';
 
 export type GroupKey =
+  | 'commands'
   | 'chats'
   | 'pages'
   | 'messages'
@@ -102,6 +104,7 @@ const OPEN_FIRST = 0.05;
 type Found = { score: number; at: number; key: string; row: () => SearchRow };
 
 const CAPS: Record<GroupKey, number> = {
+  commands: 1,
   chats: 4,
   pages: 5,
   messages: 5,
@@ -115,6 +118,7 @@ const CAPS: Record<GroupKey, number> = {
   prompts: 3,
 };
 const KIND_OF: Record<GroupKey, SearchKind | null> = {
+  commands: null,
   chats: 'chats',
   pages: 'pages',
   messages: 'chats',
@@ -532,6 +536,16 @@ function inboxGroup(input: SearchInput, matcher: Matcher, listed: SearchGroup | 
   return group(input, 'inbox', found);
 }
 
+/** Send Bug / Feedback, the one command of the desktop's the phone has a screen for. */
+function commandGroup(input: SearchInput, matcher: Matcher): SearchGroup {
+  const title = feedbackTitle(input.query);
+  const asked = asksForFeedback(input.query);
+  const score = asked ? 2 : matcher.score(fold(title), FEEDBACK_SEARCH_TEXT);
+  const key = 'command:feedback';
+  const made = (): SearchRow => row(matcher, key, title, [], { kind: 'feedback' });
+  return group(input, 'commands', score === null ? [] : [{ score, at: 0, key, row: made }]);
+}
+
 /** Settings are matched and ordered as in the Settings screen's own search. */
 function settingsGroup(input: SearchInput, matcher: Matcher): SearchGroup {
   return group(
@@ -663,10 +677,13 @@ export function searchGroups(input: SearchInput): SearchGroup[] {
     files: () => [fileGroup(input, matcher)],
     prompts: () => [promptGroup(input, matcher)],
   };
+  const commands = input.kind === 'all' ? [commandGroup(input, matcher)] : [];
+  const asked = asksForFeedback(input.query);
   const allGroups = (): SearchGroup[] => {
     const [chats, messages] = chatGroups(input, matcher);
     const pages = pageGroup(input, matcher);
     return [
+          ...(asked ? commands : []),
           chats!,
           pages,
           messages!,
@@ -674,6 +691,7 @@ export function searchGroups(input: SearchInput): SearchGroup[] {
           spaceGroup(input, matcher),
           inboxGroup(input, matcher, pages),
           workGroup(input, matcher),
+          ...(asked ? [] : commands),
           settingsGroup(input, matcher),
           fileGroup(input, matcher),
           botGroup(input, matcher),

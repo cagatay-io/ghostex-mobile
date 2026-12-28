@@ -18,7 +18,15 @@ import { sessionSearchRelativeTime } from '../../../sessions/sessionSearch';
 import type { Appearance } from '../../../theme/useAppearance';
 import GbotFace from '../GbotFace';
 import { spaceMenuIcon } from '../SpaceTabs';
-import { ClockGlyph, CoordinatorGlyph, FolderGlyph, NoteGlyph, SettingsGlyph } from '../icons';
+import {
+  ClockGlyph,
+  CoordinatorGlyph,
+  FileCodeGlyph,
+  FolderGlyph,
+  MessageCircleGlyph,
+  NoteGlyph,
+  SettingsGlyph,
+} from '../icons';
 
 /** Desktop Quick Access dark palette (apps/desktop/src/app/window/quick_access/palette.rs). */
 const ROW_SELECTED = 'rgba(255,255,255,0.075)';
@@ -99,6 +107,8 @@ function RowGlyph({ row, appearance, styles }: { row: SearchRow; appearance: App
       return <ClockGlyph size={14} color={color} />;
     case 'prompt':
       return <NoteGlyph size={14} color={color} />;
+    case 'feedback':
+      return <MessageCircleGlyph size={14} color={color} />;
   }
 }
 
