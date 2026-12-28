@@ -2532,7 +2532,7 @@ export const InboxCopy = localized({
     quick: 'Quick answers',
     page: 'Pages that ask you',
     suggestion: 'Suggestions',
-    review: 'To review',
+    review: 'Review',
     finished: 'Finished',
   },
   /** What an item is, over its title in Catch up. */
@@ -2548,7 +2548,7 @@ export const InboxCopy = localized({
     question: 'Question',
     page: 'Live page',
     suggestion: 'Suggestion',
-    review: 'To review',
+    review: 'Review',
     finished: 'Finished',
   },
   stop: 'Stop Catch Up',
