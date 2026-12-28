@@ -88,6 +88,11 @@ export type FeedRow = {
   read: boolean;
   /** Whether the bell panel has already shown this row (badge cleared), even while still unread. */
   seen?: boolean;
+  /**
+   * Whether it stops the user's work, so it counts in the bell's number (`server/src/notification_feed/blocks.rs`).
+   * A computer that predates it never sends it (`blocksWork`).
+   */
+  blocks?: boolean;
   /** Present on account rows only. */
   accountId?: string;
   /**
@@ -165,6 +170,7 @@ export function parseFeedRow(value: unknown): FeedRow | null {
     ...(typeof raw.seen === 'boolean' ? { seen: raw.seen } : {}),
     ...(accountId !== undefined && accountId.length > 0 ? { accountId } : {}),
     ...(raw.awaitingApproval === true ? { awaitingApproval: true } : {}),
+    ...(typeof raw.blocks === 'boolean' ? { blocks: raw.blocks } : {}),
     ...(raw.coordinatorAsk === true ? { coordinatorAsk: true } : {}),
     ...(inboxItem.length > 0 ? { inboxItem } : {}),
     ...(openSessionId !== undefined && openSessionId.length > 0 ? { openSessionId } : {}),
@@ -187,6 +193,14 @@ export function parseFeedState(value: unknown): FeedSnapshot | null {
   // The cast holds: `value` is a non-null object that is no array (checked above).
   const state = value as Record<string, unknown>;
   return { rows };
+}
+
+/** The desktop's rule (`blocks_work`, packages/gx-core/src/notification_feed.rs): an older computer doesn't say, so there only the kinds that never stop anything are left out. */
+export function blocksWork(row: FeedRow): boolean {
+  return (
+    row.blocks ??
+    (row.awaitingApproval === true || !(row.kind === 'finished' || row.kind === 'bell' || row.kind === 'resetRedeemed'))
+  );
 }
 
 /** An account row: no session behind it, never an OS notification (pool-limit rows open Accounts on tap). */
