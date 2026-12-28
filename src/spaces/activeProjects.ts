@@ -3,9 +3,9 @@
  * Space of every connected computer in one list, as the desktop's star does.
  *
  * CDXC:Spaces 2026-12-28 SEE-ALSO: the two DECISIONs in packages/gx-core/src/sidebar_view/active_projects.rs, which
- * this mirrors rule for rule: a project is active while one of its sessions works or still runs something in the
- * background, for 24 hours from when one began to wait on the user (approval, question, attention) or was last used, or
- * when one was used in the last 8 hours, and the project of the session open now always stays; it leaves as soon as
+ * this mirrors rule for rule: a project is active while one of its sessions works, or waits for nothing and still
+ * runs something in the background, for 24 hours from when one began to wait on the user (approval, question,
+ * attention) or was last used, or when one was used in the last 8 hours, and the project of the session open now always stays; it leaves as soon as
  * none holds. The list is flat, in the Space row's order and
  * each Space's own project order, with every session of a project. The computer's `sidebarActiveProjects` switch
  * (Settings > Sidebar, on by default) shows or hides the star; a long press on it turns that
@@ -61,13 +61,13 @@ export function sessionKeepsActive(session: ActiveRuleSession, nowMs: number): b
 /** When this session stops keeping its project with no new summary: `Infinity` while it works, `null` when it keeps none. */
 function activeUntilMs(session: ActiveRuleSession): number | null {
   if (session.isBrowser === true || session.muted === true) return null;
-  const attention = session.activity === 'attention' || session.awaitingApproval;
-  if (session.activity === 'working' || (session.hasBackgroundWork && !attention)) return Infinity;
+  if (session.activity === 'working') return Infinity;
   const used = session.lastInteractionMs;
-  if (attention || session.hasQuestion) {
+  if (session.activity === 'attention' || session.awaitingApproval || session.hasQuestion) {
     const since = Math.max(used ?? 0, session.waitingSinceMs ?? 0);
     return since > 0 ? since + ACTIVE_WAITING_MS : null;
   }
+  if (session.hasBackgroundWork) return Infinity;
   return used === null ? null : used + ACTIVE_RECENT_MS;
 }
 
