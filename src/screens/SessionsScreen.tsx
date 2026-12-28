@@ -6,7 +6,8 @@
  * for the user stand on the Inbox card above the bottom bar (`triage/`).
  */
 
-import { muteSpace } from '../spaces/spacesClient';
+import { SpaceEditorCopy } from '../copy/spaceEditor';
+import { muteSpace, orderSpaces } from '../spaces/spacesClient';
 import {
   Children,
   useCallback,
@@ -227,6 +228,7 @@ import {
 import { firstProjectIcons, followsFirstProject } from '../spaces/firstProjectIcon';
 import { OTHER_SIDEBAR_SPACE_ID } from '../spaces/otherSpace';
 import { spaceEditorTarget } from '../spaces/spaceEditorTarget';
+import { withOrder } from '../spaces/spaceOrder';
 import { ACTIVE_SPACE_ID, activeProjectsOn, filterSummaryForActiveProjects } from '../spaces/activeProjects';
 import { removeActiveProjects } from '../spaces/removeActiveProjects';
 import { useSpacesStore } from '../spaces/store';
@@ -643,7 +645,12 @@ export default function SessionsScreen({ navigation }: Props) {
     );
     return firstProjectIcons(every?.summary ?? selectedSummary);
   }, [machine, machines, machineSpaces, listSummary, selectedSummary, spaceInventories, selectedWorkspaceId, workspaceIdOf]);
-  const spaceItems = useMemo(() => spaceRowItems(machineSpaces, spaceProjectIcons), [machineSpaces, spaceProjectIcons]);
+  /** The order the user just dragged the Spaces into, until the computer has it. */
+  const [draggedSpaceOrder, setDraggedSpaceOrder] = useState<readonly string[] | null>(null);
+  const spaceItems = useMemo(() => {
+    const order = draggedSpaceOrder === null ? machineSpaces.order : withOrder(machineSpaces.order, draggedSpaceOrder);
+    return spaceRowItems({ ...machineSpaces, order }, spaceProjectIcons);
+  }, [machineSpaces, draggedSpaceOrder, spaceProjectIcons]);
   const hideProjectIcons = followsFirstProject(listSummary, selectedSpaceId);
   /** The Space row in its order, for the list's swipe between Spaces. */
   const spaceRow = useMemo(() => spaceRowOrder(spaceItems, activeProjects), [spaceItems, activeProjects]);
@@ -730,6 +737,27 @@ export default function SessionsScreen({ navigation }: Props) {
           (id) => inventoriesByMachineId[id]?.summary ?? null,
           machines.map((entry) => entry.id),
         );
+  /** The computer whose Spaces the sheet can put in order; another computer's Spaces in the list stay put. */
+  const spaceOrderMachineId = spaceItems
+    .map((space) => (space.joinedWorkspaceName === undefined ? spaceEditorFor(space.spaceId)?.machineId : undefined))
+    .find((id) => id !== undefined);
+  const canMoveSpace = (space: SpaceRowItem): boolean =>
+    spaceOrderMachineId !== undefined &&
+    space.joinedWorkspaceName === undefined &&
+    spaceItems.some((item) => item.spaceId === space.spaceId) &&
+    spaceEditorFor(space.spaceId)?.machineId === spaceOrderMachineId;
+  const orderSpacesAs = (spaceIds: readonly string[]): void => {
+    const target = machines.find((entry) => entry.id === spaceOrderMachineId);
+    if (target === undefined) return;
+    setDraggedSpaceOrder(spaceIds);
+    const settled = () => setDraggedSpaceOrder((held) => (held === spaceIds ? null : held));
+    void orderSpaces(target, spaceIds)
+      .then(() => refreshMachine(target))
+      .then(settled, (error: unknown) => {
+        settled();
+        showToast(error instanceof Error ? error.message : SpaceEditorCopy.noAnswer);
+      });
+  };
   /** The computer a Space is muted on, as it is edited there; null where none knows muting. */
   const spaceMuteTarget = (() => {
     if (spaceMenu === null || spaceMenu.spaceId === OTHER_SIDEBAR_SPACE_ID) return null;
@@ -2208,6 +2236,8 @@ export default function SessionsScreen({ navigation }: Props) {
             // The tile of the list that shows takes it away again, as the row's does.
             onSelect={(spaceId) => selectSpace(machine.id, spaceId)}
             onSpaceMenu={openSpaceMenu}
+            canMove={canMoveSpace}
+            onOrder={orderSpacesAs}
             project={shownProject}
             onProjectMenu={() => {
               if (shownProject !== null) blockActions.projectMenu(shownProject.machineId, shownProject.header);

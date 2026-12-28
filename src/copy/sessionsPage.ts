@@ -26,6 +26,9 @@ export const SessionsPageCopy = localized({
   /** The sheet the title opens, and what a tap on the title does, for screen readers. */
   spaces: 'Spaces',
   titleHint: 'Shows your other Spaces',
+  /** The sheet's search, from seven Spaces on, and what it says when nothing fits. */
+  findSpace: 'Find a Space',
+  noSpaceFound: 'No Space with that name',
   spaceMenuHint: "Touch and hold for the Space's menu",
   /** The line under the list until the first swipe between Spaces (SpaceSwipeLine.tsx). */
   swipeLeft: 'Swipe left to go to the next space',
