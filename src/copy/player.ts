@@ -13,6 +13,8 @@ export const PlayerCopy = localized({
 
 /** The small player of a sound in a chat (`components/sound/SoundPlayer.tsx`), as the desktop says it. */
 export const SoundCopy = localized({
+  /** A sound that came without a name. */
+  unnamed: 'Sound',
   play: 'Play',
   pause: 'Pause',
   resume: 'Resume',
