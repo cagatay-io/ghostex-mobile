@@ -60,10 +60,10 @@ export function EveryAgentRows({ machine, values, saveError }: RowsProps) {
     <>
       <SettingsGroup>
         <PickerRow
-          label="Compact chats above"
+          label="Compact idle chats above"
           help={[
-            'The size at which a chat counts as long, for every agent.',
-            "An idle chat this long is compacted, and so is a session before Ghostex carries it on after a restart or a usage-limit reset. An agent can have its own size on its page.",
+            'An idle chat this big or bigger is compacted, for every agent, and coordinators are no exception.',
+            'Ghostex also compacts a chat this big before it carries on after a restart or a usage-limit reset. A chat in use goes on until its agent compacts it by itself, for Claude at about 367K in a 1M chat.',
           ]}
           options={ONLY_ABOVE_OPTIONS}
           value={values.claudeIdleCompactAbove}
@@ -144,7 +144,7 @@ export function AgentCompactionRows({ family, machine, values, saveError }: Rows
       />
       {own !== null && values[on] === true ? (
         <PickerRow
-          label="Compact chats above"
+          label="Compact idle chats above"
           dependent
           options={[{ value: 'inherit', label: `Inherit (${shared})` }, ...ONLY_ABOVE_OPTIONS]}
           value={own}

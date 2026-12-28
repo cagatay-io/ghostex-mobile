@@ -9,7 +9,7 @@ import type { MachineRecord } from '../machines/store';
 
 const CALL_TIMEOUT_MS = 15_000;
 
-/** The desktop's "Compact chats above" choices (`CLAUDE_IDLE_COMPACT_MIN_TOKENS_OPTIONS`). */
+/** The desktop's "Compact idle chats above" choices (`CLAUDE_IDLE_COMPACT_MIN_TOKENS_OPTIONS`). */
 export const ONLY_ABOVE_OPTIONS = [
   { value: '100000', label: '100K' },
   { value: '200000', label: '200K' },

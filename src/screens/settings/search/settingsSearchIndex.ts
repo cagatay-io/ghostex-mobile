@@ -704,8 +704,8 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     page: 'agents',
     section: 'settings:agents:every-agent',
     group: 'For every agent',
-    title: 'Compact chats above',
-    description: 'The size at which a chat counts as long, for every agent: idle chats are compacted, and a session is compacted before Ghostex carries it on.',
+    title: 'Compact idle chats above',
+    description: 'An idle chat this big or bigger is compacted, for every agent, and coordinators are no exception.',
     catalog: 'claudeIdleCompactAbove',
   },
   {
@@ -760,9 +760,9 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   {
     page: 'agent-claude',
     section: 'settings:agent:long-chats',
-    title: 'Compact Claude Code chats above',
-    description: 'Its own size for compacting an idle chat; until you pick one it follows Compact chats above for every agent.',
-    anchor: row('Compact chats above'),
+    title: 'Compact idle Claude Code chats above',
+    description: 'Its own size for compacting an idle chat; until you pick one it follows Compact idle chats above for every agent.',
+    anchor: row('Compact idle chats above'),
     catalog: 'claudeCodeIdleCompactAbove',
   },
   {
@@ -776,9 +776,9 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   {
     page: 'agent-antigravity',
     section: 'settings:agent:long-chats',
-    title: 'Compact Antigravity chats above',
-    description: 'Its own size for compacting an idle chat; until you pick one it follows Compact chats above for every agent.',
-    anchor: row('Compact chats above'),
+    title: 'Compact idle Antigravity chats above',
+    description: 'Its own size for compacting an idle chat; until you pick one it follows Compact idle chats above for every agent.',
+    anchor: row('Compact idle chats above'),
     catalog: 'antigravityIdleCompactAbove',
   },
   {
@@ -792,9 +792,9 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   {
     page: 'agent-opencode',
     section: 'settings:agent:long-chats',
-    title: 'Compact OpenCode chats above',
-    description: 'Its own size for compacting an idle chat; until you pick one it follows Compact chats above for every agent.',
-    anchor: row('Compact chats above'),
+    title: 'Compact idle OpenCode chats above',
+    description: 'Its own size for compacting an idle chat; until you pick one it follows Compact idle chats above for every agent.',
+    anchor: row('Compact idle chats above'),
     catalog: 'opencodeIdleCompactAbove',
   },
   {
@@ -808,9 +808,9 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   {
     page: 'agent-grok',
     section: 'settings:agent:long-chats',
-    title: 'Compact Grok Build chats above',
-    description: 'Its own size for compacting an idle chat; until you pick one it follows Compact chats above for every agent.',
-    anchor: row('Compact chats above'),
+    title: 'Compact idle Grok Build chats above',
+    description: 'Its own size for compacting an idle chat; until you pick one it follows Compact idle chats above for every agent.',
+    anchor: row('Compact idle chats above'),
     catalog: 'grokIdleCompactAbove',
   },
   {

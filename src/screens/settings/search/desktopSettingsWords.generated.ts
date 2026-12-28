@@ -73,8 +73,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     ]
   },
   "antigravityIdleCompactAbove": {
-    "title": "Compact Antigravity chats above",
-    "subtitle": "The size at and above which Ghostex compacts an idle Antigravity chat. Inherit follows Compact chats above under Defaults. In Antigravity's row, shown while its Compact idle chats is on.",
+    "title": "Compact idle Antigravity chats above",
+    "subtitle": "The size at and above which Ghostex compacts an idle Antigravity chat. Inherit follows Compact idle chats above under Defaults. In Antigravity's row, shown while its Compact idle chats is on.",
     "options": [
       "Inherit",
       "inherit",
@@ -93,7 +93,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "antigravityIdleCompaction": {
     "title": "Compact idle Antigravity chats automatically",
-    "subtitle": "A long Antigravity chat that has sat idle for 25 minutes is compacted automatically, before it drops out of the cache, so your next message costs less. The chat says when this happened, and the three dots there turn it off. Only chats at or above its Compact chats above. Auto Sleep waits for it.",
+    "subtitle": "A long Antigravity chat that has sat idle for 25 minutes is compacted automatically, before it drops out of the cache, so your next message costs less. The chat says when this happened, and the three dots there turn it off. Only chats at or above its Compact idle chats above. Auto Sleep waits for it.",
     "options": [],
     "keywords": []
   },
@@ -294,8 +294,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "keywords": []
   },
   "claudeCodeIdleCompactAbove": {
-    "title": "Compact Claude Code chats above",
-    "subtitle": "The size at and above which Claude Code compacts an idle chat. Inherit follows Compact chats above under Defaults. In Claude Code's row, shown while its Compact idle chats is on. Applies to Claude sessions started or resumed after you change it.",
+    "title": "Compact idle Claude Code chats above",
+    "subtitle": "The size at and above which Claude Code compacts an idle chat. Inherit follows Compact idle chats above under Defaults. In Claude Code's row, shown while its Compact idle chats is on. Applies to Claude sessions started or resumed after you change it.",
     "options": [
       "Inherit",
       "inherit",
@@ -313,8 +313,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "keywords": []
   },
   "claudeIdleCompactAbove": {
-    "title": "Compact chats above",
-    "subtitle": "The size at and above which a chat counts as long, for every agent: an idle chat is compacted, and Ghostex compacts before carrying a session on after a restart or a usage-limit reset. An agent's row can set its own size for its idle compaction; Inherit there follows this one.",
+    "title": "Compact idle chats above",
+    "subtitle": "An idle chat this big or bigger is compacted, for every agent, and coordinators are no exception. Ghostex also compacts a chat this big before it carries on after a restart or a usage-limit reset. A chat in use goes on until its agent compacts it by itself, for Claude at about 367K in a 1M chat. An agent's row can set its own size; Inherit there follows this one.",
     "options": [
       "100K",
       "100000",
@@ -343,7 +343,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "claudePromptSuggestions": {
     "title": "Suggested prompts",
-    "subtitle": "After each reply in a Native chat, Claude guesses your next message: the empty chat box shows it as faint text (Tab puts it in the box), and the phone shows it as a pill above the chat box. Ghostex turns them on or off for its Claude chats, whatever Claude Code's own setting says. Turning it off hides them right away; turning it on applies to Claude sessions started or resumed after you change it.",
+    "subtitle": "After each reply in a Native chat, Claude guesses your next message: the empty chat box shows it as faint text (Tab puts it in the box). Ghostex turns them on or off for its Claude chats, whatever Claude Code's own setting says. Turning it off hides them right away; turning it on applies to Claude sessions started or resumed after you change it.",
     "options": [],
     "keywords": []
   },
@@ -408,7 +408,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "compactWorkersBeforeReturn": {
     "title": "Compact workers before giving them more work",
-    "subtitle": "When a worker thread has been idle for a while, Ghostex compacts it before its coordinator sends it something new. This saves usage. Your own messages never wait.\n\nOnly workers as big as Compact chats above, under Defaults, are compacted.",
+    "subtitle": "When a worker thread has been idle for a while, Ghostex compacts it before its coordinator sends it something new. This saves usage. Your own messages never wait.\n\nOnly workers as big as Compact idle chats above, under Defaults, are compacted.",
     "options": [],
     "keywords": []
   },
@@ -616,8 +616,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "keywords": []
   },
   "grokIdleCompactAbove": {
-    "title": "Compact Grok Build chats above",
-    "subtitle": "The size at and above which Ghostex compacts an idle Grok Build chat. Inherit follows Compact chats above under Defaults. In Grok Build's row, shown while its Compact idle chats is on.",
+    "title": "Compact idle Grok Build chats above",
+    "subtitle": "The size at and above which Ghostex compacts an idle Grok Build chat. Inherit follows Compact idle chats above under Defaults. In Grok Build's row, shown while its Compact idle chats is on.",
     "options": [
       "Inherit",
       "inherit",
@@ -636,7 +636,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "grokIdleCompaction": {
     "title": "Compact idle Grok Build chats automatically",
-    "subtitle": "A long Grok Build chat that has sat idle for 25 minutes is compacted automatically, before it drops out of the cache, so your next message costs less. The chat says when this happened, and the three dots there turn it off. Only chats at or above its Compact chats above. Auto Sleep waits for it.",
+    "subtitle": "A long Grok Build chat that has sat idle for 25 minutes is compacted automatically, before it drops out of the cache, so your next message costs less. The chat says when this happened, and the three dots there turn it off. Only chats at or above its Compact idle chats above. Auto Sleep waits for it.",
     "options": [],
     "keywords": []
   },
@@ -765,6 +765,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "subtitle": "Lets agents see, click and type in your apps. macOS lists it as Cua Driver. Shown once Fast Computer Use is installed.",
     "options": [],
     "keywords": [
+      "macos permissions",
+      "mac permissions",
       "screen recording",
       "screen & system audio recording",
       "accessibility",
@@ -778,6 +780,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "subtitle": "Optional. Lets agents open any folder without macOS asking each time (Full Disk Access). It includes Mail and Messages.",
     "options": [],
     "keywords": [
+      "macos permissions",
+      "mac permissions",
       "full disk access",
       "files and folders",
       "tcc"
@@ -788,6 +792,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "subtitle": "Lets Freefall see your screen, click and type when you ask it to. macOS lists it as Ghostex. Shown while Freefall is on in Extensions.",
     "options": [],
     "keywords": [
+      "macos permissions",
+      "mac permissions",
       "screen recording",
       "screen & system audio recording",
       "accessibility",
@@ -801,6 +807,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "subtitle": "Lets Dictation and Voice Agent hear you.",
     "options": [],
     "keywords": [
+      "macos permissions",
+      "mac permissions",
       "mic",
       "privacy & security",
       "tcc"
@@ -817,6 +825,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "subtitle": "Lets you see and use this Mac from your other devices. macOS lists it as GhostexScreen, apart from Ghostex. Shown while Remote screen is on.",
     "options": [],
     "keywords": [
+      "macos permissions",
+      "mac permissions",
       "screen recording",
       "screen & system audio recording",
       "accessibility",
@@ -830,6 +840,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "subtitle": "Lets Capture, and agents that look at this screen, take pictures of it. macOS lists it as Ghostex under Screen & System Audio Recording. Press Allow and follow the window beside System Settings.",
     "options": [],
     "keywords": [
+      "macos permissions",
+      "mac permissions",
       "screen recording",
       "screen & system audio recording",
       "screen capture",
@@ -842,6 +854,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "subtitle": "Lets agents use apps on a screen of their own. macOS lists it as spaceo. Shown once SpaceO is installed.",
     "options": [],
     "keywords": [
+      "macos permissions",
+      "mac permissions",
       "screen recording",
       "screen & system audio recording",
       "accessibility",
@@ -855,6 +869,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "subtitle": "Lets your agents come back by themselves after a restart. macOS lists it under Login Items & Extensions.",
     "options": [],
     "keywords": [
+      "macos permissions",
+      "mac permissions",
       "login items",
       "background items",
       "launch at login"
@@ -917,8 +933,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "keywords": []
   },
   "opencodeIdleCompactAbove": {
-    "title": "Compact OpenCode chats above",
-    "subtitle": "The size at and above which Ghostex compacts an idle OpenCode chat. Inherit follows Compact chats above under Defaults. In OpenCode's row, shown while its Compact idle chats is on.",
+    "title": "Compact idle OpenCode chats above",
+    "subtitle": "The size at and above which Ghostex compacts an idle OpenCode chat. Inherit follows Compact idle chats above under Defaults. In OpenCode's row, shown while its Compact idle chats is on.",
     "options": [
       "Inherit",
       "inherit",
@@ -937,7 +953,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "opencodeIdleCompaction": {
     "title": "Compact idle OpenCode chats automatically",
-    "subtitle": "A long OpenCode chat that has sat idle for 25 minutes is compacted automatically, before it drops out of the cache, so your next message costs less. The chat says when this happened, and the three dots there turn it off. Only chats at or above its Compact chats above. Auto Sleep waits for it.",
+    "subtitle": "A long OpenCode chat that has sat idle for 25 minutes is compacted automatically, before it drops out of the cache, so your next message costs less. The chat says when this happened, and the three dots there turn it off. Only chats at or above its Compact idle chats above. Auto Sleep waits for it.",
     "options": [],
     "keywords": []
   },
