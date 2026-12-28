@@ -5011,5 +5011,8 @@
  "list from {ago}": "liste: {ago}",
  "Your chats are safe and update when you're online again.": "Sohbetleriniz güvende; yeniden çevrimiçi olunca güncellenir.",
  "{count} min ago": "{count} dk önce",
- "No internet on this phone": "Bu telefonda internet yok"
+ "No internet on this phone": "Bu telefonda internet yok",
+ "Copy Path on {computer}": "{computer} üzerindeki yolu kopyala",
+ "Copy path on {computer}": "{computer} üzerindeki yolu kopyala",
+ "Copied path on {computer}": "{computer} üzerindeki yol kopyalandı"
 }
