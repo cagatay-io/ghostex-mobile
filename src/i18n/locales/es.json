@@ -5010,5 +5010,8 @@
  "list from {ago}": "lista de {ago}",
  "Your chats are safe and update when you're online again.": "Tus chats están a salvo y se actualizarán cuando vuelvas a tener conexión.",
  "{count} min ago": "hace {count} min",
- "No internet on this phone": "Sin internet en este teléfono"
+ "No internet on this phone": "Sin internet en este teléfono",
+ "Copy Path on {computer}": "Copiar ruta en {computer}",
+ "Copy path on {computer}": "Copiar ruta en {computer}",
+ "Copied path on {computer}": "Se copió la ruta en {computer}"
 }
