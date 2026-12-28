@@ -1435,7 +1435,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     keywords: ['close', 'finished', 'done', 'workers', 'threads', 'tidy', 'two hours', 'automatically'],
   },
 
-  // macOS Permissions
+  // Permissions (what macOS allows)
   {
     page: 'macPermissions',
     section: 'settings:macPermissions:list',
