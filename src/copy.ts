@@ -1171,6 +1171,7 @@ export const ComputerLoadCopy = localized({
   fix: 'Fix it',
   inspectMemory: 'Inspect memory',
   snoozed: 'Memory alerts snoozed for 2 hours.',
+  chatNotOpened: "Couldn't open that chat. Try again.",
   actionFailed: 'Action failed. Try again.',
   fixFailed: (name: string) => `Couldn't start the fix on ${name}. Try again.`,
   fixUnavailable: (name: string) => `${name} needs a newer Ghostex to start the fix from here.`,

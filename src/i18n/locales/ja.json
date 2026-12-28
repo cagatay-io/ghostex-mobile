@@ -959,6 +959,7 @@
  "Couldn't open Claude's page for this session": "このセッションの Claude のページを開けませんでした",
  "Couldn't open Claude's page. Try again.": "Claude のページを開けませんでした。もう一度お試しください。",
  "Couldn't open it": "開けませんでした",
+ "Couldn't open that chat. Try again.": "そのチャットを開けませんでした。もう一度お試しください。",
  "Couldn't open the docs": "ドキュメントを開けませんでした",
  "Couldn't open the licences": "ライセンスを開けませんでした",
  "Couldn't open the model list": "モデル一覧を開けませんでした",

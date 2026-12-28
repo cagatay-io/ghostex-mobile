@@ -13,15 +13,18 @@ import { Glyph, type GlyphName } from '../../chat/native/cards/icons';
 import { showToast } from '../common/appToast';
 import { nameWithBreaks } from '../common/nameBreaks';
 import { HostedDialogSheet } from '../common/dialog/AlertHost';
+import { lookupMachineTarget } from '../../analytics/recordEvent';
 import { ComputerLoadCopy } from '../../copy';
 import { snoozeComputerLoad } from '../../machines/computerLoad';
-import { startComputerLoadFix } from '../../machines/computerLoadFix';
+import { openSessionOnComputer, startComputerLoadFix } from '../../machines/computerLoadFix';
 import {
   closeComputerResourcesSheet,
   formatMbCompact,
   readComputerResources,
   runComputerResourcesAction,
+  shownMemoryMb,
   useComputerResourcesSheetStore,
+  type ResourceChild,
   type ResourceRow,
   type ResourcesSnapshot,
 } from '../../machines/computerResources';
@@ -29,6 +32,8 @@ import { GhostexRadii } from '../../theme/palette';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
 
 const VISIBLE_AGENTS_COLLAPSED = 3;
+/** Chats listed under an opened connector before its "N more chats" line. */
+const VISIBLE_CONNECTOR_CHATS = 6;
 const KIND_ICON: Record<ResourceRow['kind'], GlyphName> = {
   tmp: 'folder',
   build: 'package',
@@ -223,6 +228,15 @@ export function ComputerResourcesSheet() {
     void startComputerLoadFix(id);
   };
 
+  const handleOpenChat = (child: ResourceChild) => {
+    const target = machineId === null ? null : lookupMachineTarget(machineId);
+    if (target === null || !child.ownerSessionId || !child.ownerProjectId) return;
+    closeComputerResourcesSheet();
+    void openSessionOnComputer(target, child.ownerSessionId, child.ownerProjectId).catch(() =>
+      showToast(ComputerLoadCopy.chatNotOpened),
+    );
+  };
+
   const machine = snapshot?.machine;
   const hostTitle = machine?.computerName || computerName || 'Resources';
   const fillPct =
@@ -241,6 +255,8 @@ export function ComputerResourcesSheet() {
     if (builds.length > 0) out.push({ label: 'Builds', rows: builds });
     const apps = byKind('app');
     if (apps.length > 0) out.push({ label: 'Apps', rows: apps });
+    const connectors = snapshot.connectors ?? [];
+    if (connectors.length > 0) out.push({ label: 'Connectors', rows: connectors });
     const agents = snapshot.rows.filter((r) => r.kind === 'agent' || r.kind === 'orphan');
     if (agents.length > 0) {
       out.push({
@@ -255,8 +271,15 @@ export function ComputerResourcesSheet() {
   const renderRow = (row: ResourceRow) => {
     const pend = pendingRow[row.id];
     const done = doneRow[row.id];
-    const isExp = row.children.length > 0 && !done;
+    // An agent's connectors have their own rows under Connectors.
+    const children = row.children.filter((child) => child.connector !== true);
+    const isExp = children.length > 0 && !done;
     const isOpen = isExp && expanded[row.id] === true;
+    const allKey = `${row.id}:all`;
+    const isConnector = children.some((child) => child.ownerSessionId);
+    const shown =
+      isConnector && expanded[allKey] !== true ? children.slice(0, VISIBLE_CONNECTOR_CHATS) : children;
+    const hidden = children.slice(shown.length);
     const asksAgain = confirmSleepId === row.id;
     const subtitle = pend ?? done ?? (asksAgain ? 'A build is running' : row.subtitle);
 
@@ -280,7 +303,7 @@ export function ComputerResourcesSheet() {
           <View style={styles.rowText}>
             <View style={styles.rowName}>
               <Text style={styles.rowTitle}>{nameWithBreaks(row.title)}</Text>
-              {!done || row.kind === 'tmp' ? <Text style={styles.ramText}>{formatMbCompact(row.memoryMb)}</Text> : null}
+              {!done || row.kind === 'tmp' ? <Text style={styles.ramText}>{formatMbCompact(shownMemoryMb(row))}</Text> : null}
             </View>
             <View style={styles.rowFacts}>
               <Text style={styles.rowSub}>{subtitle}</Text>
@@ -344,15 +367,37 @@ export function ComputerResourcesSheet() {
         </Pressable>
         {isOpen ? (
           <View style={styles.childrenBox}>
-            {row.children.map((child, idx) => (
-              <View key={`${row.id}-c-${idx}`} style={styles.childRow}>
+            {shown.map((child, idx) => (
+              <Pressable
+                key={`${row.id}-c-${idx}`}
+                accessibilityRole={child.ownerSessionId ? 'button' : undefined}
+                accessibilityLabel={child.ownerSessionId ? `Open ${child.label}` : undefined}
+                disabled={!child.ownerSessionId}
+                onPress={() => handleOpenChat(child)}
+                style={[styles.childRow, child.ownerSessionId ? styles.childLink : null]}
+              >
                 <Text style={styles.childLabel} numberOfLines={1}>
                   {child.label}
                   {child.pid != null ? `  pid ${child.pid}` : child.subtitle ? `  ${child.subtitle}` : ''}
                 </Text>
                 <Text style={styles.childRam}>{formatMbCompact(child.memoryMb)}</Text>
-              </View>
+                {child.ownerSessionId ? <Glyph name="chevron-right" size={14} color={appearance.muted} /> : null}
+              </Pressable>
             ))}
+            {hidden.length > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setExpanded((e) => ({ ...e, [allKey]: true }))}
+                style={[styles.childRow, styles.childLink]}
+              >
+                <Text style={styles.childLabel}>
+                  {hidden.length === 1 ? '1 more chat' : `${hidden.length} more chats`}
+                </Text>
+                <Text style={styles.childRam}>
+                  {formatMbCompact(hidden.reduce((sum, child) => sum + child.memoryMb, 0))}
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
         ) : null}
       </View>
@@ -434,9 +479,9 @@ export function ComputerResourcesSheet() {
             </View>
           ) : (
             sections.map((sec) => {
-              const totalMb = [...sec.rows, ...(sec.extra ?? [])].reduce((s, r) => s + r.memoryMb, 0);
+              const totalMb = [...sec.rows, ...(sec.extra ?? [])].reduce((s, r) => s + shownMemoryMb(r), 0);
               const extraCount = sec.extra?.length ?? 0;
-              const extraMb = (sec.extra ?? []).reduce((s, r) => s + r.memoryMb, 0);
+              const extraMb = (sec.extra ?? []).reduce((s, r) => s + shownMemoryMb(r), 0);
               return (
                 <View key={sec.label} style={styles.section}>
                   <View style={styles.secHead}>
@@ -578,6 +623,8 @@ const createStyles = (a: Appearance) =>
       gap: 4,
     },
     childRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+    // A finger high: it opens the chat.
+    childLink: { minHeight: 44 },
     childLabel: { flex: 1, fontSize: 12, color: a.muted },
     childRam: { fontSize: 12, color: a.foreground },
     moreRow: {
