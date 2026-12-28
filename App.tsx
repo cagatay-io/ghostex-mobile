@@ -59,6 +59,7 @@ import { initOverTheAirUpdates } from './src/updates/overTheAir';
 import { OverTheAirWatcher } from './src/updates/OverTheAirWatcher';
 import { noteAutoReloadEdit } from './src/updates/autoApplyGuard';
 import { RELOAD_RESTORE_STORAGE_KEY, restoreAfterReload } from './src/updates/reloadRestore';
+import { SoundHost } from './src/components/sound/SoundHost';
 import { useCollapseStore } from './src/components/sessions/collapseStore';
 import { useLauncherStore } from './src/components/sessions/launcherStore';
 import { useSpacesStore } from './src/spaces/store';
@@ -382,6 +383,8 @@ function AppContent() {
             Mounted immediately (never gated behind `hydrated`) so the hidden WebView and WASM warm
             in parallel with startup hydration, keeping the exact same fiber position across renders. */}
         <ChatCoreWebViewHost />
+        {/* The sound that plays (`soundStage.ts`), unseen under the screens. */}
+        <SoundHost />
         {!hydrated || !syncLoaded || !captureChecked ? (
           <View style={[styles.splash, { backgroundColor: appearance.background }]} />
         ) : (
