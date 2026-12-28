@@ -13,6 +13,7 @@ import { CHIEF_LABEL, CHIEF_NAME, chiefCounts, chiefHasDot as hasDot, type Chief
 import type { GhostexSession } from '../../contract/mobileSummary';
 import { SessionsMenuCopy } from '../../copy/sessionsMenu';
 import { ChevronRightGlyph, FlowerGlyph } from './icons';
+import { AwayDim, AwayMark, useAway, useAwayValue } from './AwayMark';
 import { ComputerIconGlyph } from './ComputerIconGlyph';
 import { useComputerShortName, useComputerTabIcon } from '../../machines/computerIcons';
 import { CHAT_ROW_HEIGHT, LIST_GAP, LIST_ICON, LIST_MARGIN } from './ChatRow';
@@ -40,6 +41,7 @@ export default function ChiefRow({
   const ink = useSidebarInk();
   const styles = chiefStyles(ink);
   const [main, ...others] = rows;
+  const mainAway = useAwayValue(main?.machineId, useAway(main?.machineId));
   if (main === undefined) return null;
   const mainSession = main.session;
   const counts = mainSession === null ? null : chiefCounts(mainSession);
@@ -47,55 +49,61 @@ export default function ChiefRow({
   const unfolded = expanded && folds;
   return (
     <View style={styles.block}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={CHIEF_LABEL}
-        onPress={() => (mainSession === null ? onPickAgent(main.machineId) : onOpen({ ...main, session: mainSession }))}
-        onLongPress={() => onMenu(main)}
-        style={({ pressed }) => [styles.header, pressed ? styles.pressed : null]}
-      >
-        <View style={styles.icon}>
-          <FlowerGlyph size={LIST_ICON} color={ink.muted} />
-        </View>
-        <Text numberOfLines={1} style={styles.title}>
-          {CHIEF_LABEL}
-        </Text>
-        {mainSession === null ? <Text style={styles.hint}>{SessionsMenuCopy.askAnything}</Text> : null}
-        {counts !== null && hasDot(counts) ? <StatusDotStack {...counts} ringColor={ink.chipCard} /> : null}
-        {folds ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              unfolded ? `Fold ${CHIEF_NAME} on the other computers` : `Show ${CHIEF_NAME} on the other computers`
-            }
-            accessibilityState={{ expanded: unfolded }}
-            onPress={() => setExpanded((value) => !value)}
-            style={styles.fold}
-          >
-            <ChevronRightGlyph size={16} color={ink.muted} rotated={unfolded} />
-          </Pressable>
-        ) : null}
-      </Pressable>
+      <AwayDim machineId={main.machineId}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={CHIEF_LABEL}
+          accessibilityValue={mainAway}
+          onPress={() => (mainSession === null ? onPickAgent(main.machineId) : onOpen({ ...main, session: mainSession }))}
+          onLongPress={() => onMenu(main)}
+          style={({ pressed }) => [styles.header, pressed ? styles.pressed : null]}
+        >
+          <View style={styles.icon}>
+            <FlowerGlyph size={LIST_ICON} color={ink.muted} />
+          </View>
+          <Text numberOfLines={1} style={styles.title}>
+            {CHIEF_LABEL}
+          </Text>
+          {mainSession === null ? <Text style={styles.hint}>{SessionsMenuCopy.askAnything}</Text> : null}
+          <AwayMark machineId={main.machineId} size={16} />
+          {counts !== null && hasDot(counts) ? <StatusDotStack {...counts} ringColor={ink.chipCard} /> : null}
+          {folds ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                unfolded ? `Fold ${CHIEF_NAME} on the other computers` : `Show ${CHIEF_NAME} on the other computers`
+              }
+              accessibilityState={{ expanded: unfolded }}
+              onPress={() => setExpanded((value) => !value)}
+              style={styles.fold}
+            >
+              <ChevronRightGlyph size={16} color={ink.muted} rotated={unfolded} />
+            </Pressable>
+          ) : null}
+        </Pressable>
+      </AwayDim>
       {unfolded
         ? others.map((row) => {
             if (row.session === null) return null;
             const session = row.session;
             const otherCounts = chiefCounts(session);
             return (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${CHIEF_LABEL} on ${row.machineLabel}`}
-                key={row.machineId}
-                onPress={() => onOpen({ ...row, session })}
-                onLongPress={() => onMenu({ ...row, session })}
-                style={({ pressed }) => [styles.header, pressed ? styles.pressed : null]}
-              >
-                <View style={styles.icon}>
-                  <FlowerGlyph size={17} color={ink.muted} />
-                </View>
-                <ComputerShortName machineId={row.machineId} fullName={row.machineLabel} style={styles.otherTitle} />
-                {hasDot(otherCounts) ? <StatusDotStack {...otherCounts} ringColor={ink.chipCard} /> : null}
-              </Pressable>
+              <AwayDim key={row.machineId} machineId={row.machineId}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${CHIEF_LABEL} on ${row.machineLabel}`}
+                  onPress={() => onOpen({ ...row, session })}
+                  onLongPress={() => onMenu({ ...row, session })}
+                  style={({ pressed }) => [styles.header, pressed ? styles.pressed : null]}
+                >
+                  <View style={styles.icon}>
+                    <FlowerGlyph size={17} color={ink.muted} />
+                  </View>
+                  <ComputerShortName machineId={row.machineId} fullName={row.machineLabel} style={styles.otherTitle} />
+                  <AwayMark machineId={row.machineId} size={16} />
+                  {hasDot(otherCounts) ? <StatusDotStack {...otherCounts} ringColor={ink.chipCard} /> : null}
+                </Pressable>
+              </AwayDim>
             );
           })
         : null}
