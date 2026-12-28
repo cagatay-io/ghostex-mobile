@@ -64,6 +64,8 @@ import { setSidebarSetting } from '../../settingsSync/settingsSync';
 import { currentSessionOrderComputer } from '../../settingsSync/sessionOrderComputer';
 import { currentSidebarOrganization, takesProjectSessionOrder } from '../../settingsSync/sidebarOrganization';
 import type { Appearance } from '../../theme/useAppearance';
+import { useAwayCardStore } from '../../components/sessions/AwayMark';
+import { SessionMenuComputer } from './SessionMenuComputer';
 import CoordinatorDetailsSheet from './CoordinatorDetailsSheet';
 import CoordinatorPlaybookSheet from './CoordinatorPlaybookSheet';
 import {
@@ -256,6 +258,7 @@ export type SessionsScreenOverlaysProps = {
    */
   sessionMenu: Extract<Overlay, { kind: 'sessionMenu' }> | null;
   onSessionMenuDismissed: () => void;
+  closeSessionMenuThen: (work: () => void) => void;
   navigation: NativeStackScreenProps<RootStackParamList, 'Sessions'>['navigation'];
   actions: ReturnType<typeof useSessionsScreenActions>;
   menus: ReturnType<typeof useSessionsScreenMenus>;
@@ -287,6 +290,7 @@ export function SessionsScreenOverlays({
   setOverlay,
   sessionMenu,
   onSessionMenuDismissed,
+  closeSessionMenuThen,
   navigation,
   actions,
   menus,
@@ -376,6 +380,14 @@ export function SessionsScreenOverlays({
           visible={overlay.kind === 'sessionMenu'}
           // A computer's Ghostex AI or Autopilot row reads its short name; its menu names the computer in full.
           title={sessionMenu.ctx.item.machineFold?.title ?? sessionTitle(sessionMenu.ctx.item.session)}
+          underTitle={
+            <SessionMenuComputer
+              machine={sessionMenu.ctx.machine}
+              onAway={() =>
+                closeSessionMenuThen(() => useAwayCardStore.setState({ machineId: sessionMenu.ctx.machine.id }))
+              }
+            />
+          }
           {...sessionMenuView(sessionMenu.ctx, sessionMenu.menuPath)}
           // A Cloud Box session's row holds the box's actions: the computer's session actions would
           // reach the computer, not the box (cloudBoxes/menu.tsx).

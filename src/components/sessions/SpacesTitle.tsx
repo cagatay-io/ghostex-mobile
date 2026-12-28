@@ -1,18 +1,21 @@
 /**
- * The Sessions page's top in its "One title" look (Settings › Sessions, `sessionsPageTop`): the open Space's name, one
- * grey line under it, and a dot for every Space. A tap opens the sheet with all of them, a swipe on the list goes to
- * the next one (SpaceSwipe.tsx).
+ * The Sessions page's top in its "One title" look (Settings › Sessions, `sessionsPageTop`): the open Space's name and
+ * one grey line under it. A tap opens the sheet with all of them, a swipe on the list goes to the next one
+ * (SpaceSwipe.tsx).
  *
  * CDXC:Spaces 2026-12-27 DECISION: The user picked this over the row of Space icons ("I like option B. It's very good,
  * actually"), with the icon row, cleaned up, kept as the other choice of the setting. So a Space's name can be read
  * without trying icons, which supersedes the icon-only tiles of 2026-11-12 for this look.
+ *
+ * CDXC:Spaces 2026-12-28 DECISION: No row of coloured dots, one for each Space, under the buttons: "i dont like the dots
+ * thing at the top right with colors etc just remove it". The sheet still says which Space needs the user.
  */
 
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useWasmMaskedTexts } from '../../broadcast/wasmMask';
-import { tileStatusLines, type ProjectHeaderItem, type TileStatusCounts } from '../../contract/grouping';
+import { tileStatusLines, type TileStatusCounts } from '../../contract/grouping';
 import { SessionCopy } from '../../copy';
 import { SessionsPageCopy } from '../../copy/sessionsPage';
 import { useComputerShortName } from '../../machines/computerIcons';
@@ -20,14 +23,11 @@ import type { SpaceRowItem } from '../../spaces/spaceFilter';
 import { useAppearance } from '../../theme/useAppearance';
 import BottomSheet from '../common/BottomSheet';
 import type { DrawerBlock } from './drawerModel';
-import { ChevronDownGlyph, MoreGlyph } from './icons';
+import { ChevronDownGlyph } from './icons';
 import { cardsShown, chatsShown, usualComputer } from './projectListRows';
 import { useSidebarInk } from './rows';
 import { AutopilotGlyph, SpaceIcon } from './SpaceTabs';
 import { tileStatusColor } from './StatusDotStack';
-
-/** More dots than this say less than the few that have something to say. */
-const MOST_DOTS = 10;
 
 /** How many chats these blocks hold, and where they run: null computer when a closed project keeps it unknown. */
 function countChats(blocks: readonly DrawerBlock[]): {
@@ -80,9 +80,6 @@ export type SpacesTitleProps = {
   countsBySpaceId: Readonly<Record<string, TileStatusCounts>>;
   onSelect: (spaceId: string) => void;
   onSpaceMenu: (space: SpaceRowItem) => void;
-  /** The one project shown, whose name is the title then; null with several. */
-  project: { machineId: string; header: ProjectHeaderItem } | null;
-  onProjectMenu: () => void;
   /** The names of a Space's projects, for the line under it in the sheet; asked only while the sheet is open. */
   projectsIn: (spaceId: string) => string;
   autopilot?: { shown: boolean; counts: TileStatusCounts; onPress: () => void };
@@ -97,34 +94,22 @@ export type SpacesTitleProps = {
 };
 
 export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
-  const { spaces, selectedSpaceId, countsBySpaceId, onSelect, project, autopilot, workspace } = props;
+  const { spaces, selectedSpaceId, countsBySpaceId, onSelect, autopilot, workspace } = props;
   const appearance = useAppearance();
   const ink = useSidebarInk();
   const [open, setOpen] = useState(false);
   const projectsBySpace = new Map(open ? spaces.map((space) => [space.spaceId, props.projectsIn(space.spaceId)]) : []);
-  const mask = useWasmMaskedTexts([
-    ...spaces.flatMap((space) => [
+  const mask = useWasmMaskedTexts(
+    spaces.flatMap((space) => [
       space.name,
       space.joinedWorkspaceName ?? '',
       projectsBySpace.get(space.spaceId) ?? '',
     ]),
-    ...(project === null ? [] : [project.header.title]),
-  ]);
+  );
   const selected = spaces.find((space) => space.spaceId === selectedSpaceId);
-  const title =
-    autopilot?.shown === true
-      ? SessionCopy.autopilotKindLabel
-      : project !== null
-        ? mask(project.header.title)
-        : mask(selected?.name ?? '');
+  const title = autopilot?.shown === true ? SessionCopy.autopilotKindLabel : mask(selected?.name ?? '');
   const colorOf = (counts: TileStatusCounts | undefined): string | null =>
     counts === undefined ? null : tileStatusColor(counts);
-  const dots =
-    spaces.length <= MOST_DOTS
-      ? spaces
-      : spaces
-          .filter((space) => space.spaceId === selectedSpaceId || colorOf(countsBySpaceId[space.spaceId]) !== null)
-          .slice(0, MOST_DOTS);
   const row = (
     key: string,
     shown: boolean,
@@ -134,7 +119,6 @@ export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
     counts: TileStatusCounts | undefined,
     onPress: () => void,
     onLongPress: (() => void) | undefined,
-    trailing: ReactNode,
   ): ReactElement => {
     const color = colorOf(counts);
     return (
@@ -175,7 +159,6 @@ export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
           ) : null}
         </View>
         {color !== null ? <View style={[styles.dot, { backgroundColor: color }]} /> : null}
-        {trailing}
       </Pressable>
     );
   };
@@ -198,32 +181,7 @@ export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
         </Pressable>
         {props.buttons}
       </View>
-      <View style={styles.second}>
-        <View style={styles.slot}>{props.line}</View>
-        {/* The sheet says the same in words, so a screen reader hears it there. */}
-        <Pressable
-          onPress={() => setOpen(true)}
-          hitSlop={14}
-          style={styles.dots}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        >
-          {dots.map((space) => {
-            const color = colorOf(countsBySpaceId[space.spaceId]);
-            const shown = space.spaceId === selectedSpaceId && autopilot?.shown !== true;
-            return (
-              <View
-                key={space.spaceId}
-                style={[
-                  styles.page,
-                  shown ? styles.pageShown : null,
-                  { backgroundColor: color ?? ink.muted, opacity: color === null && !shown ? 0.45 : 1 },
-                ]}
-              />
-            );
-          })}
-        </Pressable>
-      </View>
+      <View style={styles.second}>{props.line}</View>
       <BottomSheet visible={open} onClose={() => setOpen(false)}>
         <View style={styles.sheet}>
           <View style={styles.sheetHead}>
@@ -243,7 +201,6 @@ export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
                 autopilot.counts,
                 autopilot.onPress,
                 undefined,
-                null,
               )}
           {spaces.map((space) => {
             const shown = space.spaceId === selectedSpaceId && autopilot?.shown !== true;
@@ -262,19 +219,6 @@ export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
               countsBySpaceId[space.spaceId],
               () => onSelect(space.spaceId),
               () => props.onSpaceMenu(space),
-              shown && project !== null ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={SessionsPageCopy.options(mask(project.header.title))}
-                  onPress={() => {
-                    setOpen(false);
-                    props.onProjectMenu();
-                  }}
-                  style={styles.more}
-                >
-                  <MoreGlyph size={18} color={ink.muted} />
-                </Pressable>
-              ) : null,
             );
           })}
         </View>
@@ -289,11 +233,7 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
   title: { flex: 1, minWidth: 0, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 4 },
   titleText: { flexShrink: 1, fontSize: 25, lineHeight: 31, fontWeight: '700', letterSpacing: -0.3 },
-  second: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: -4, paddingHorizontal: 4, minHeight: 18 },
-  slot: { flex: 1, minWidth: 0 },
-  dots: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  page: { width: 7, height: 7, borderRadius: 4 },
-  pageShown: { width: 18 },
+  second: { marginTop: -4, paddingHorizontal: 4, minHeight: 18 },
   dot: { width: 9, height: 9, borderRadius: 5 },
   sheet: { paddingBottom: 12 },
   sheetHead: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: 20, paddingBottom: 8 },
@@ -312,5 +252,4 @@ const styles = StyleSheet.create({
   nameShown: { fontWeight: '600' },
   under: { fontSize: 14, lineHeight: 19 },
   chats: { fontSize: 13, lineHeight: 18 },
-  more: { width: 44, height: 44, marginRight: -12, alignItems: 'center', justifyContent: 'center' },
 });

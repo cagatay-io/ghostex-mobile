@@ -145,6 +145,8 @@ export type ContextMenuProps = {
   subtitle?: string;
   /** Drawn on the second header line when there is no subtitle (the project menu's computer icons). */
   headerAccessory?: ReactNode;
+  /** Shows the title whole, however long, with this under it: a chat's list shows its name cut and not where it runs. */
+  underTitle?: ReactNode;
   items: ContextMenuItem[];
   onClose: () => void;
   /**
@@ -247,6 +249,7 @@ export default function ContextMenu({
   title,
   subtitle,
   headerAccessory,
+  underTitle,
   items,
   onClose,
   onDismissed,
@@ -415,9 +418,10 @@ export default function ContextMenu({
         onLayout={onCardLayout === null ? foldPlacement.onCardLayout : (event) => onCardLayout(event.nativeEvent.layout.height)}
       >
         <View style={styles.header}>
-          <Text style={styles.headerTitle} numberOfLines={2}>
+          <Text style={styles.headerTitle} numberOfLines={underTitle === undefined ? 2 : undefined}>
             {maskText(title)}
           </Text>
+          {underTitle}
           {subtitle !== undefined && subtitle.length > 0 ? (
             <Text style={styles.headerSubtitle} numberOfLines={1}>
               {maskText(subtitle)}
