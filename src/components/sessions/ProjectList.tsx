@@ -719,7 +719,7 @@ const styles = StyleSheet.create({
    * A header is as high open as closed, so a tap never moves the row under the finger: its buttons reach over its
    * padding, and what a closed one says at the right is as wide as the buttons, so a long name breaks at the same place.
    */
-  headerEnd: { width: 2 * HEADER_BUTTON - BUTTON_OVER, justifyContent: 'flex-end' },
+  headerEnd: { minWidth: 2 * HEADER_BUTTON - BUTTON_OVER, justifyContent: 'flex-end' },
   /** The last button's icon stands on the list's margin. */
   buttons: {
     flexDirection: 'row',
