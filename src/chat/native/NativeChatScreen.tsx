@@ -112,6 +112,7 @@ import { PrivatePasteProvider } from './cards/SecretRequestCard';
 import { NativeComposer } from './composer';
 import type { UserAction } from '../rust/actions';
 import { ChatMoveStopped, chatMoveRequest, moveChat } from './chatMove';
+import { keepChatMove, takeChatMove } from './movedChats';
 import { ExportSheet } from './composer/ExportSheet';
 import { HandoffSheet, type HandoffRequest } from './composer/HandoffSheet';
 import { ChiefAgentChange, type ChiefAgentPick } from './ChiefAgentChange';
@@ -1415,6 +1416,46 @@ function useChatViewRequests(
       action: { label: 'Undo', onPress: undo },
     });
   }, []);
+  // A Cloud Box start finished: its chat now runs on the box (`cloudbox:<boxId>`) and opens there.
+  const openOnItsBox = useCallback(
+    async (params: unknown): Promise<boolean> => {
+      const opened = params as { machineId: string; projectId?: unknown; sessionId?: unknown };
+      // The draft's own title (its first message) until the box's session reports its own.
+      const draftTitle =
+        useInventoryStore
+          .getState()
+          .inventoriesByMachineId[machineId]?.summary?.sessions.find((session) => session.sessionId === sessionId)
+          ?.title ?? 'Cloud Box';
+      const done = await openStartedBoxChat(
+        machineId,
+        opened.machineId,
+        typeof opened.sessionId === 'string' ? opened.sessionId : '',
+        typeof opened.projectId === 'string' ? opened.projectId : '',
+        draftTitle,
+        (target) => navigation.navigate('Terminal', target),
+      );
+      if (!done) show('The chat now runs on its cloud box. Open it from your chat list.', false, 'Cloud box ready');
+      return done;
+    },
+    [machineId, navigation, sessionId, show],
+  );
+  // Back on a new chat that got its worktree while another chat was on screen: it goes on there, and this tab, whose
+  // draft the computer closed meanwhile, goes.
+  useEffect(() => {
+    if (parked) return;
+    const key = attachSessionKey(machineId, sessionId);
+    const params = takeChatMove(key);
+    if (params === undefined) return;
+    const onBox = typeof (params as { machineId?: unknown }).machineId === 'string';
+    const opening = onBox ? openOnItsBox(params) : openForkBranch(machine, params).then(() => true);
+    void opening.then(
+      (done) => (done ? useTerminalStore.getState().closeWarmSessionFor(machineId, sessionId) : undefined),
+      () => {
+        keepChatMove(key, params);
+        show('Open it from your chat list.', true, "Couldn't open that chat");
+      },
+    );
+  }, [machine, machineId, openOnItsBox, parked, sessionId, show]);
   useEffect(
     () =>
       chat.onViewRequest((request: ChatViewRequest) => {
@@ -1518,33 +1559,16 @@ function useChatViewRequests(
               (request.params as { inPlace?: unknown } | null)?.inPlace === true &&
               isParked.current
             ) {
-              // The first message of this new chat made its worktree while another chat is on screen: the chat waits
-              // in the list there. As on the desktop (CDXC:FocusRouting 2026-12-28 in gx_store/create/asked_from.rs).
+              // The first message of this new chat made its worktree while another chat is on screen: that one stays,
+              // and the chat goes on there once the user is back on it. As on the desktop (CDXC:FocusRouting
+              // 2026-12-28 in gx_store/create/asked_from.rs).
+              keepChatMove(attachSessionKey(machineId, sessionId), request.params);
               return;
             } else if (
               request.action === 'openAgentSession' &&
               typeof (request.params as { machineId?: unknown } | null)?.machineId === 'string'
             ) {
-              // A Cloud Box start finished: its chat now runs on the box (`cloudbox:<boxId>`) and opens there.
-              const opened = request.params as { machineId: string; projectId?: unknown; sessionId?: unknown };
-              // The draft's own title (its first message) until the box's session reports its own.
-              const draftTitle =
-                useInventoryStore
-                  .getState()
-                  .inventoriesByMachineId[machineId]?.summary?.sessions.find(
-                    (session) => session.sessionId === sessionId,
-                  )?.title ?? 'Cloud Box';
-              void openStartedBoxChat(
-                machineId,
-                opened.machineId,
-                typeof opened.sessionId === 'string' ? opened.sessionId : '',
-                typeof opened.projectId === 'string' ? opened.projectId : '',
-                draftTitle,
-                (params) => navigation.navigate('Terminal', params),
-              ).then((done) => {
-                if (!done)
-                  show('The chat now runs on its cloud box. Open it from your chat list.', false, 'Cloud box ready');
-              });
+              void openOnItsBox(request.params);
             } else if (
               request.action === 'openSettingsPage' &&
               pageOf(request.params) === 'agents' &&
