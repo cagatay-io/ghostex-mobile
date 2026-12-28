@@ -138,17 +138,42 @@ export function rowActivityIndicator(session: RowSession): RowActivityIndicator 
   return null;
 }
 
+type UnsentSession = Pick<GhostexSession, 'queuedPromptCount' | 'queuedPromptFailedCount'>;
+
+/**
+ * A message of the user waits for the agent, or could not be sent.
+ *
+ * CDXC:Sessions 2026-12-28 DECISION: User, of the circle with the number of waiting messages: "Why can't we just show a
+ * blue dot", and of the other numbers with a circle behind them on the list's rows: "let's get rid of those". The row's
+ * icon wears the light blue dot of a typed and unsent text: both are words of the user the agent does not have yet. A
+ * message that failed to send also is the row's red dot (`sessionRowIndicator`). SEE-ALSO:
+ * apps/desktop/src/app/native_sidebar/decorations.rs `UnsentMessages`.
+ */
+export function hasUnsentMessages(session: UnsentSession): boolean {
+  return session.queuedPromptCount > 0 || session.queuedPromptFailedCount > 0;
+}
+
+/** The dot of a row in the sessions list: `rowActivityIndicator`, and red for a message that failed to send. */
+export function sessionRowIndicator(session: RowSession & UnsentSession): RowActivityIndicator {
+  const dot = rowActivityIndicator(session);
+  const failed = session.queuedPromptFailedCount > 0 && session.quotaWaitState !== 'waiting';
+  return failed && dot !== 'approval' ? 'failed' : dot;
+}
+
 /**
  * The folded coordinator's stack (coordinatorTree.ts `foldedStatus`) the row draws in its status slot, in place of its
- * own dot, question and time: unless the coordinator itself waits for approval or shows a program error, whose red dot
- * wins.
+ * own dot, question and time: unless the coordinator itself waits for approval, shows a program error or holds a
+ * message that failed to send, whose red dot wins.
  */
 export function shownFoldedStatus(
-  session: RowSession,
+  session: RowSession & UnsentSession,
   foldedStatus: FoldedStatus | undefined,
 ): FoldedStatus | undefined {
   const ownRedDot =
-    isAwaitingApproval(session) || (session.programStatusFailed && session.activity === 'attention') || isBlocked(session);
+    isAwaitingApproval(session) ||
+    (session.programStatusFailed && session.activity === 'attention') ||
+    isBlocked(session) ||
+    session.queuedPromptFailedCount > 0;
   return ownRedDot ? undefined : foldedStatus;
 }
 

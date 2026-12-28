@@ -60,7 +60,8 @@ import {
   isAwaitingApproval,
   quotaBadgeAccessibilityLabel,
   quotaCountdownBadge,
-  rowActivityIndicator,
+  hasUnsentMessages,
+  sessionRowIndicator,
   rowClockKind,
   shownFoldedStatus,
   timerTrailingLabel,
@@ -116,7 +117,7 @@ function shortAge(atIso: string, nowMs: number): string | null {
   return minutes < 1440 ? `${Math.floor(minutes / 60)}h` : `${Math.floor(minutes / 1440)}d`;
 }
 
-function CrewPill({
+function CrewCount({
   threads,
   folded,
   badge,
@@ -128,7 +129,7 @@ function CrewPill({
   onPress: () => void;
 }) {
   const ink = useSidebarInk();
-  // At rest the pill counts the threads it folds; while they work or wait it is the crew badge, in its colour.
+  // At rest the number counts the threads it folds; while they work or wait it is the crew badge, in its colour.
   const tint = badge === undefined || badge.tone === 'idle' ? ink.muted : crewTint(badge.tone);
   const busy = badge !== undefined && badge.tone !== 'idle';
   return (
@@ -138,7 +139,7 @@ function CrewPill({
       accessibilityState={{ expanded: !folded }}
       hitSlop={{ top: 18, bottom: 14, left: 16, right: 16 }}
       onPress={onPress}
-      style={[styles.pill, { backgroundColor: ink.chipCard }]}
+      style={styles.fold}
     >
       {busy ? <CrewGlyph size={14} color={tint} /> : null}
       <Text style={[styles.small, { color: tint }]}>{busy && badge.count > 0 ? badge.count : threads}</Text>
@@ -182,7 +183,7 @@ function ChatRow(props: ChatRowProps) {
     ? 'working'
     : quiet || question || folded !== undefined
       ? null
-      : rowActivityIndicator(session);
+      : sessionRowIndicator(session);
   const quota = !quiet && !question && !approval && folded === undefined ? quotaCountdownBadge(session, nowMs) : null;
   const waits = question || approval || indicator === 'failed';
   const unseen = indicator === 'attention';
@@ -301,8 +302,6 @@ function ChatRow(props: ChatRowProps) {
     ) : null;
 
   const amber = ink.light ? '#B45309' : '#FBBF24';
-  const queued = session.queuedPromptCount;
-  const queueFailed = session.queuedPromptFailedCount > 0;
   const threads = nesting?.threadCount ?? 0;
   const badge = item.coordinatorBadge?.tone === 'idle' ? undefined : item.coordinatorBadge;
   const pull =
@@ -348,16 +347,6 @@ function ChatRow(props: ChatRowProps) {
           ) : null}
         </Pressable>
       ) : null}
-      {queued > 0 || queueFailed ? (
-        <View
-          pointerEvents="none"
-          style={[styles.queue, { backgroundColor: queueFailed ? SidebarPalette.ERROR_DOT : inkWash(ink, 0.14) }]}
-        >
-          <Text style={[styles.queueText, { color: queueFailed ? '#FFFFFF' : ink.text }]}>
-            {queued === 0 ? '!' : queued > 99 ? '99+' : queued}
-          </Text>
-        </View>
-      ) : null}
       {voiceCall ? (
         <View accessible accessibilityLabel="Voice call about this session">
           <HeadsetGlyph size={15} color={SidebarPalette.WORK_OPEN} />
@@ -376,7 +365,7 @@ function ChatRow(props: ChatRowProps) {
         </View>
       ) : null}
       {threads > 0 ? (
-        <CrewPill
+        <CrewCount
           threads={threads}
           folded={nesting?.collapsed === true}
           badge={badge}
@@ -455,7 +444,7 @@ function ChatRow(props: ChatRowProps) {
             {lead}
           </View>
           {session.sessionNote.length > 0 ? <View style={[styles.noteDot, { backgroundColor: ink.noteDot }]} /> : null}
-          {session.hasComposerDraft === true ? <View style={styles.draftDot} /> : null}
+          {session.hasComposerDraft === true || hasUnsentMessages(session) ? <View style={styles.draftDot} /> : null}
         </View>
         {nameText}
         <View style={styles.end}>
@@ -549,6 +538,7 @@ const styles = StyleSheet.create({
   stack: { marginRight: -ds(1) },
   dot: { width: ds(STATUS_DOT_SIZE), height: ds(STATUS_DOT_SIZE), borderRadius: ds(STATUS_DOT_SIZE) },
   pair: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  fold: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   /** Taller than the line it stands in, without making it higher. */
   pill: {
     flexDirection: 'row',
@@ -559,16 +549,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     borderRadius: 11,
   },
-  queue: {
-    minWidth: 18,
-    height: 18,
-    marginVertical: -1,
-    borderRadius: 9,
-    paddingHorizontal: 5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  queueText: { fontSize: 12, lineHeight: 16, fontWeight: '600', fontVariant: ['tabular-nums'] },
   end: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
 });
 

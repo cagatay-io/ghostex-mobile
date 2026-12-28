@@ -137,9 +137,8 @@ const chipInkStyles = inkStyleSheets((ink) =>
       flexShrink: 0,
       gap: 4,
       height: 22,
-      paddingHorizontal: 8,
+      paddingHorizontal: 4,
       borderRadius: 11,
-      backgroundColor: ink.chipCard,
     },
     chipOpen: {
       backgroundColor: ink.chipSelected,
