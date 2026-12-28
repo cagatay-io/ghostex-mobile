@@ -2406,7 +2406,10 @@ function CommandStrip({
   const copyCmd = displayCommand(copyCommand ?? rawCommand);
   const runCmd = run !== null && str(run, 'command').trim().length > 0 ? str(run, 'command').trim() : cleanCmd;
   const hostName = computerName.trim();
-  const runLabel = hostName.length > 0 ? `Run on ${hostName}` : 'Run on computer';
+  // A command with words of its own ("Sign in", gx-chat-core `needs_you_command::run_label`) is one button.
+  const ownLabel = str(row, 'runLabel').trim();
+  const runWord = ownLabel.length > 0 ? ownLabel : 'Run';
+  const runLabel = `${runWord} on ${hostName.length > 0 ? hostName : 'computer'}`;
   const targetHost = hostName.length > 0 ? hostName : 'your computer';
 
   const copyNow = () => {
@@ -2415,6 +2418,22 @@ function CommandStrip({
   };
 
   if (runState.length === 0) {
+    const runButton = (
+      <Pressable
+        accessibilityRole="button"
+        {...(ownLabel.length > 0 ? { accessibilityLabel: runLabel } : commandLabel(`${runLabel}: `, cleanCmd))}
+        hitSlop={WORK_BUTTON_SLOP}
+        onPress={() => dispatch(runAction as never)}
+        style={({ pressed }) => [styles.cmdRunBtn, pressed && { backgroundColor: P.ink(0.14) }]}
+      >
+        <Glyph name={ownLabel.length > 0 ? 'external-link' : 'player-play'} size={11} color={body} />
+        <Text style={[styles.cmdRunBtnText, { color: body }]}>{runLabel}</Text>
+      </Pressable>
+    );
+    if (ownLabel.length > 0) {
+      const button = <View style={styles.cmdStripActions}>{runButton}</View>;
+      return compact ? <View style={styles.commandStripLine}>{button}</View> : button;
+    }
     const strip = (
       <View style={[styles.cmdStrip, compact && styles.cmdStripCompact]}>
         <Text numberOfLines={compact ? 1 : undefined} style={[styles.cmdStripCode, { color: body }]}>
@@ -2431,16 +2450,7 @@ function CommandStrip({
             <Glyph name={copied ? 'check' : 'copy'} size={12} color={P.cardMuted} />
             <Text style={styles.cmdQuietBtnText}>{copied ? 'Copied' : 'Copy'}</Text>
           </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            {...commandLabel(`${runLabel}: `, cleanCmd)}
-            hitSlop={WORK_BUTTON_SLOP}
-            onPress={() => dispatch(runAction as never)}
-            style={({ pressed }) => [styles.cmdRunBtn, pressed && { backgroundColor: P.ink(0.14) }]}
-          >
-            <Glyph name="player-play" size={11} color={body} />
-            <Text style={[styles.cmdRunBtnText, { color: body }]}>{runLabel}</Text>
-          </Pressable>
+          {runButton}
         </View>
       </View>
     );
