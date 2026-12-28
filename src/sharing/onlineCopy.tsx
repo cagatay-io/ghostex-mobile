@@ -70,15 +70,17 @@ export function onlineCopyNote(online: OnlineCopy): { text: string; wrong: boole
   return null;
 }
 
-const ONCE_ONLINE =
-  ' Answers sent while your computer is off wait in the visitor’s browser. Stopping takes the page offline within about ten minutes, but someone who had the link may still get at the old copy.';
+const STOPPING = 'Stopping takes up to ten minutes, and people who had the link may still open the old copy.';
+
+/** Over the link of a page that has a copy online. */
+export const ONLINE_NOTE = `Anyone with the link can view this Live page, also while your computer is off. Answers arrive in this chat when your computer is on and their page is open.\n\n${STOPPING}`;
 
 function accountText(account: OnlineAccount, on: boolean): string {
   if (!account.available) return account.reason ?? 'Needs GitHub on your computer.';
   const where = account.first
-    ? `It opens while your computer is off. Makes the public repository ${account.repository} on GitHub. The page in it is locked: only your link opens it.`
-    : `It opens while your computer is off. It goes in your public repository ${account.repository}, locked: only your link opens it.`;
-  return on ? where + ONCE_ONLINE : where;
+    ? `Opens while your computer is off. Makes the public repository ${account.repository}. Only your link opens the page.`
+    : `Opens while your computer is off, from your public repository ${account.repository}. Only your link opens it.`;
+  return on ? `${where}\n\n${STOPPING}` : where;
 }
 
 export function KeepOnlineRow({
