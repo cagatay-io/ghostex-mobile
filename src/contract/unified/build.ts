@@ -44,6 +44,8 @@ export type UnifiedSessionInput = {
   title?: string;
   branch?: string;
   activity: string;
+  /** Its project is muted: no status, and nothing counts it (gx-core `SessionRow::muted`). */
+  muted?: boolean;
   awaitingApproval: boolean;
   /**
    * The session has a question. The phone decides it by its one rule (`hasQuestion` in ../mobileSummary/session.ts: an open
@@ -269,6 +271,7 @@ export type UnifiedView<S = unknown> = {
  * `isWorker`).
  */
 export function unifiedRowStatus(session: UnifiedSessionInput): UnifiedStatus | null {
+  if (session.muted === true) return null;
   if (!isWorker(session) || session.isBrowser) return unifiedStatus(session);
   if (session.needsUserOnly !== true) return null;
   return session.awaitingApproval ? 'Approval' : 'Failed';
@@ -276,6 +279,7 @@ export function unifiedRowStatus(session: UnifiedSessionInput): UnifiedStatus | 
 
 /** The status a session shows, most urgent first, in the order the desktop row's dots use. */
 export function unifiedStatus(session: UnifiedSessionInput): UnifiedStatus | null {
+  if (session.muted === true) return null;
   if (session.awaitingApproval) return 'Approval';
   if (session.hasQuestion) return 'Question';
   if (

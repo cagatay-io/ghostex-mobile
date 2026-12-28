@@ -1244,8 +1244,18 @@ export function useSessionsScreenMenus({
         const project = own?.projects.find((entry) => entry.projectId === header.projectId);
         const space = project?.mutedBySpace === true ? mutedSpaceOf(own, header.projectId) : null;
         if (space === null) {
-          muteProject(ctx.machine.id, header.projectId, project?.muted !== true);
-          void refreshMachine(ctx.machine);
+          // Each computer keeps its own mute, and the list shows its copies as one project.
+          const here = [header.projectId, ...(header.copies ?? []).map((copy) => copy.projectId)];
+          const copies = header.everyCopy ?? [];
+          const targets = [...here.map((projectId) => ({ machineId: ctx.machine.id, projectId })), ...copies].filter(
+            (copy, index, all) =>
+              all.findIndex((other) => other.machineId === copy.machineId && other.projectId === copy.projectId) ===
+              index,
+          );
+          for (const copy of targets) muteProject(copy.machineId, copy.projectId, header.muted !== true);
+          for (const machine of useMachinesStore.getState().machines) {
+            if (targets.some((copy) => copy.machineId === machine.id)) void refreshMachine(machine);
+          }
         } else {
           void muteSpace(ctx.machine, space.spaceId, false).then(() => refreshMachine(ctx.machine));
         }
@@ -1347,7 +1357,7 @@ export function useSessionsScreenMenus({
         autopilot: home || bot === true ? null : (autopilotByMachineId[ctx.machine.id]?.[header.projectId] ?? null),
         folders: home || bot === true ? null : projectFoldersOf(header),
         mute:
-          home || bot === true || header.projectId.length === 0
+          home || bot === true || header.projectId.length === 0 || summary?.capabilities.mutes !== true
             ? null
             : {
                 muted: header.muted === true,

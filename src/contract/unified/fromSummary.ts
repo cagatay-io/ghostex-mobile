@@ -115,6 +115,7 @@ function readSession(
         ? session.gitBranch
         : (session.work?.branch ?? ''),
     activity: session.activity,
+    muted: session.muted,
     awaitingApproval: session.awaitingApproval === true || sideChats?.approval === true,
     hasQuestion: hasQuestion(
       session.pendingQuestionCount + (sideChats?.questions ?? 0),

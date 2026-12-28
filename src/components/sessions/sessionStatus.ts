@@ -254,6 +254,8 @@ export function rowTimeLabel(
   capabilities: GhostexSummaryCapabilities,
   nowMs: number,
 ): string | null {
+  // A muted project's row draws no dot, so its time stands there whatever waits.
+  if (session.muted) return timerTrailingLabel(session, nowMs) ?? lastInteractionLabel(session, nowMs);
   if (
     isAwaitingApproval(session) ||
     hasQuestion(session.pendingQuestionCount, capabilities.awaitingAnswer && session.awaitingAnswer)

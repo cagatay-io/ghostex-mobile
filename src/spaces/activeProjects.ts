@@ -29,6 +29,8 @@ export const ACTIVE_RECENT_MS = 8 * 60 * 60 * 1000;
 /** What the rule reads of a session, from the drawer's sessions and the Unified list's alike. */
 export type ActiveRuleSession = {
   activity: string;
+  /** Its project is muted, which keeps it out of the list. */
+  muted?: boolean;
   awaitingApproval: boolean;
   hasQuestion: boolean;
   hasBackgroundWork: boolean;
@@ -47,7 +49,7 @@ export function activeProjectsOn(summary: GhostexMobileSummary | null | undefine
 
 /** gx-core `row_keeps_active`: whether this session keeps its project in the list at `nowMs`. */
 export function sessionKeepsActive(session: ActiveRuleSession, nowMs: number): boolean {
-  if (session.isBrowser === true) return false;
+  if (session.isBrowser === true || session.muted === true) return false;
   if (
     session.activity === 'working' ||
     session.activity === 'attention' ||
@@ -70,6 +72,7 @@ function parseMs(iso: string): number | null {
 /** A drawer session as the rule reads it (the same time the row draws: its last meaningful activity). */
 export function activeRuleSession(session: GhostexSession, awaitingAnswer: boolean): ActiveRuleSession {
   return {
+    muted: session.muted,
     activity: session.activity,
     awaitingApproval: session.awaitingApproval,
     hasQuestion: hasQuestion(session.pendingQuestionCount, awaitingAnswer && session.awaitingAnswer),

@@ -693,6 +693,7 @@ function parseCapabilities(value: unknown): GhostexSummaryCapabilities {
     awaitingAnswer: boolValue(flags, 'awaitingAnswer', false),
     attentionNotificationId: boolValue(flags, 'attentionNotificationId', false),
     projectSessionOrder: boolValue(flags, 'projectSessionOrder', false),
+    mutes: boolValue(flags, 'mutes', false),
   };
 }
 

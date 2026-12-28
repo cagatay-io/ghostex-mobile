@@ -86,6 +86,8 @@ export type FeedRow = {
   /** ISO time the row was written. */
   createdAt: string;
   read: boolean;
+  /** Of a muted project: sent read, so it is no news after unmuting, and left out of the list. */
+  muted?: boolean;
   /** Whether the bell panel has already shown this row (badge cleared), even while still unread. */
   seen?: boolean;
   /** Present on account rows only. */
@@ -164,6 +166,7 @@ export function parseFeedRow(value: unknown): FeedRow | null {
     read: raw.read === true,
     ...(typeof raw.seen === 'boolean' ? { seen: raw.seen } : {}),
     ...(accountId !== undefined && accountId.length > 0 ? { accountId } : {}),
+    ...(raw.muted === true ? { muted: true } : {}),
     ...(raw.awaitingApproval === true ? { awaitingApproval: true } : {}),
     ...(raw.coordinatorAsk === true ? { coordinatorAsk: true } : {}),
     ...(inboxItem.length > 0 ? { inboxItem } : {}),

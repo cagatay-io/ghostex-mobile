@@ -550,9 +550,12 @@ function withOrigins(items: DrawerItem[], merged: MergedComputers, listMachineId
       // While the list holds more than one computer every project names its computers with their icons after its
       // title, one on a single computer too (gx-core view.rs `MachineChip`, CDXC:RemoteMachines 2026-11-15 in
       // sidebar_view/merged.rs).
-      const machineIds = [...new Set((merged.copies.get(item.projectId) ?? []).map((copy) => copy.machineId))];
+      const everyCopy = merged.copies.get(item.projectId) ?? [];
+      const machineIds = [...new Set(everyCopy.map((copy) => copy.machineId))];
       const withMachines =
-        machineIds.length > 1 || (machineIds.length > 0 && merged.computerCount > 1) ? { ...item, machineIds } : item;
+        machineIds.length > 1 || (machineIds.length > 0 && merged.computerCount > 1)
+          ? { ...item, machineIds, everyCopy }
+          : item;
       const copy = creatingCopy(merged, item.projectId);
       if (copy === null || (copy.machineId === listMachineId && copy.projectId === item.projectId)) return withMachines;
       const theirs = summaryOf(copy.machineId);

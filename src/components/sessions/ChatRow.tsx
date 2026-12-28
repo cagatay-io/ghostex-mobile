@@ -169,8 +169,8 @@ function ChatRow(props: ChatRowProps) {
   const boldCoordinator = useSettingsStore((state) => state.settings.sessionsBoldCoordinatorTitle);
 
   // The status, by SessionRow's rules: a worker shows only that it works, its coordinator says what needs the user.
-  const quiet = isWorker(session);
-  const working = showsWorkerWorkingDot(session);
+  const quiet = isWorker(session) || session.muted === true;
+  const working = !session.muted && showsWorkerWorkingDot(session);
   const approval = !quiet && isAwaitingApproval(session);
   const folded = quiet ? undefined : shownFoldedStatus(session, nesting?.foldedStatus ?? nesting?.teamStatus);
   const question =

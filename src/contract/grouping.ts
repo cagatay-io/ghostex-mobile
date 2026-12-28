@@ -145,6 +145,8 @@ export type ProjectHeaderItem = {
    * closing would leave the project in the list the user is looking at.
    */
   closeTarget?: ActionTarget;
+  /** In the one list of every computer: every copy of the project, which Mute mutes together. */
+  everyCopy?: ActionTarget[];
   /** In the one list of every computer: the computers whose copies the entry holds, when more than one. */
   machineIds?: string[];
   /** The home project: its header is Ghostex AI's row (components/sessions/ChiefRow.tsx). */
@@ -910,6 +912,7 @@ export function countSectionSessions(
     sessionIds: sessions.map((session) => session.sessionId),
   };
   for (const session of sessions) {
+    if (session.muted) continue;
     // A worker adds only its red dot (gx-core `SessionRow::counted_needs_you`, coordinatorTree.ts `isWorker`).
     if (isWorker(session)) {
       if (needsUserOnly(session)) counts.approvalCount++;

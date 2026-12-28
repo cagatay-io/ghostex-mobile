@@ -727,6 +727,13 @@ export default function SessionsScreen({ navigation }: Props) {
           (id) => inventoriesByMachineId[id]?.summary ?? null,
           machines.map((entry) => entry.id),
         );
+  /** The computer a Space is muted on, as it is edited there; null where none knows muting. */
+  const spaceMuteTarget = (() => {
+    if (spaceMenu === null || spaceMenu.spaceId === OTHER_SIDEBAR_SPACE_ID) return null;
+    const machineId = spaceEditorFor(spaceMenu.spaceId)?.machineId;
+    if (inventoriesByMachineId[machineId ?? '']?.summary?.capabilities.mutes !== true) return null;
+    return machines.find((entry) => entry.id === machineId) ?? null;
+  })();
   const spaceMenuRow = (key: string, label: string, icon: ReactElement, spaceId: string | null): ContextMenuItem[] => {
     const params = spaceEditorFor(spaceId);
     if (params === null) return [];
@@ -2359,7 +2366,7 @@ export default function SessionsScreen({ navigation }: Props) {
             ...(spaceMenu.spaceId === OTHER_SIDEBAR_SPACE_ID
               ? []
               : spaceMenuRow('edit-space', 'Edit Space', <EditGlyph size={14} color={listInk.muted} />, spaceMenu.spaceId)),
-            ...(spaceMenu.spaceId === OTHER_SIDEBAR_SPACE_ID
+            ...(spaceMuteTarget === null
               ? []
               : [
                   {
@@ -2374,8 +2381,8 @@ export default function SessionsScreen({ navigation }: Props) {
                       ),
                     onPress: () => {
                       setSpaceMenu(null);
-                      void muteSpace(machine, spaceMenu.spaceId, spaceMenu.muted !== true).then(() =>
-                        refreshMachine(machine),
+                      void muteSpace(spaceMuteTarget, spaceMenu.spaceId, spaceMenu.muted !== true).then(() =>
+                        refreshMachine(spaceMuteTarget),
                       );
                     },
                   },
