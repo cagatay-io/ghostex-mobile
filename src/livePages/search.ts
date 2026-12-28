@@ -109,7 +109,7 @@ export async function askLivePages(
   if (answer.error !== null) {
     // The SSH bridge does not take this call: the answer says which pages are starred, which agents may not read.
     if (answer.error.code === 'unsupportedClient') return 'ssh';
-    if (OLD_CODES.includes(answer.error.code)) return 'old';
+    if (OLD_CODES.includes(answer.error.code ?? null)) return 'old';
     throw new Error(answer.error.message);
   }
   const result = objectOf(answer.result);

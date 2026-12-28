@@ -1,7 +1,9 @@
-import { describe, expect, test } from 'bun:test';
-
 import type { LivePage, LivePagesAnswer } from './search';
 import { inOneOrder, projectChoices } from './useLivePages';
+
+declare const describe: (name: string, body: () => void) => void;
+declare const test: (name: string, body: () => void) => void;
+declare const expect: (value: unknown) => { toBe(expected: unknown): void; toEqual(expected: unknown): void };
 
 const page = (id: string, at: number, score = 0): LivePage => ({
   id,
