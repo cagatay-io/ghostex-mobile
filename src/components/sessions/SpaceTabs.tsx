@@ -94,7 +94,7 @@ export function spaceIconColor(color: string, ink: SidebarInk): string {
 /** The line under the open Space: its own colour, the Gray Space in the list's full ink. */
 function spaceLineColor(item: SpaceRowItem, ink: SidebarInk): string {
   if (item.spaceId === ACTIVE_SPACE_ID) return ACTIVE_SPACE_COLOR;
-  return isSpaceGray(item.color) ? ink.foreground : item.color;
+  return isSpaceGray(item.color) ? ink.selectedText : item.color;
 }
 
 /** A Space's icon at a menu row's 14 (the Space menu's Show Space row). */
@@ -240,7 +240,7 @@ export default function SpaceTabs({
             >
               <View style={styles.iconBox}>
                 <View style={selected ? null : styles.iconQuiet}>
-                  <SpaceIcon item={item} size={SPACE_ICON_SIZE} />
+                  <SpaceIcon item={item} size={SPACE_ICON_SIZE} grey={ink.selectedText} />
                 </View>
                 {hasStatus ? (
                   <TileCornerDot counts={counts} ringColor={ink.light ? '#FFFFFF' : SIDEBAR_BACKGROUND} border={0} />
@@ -270,11 +270,20 @@ export function AutopilotGlyph({ size, color }: { size: number; color: string })
 }
 
 /** A Space as its tile and its row in the sheet draw it: the star, its project's icon or logo, else its own icon. */
-export function SpaceIcon({ item, size }: { item: SpaceRowItem; size: number }): ReactElement {
+export function SpaceIcon({
+  item,
+  size,
+  grey,
+}: {
+  item: SpaceRowItem;
+  size: number;
+  /** What the Gray Space draws in instead of the list's muted ink: full ink in the row, where the tabs that are not open are quieter as a whole. */
+  grey?: string;
+}): ReactElement {
   const ink = useSidebarInk();
   if (item.spaceId === ACTIVE_SPACE_ID) return <StarGlyph size={size} color={ACTIVE_SPACE_COLOR} filled />;
   const Icon = COMMAND_ICONS[item.icon] ?? COMMAND_ICONS.stack;
-  const color = spaceIconColor(item.color, ink);
+  const color = grey !== undefined && isSpaceGray(item.color) ? grey : spaceIconColor(item.color, ink);
   return (
     <SpaceGlyph
       item={item}
@@ -313,13 +322,13 @@ function AutopilotTile({
     >
       <View style={styles.iconBox}>
         <View style={autopilot.shown ? null : styles.iconQuiet}>
-          <AutopilotGlyph size={SPACE_ICON_SIZE} color={ink.muted} />
+          <AutopilotGlyph size={SPACE_ICON_SIZE} color={ink.selectedText} />
         </View>
         {hasStatus ? (
           <TileCornerDot counts={autopilot.counts} ringColor={ink.light ? '#FFFFFF' : SIDEBAR_BACKGROUND} border={0} />
         ) : null}
       </View>
-      {autopilot.shown ? <View style={[styles.openLine, { backgroundColor: ink.foreground }]} /> : null}
+      {autopilot.shown ? <View style={[styles.openLine, { backgroundColor: ink.selectedText }]} /> : null}
     </Pressable>
   );
 }
