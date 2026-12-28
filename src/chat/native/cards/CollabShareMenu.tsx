@@ -623,7 +623,8 @@ export function CollabShareMenu({
             <View style={[styles.card, card, styles.invite]}>
               <View style={styles.inviteLine}>
                 <Text style={styles.inviteLabel}>Link</Text>
-                <Text selectable numberOfLines={1} style={[styles.flex, styles.link]}>
+                {/* Not selectable: Android doesn't shorten such a text, and half of a second line showed. */}
+                <Text numberOfLines={1} style={[styles.flex, styles.link]}>
                   {shownLink}
                 </Text>
                 <Button
