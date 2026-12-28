@@ -5040,5 +5040,9 @@
  "No internet on this phone": "На телефоне нет интернета",
  "Copy Path on {computer}": "Копировать путь на {computer}",
  "Copy path on {computer}": "Копировать путь на {computer}",
- "Copied path on {computer}": "Скопирован путь на {computer}"
+ "Copied path on {computer}": "Скопирован путь на {computer}",
+ "The link to this sound ended before Ghostex could save it.": "Срок действия ссылки на этот звук истёк до того, как Ghostex успел его сохранить.",
+ "The sound couldn't be made.": "Не удалось создать звук.",
+ "This file couldn't be played.": "Не удалось воспроизвести этот файл.",
+ "This sound couldn't be opened. It may have been moved or deleted.": "Не удалось открыть этот звук. Возможно, он перемещён или удалён."
 }

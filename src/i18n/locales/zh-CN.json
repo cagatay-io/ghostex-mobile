@@ -5040,5 +5040,9 @@
  "No internet on this phone": "这部手机没有网络",
  "Copy Path on {computer}": "复制 {computer} 上的路径",
  "Copy path on {computer}": "复制 {computer} 上的路径",
- "Copied path on {computer}": "已复制 {computer} 上的路径"
+ "Copied path on {computer}": "已复制 {computer} 上的路径",
+ "The link to this sound ended before Ghostex could save it.": "在 Ghostex 保存之前，该声音的链接已失效。",
+ "The sound couldn't be made.": "无法生成声音。",
+ "This file couldn't be played.": "无法播放此文件。",
+ "This sound couldn't be opened. It may have been moved or deleted.": "无法打开此声音。它可能已被移动或删除。"
 }
