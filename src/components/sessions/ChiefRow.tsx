@@ -11,6 +11,7 @@ import { Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle } fro
 
 import { CHIEF_LABEL, CHIEF_NAME, chiefCounts, chiefHasDot as hasDot, type ChiefRowModel } from '../../contract/chief';
 import type { GhostexSession } from '../../contract/mobileSummary';
+import { SessionsMenuCopy } from '../../copy/sessionsMenu';
 import { ChevronRightGlyph, FlowerGlyph } from './icons';
 import { AwayDim, AwayMark, useAway, useAwayValue } from './AwayMark';
 import { ComputerIconGlyph } from './ComputerIconGlyph';
@@ -63,7 +64,7 @@ export default function ChiefRow({
           <Text numberOfLines={1} style={styles.title}>
             {CHIEF_LABEL}
           </Text>
-          {mainSession === null ? <Text style={styles.hint}>Ask anything</Text> : null}
+          {mainSession === null ? <Text style={styles.hint}>{SessionsMenuCopy.askAnything}</Text> : null}
           <AwayMark machineId={main.machineId} size={16} />
           {counts !== null && hasDot(counts) ? <StatusDotStack {...counts} ringColor={ink.chipCard} /> : null}
           {folds ? (
@@ -175,7 +176,7 @@ export function ChiefPlaceholderRow({
       <Text numberOfLines={1} style={styles.otherTitle}>
         {named ? shortName : CHIEF_LABEL}
       </Text>
-      <Text style={styles.hint}>Ask anything</Text>
+      <Text style={styles.hint}>{SessionsMenuCopy.askAnything}</Text>
     </Pressable>
   );
 }
