@@ -325,6 +325,7 @@ export function parseSession(value: unknown): GhostexSession | null {
     programStatusLine: programStatusLine(value.programStatus),
     programStatusFailed: programStatusFailed(value.programStatus),
     workingStartedAt: trimmedValue(value, 'workingStartedAt'),
+    sendFailed: trimmedValue(value, 'sendFailure').length > 0,
     modelSelectionFailed:
       trimmedValue(value, 'modelSelectionFailure').length > 0 ||
       trimmedValue(value, 'sendFailure').length > 0 ||

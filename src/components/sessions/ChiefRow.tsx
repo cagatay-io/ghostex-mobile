@@ -13,11 +13,11 @@ import { CHIEF_LABEL, CHIEF_NAME, chiefCounts, chiefHasDot as hasDot, type Chief
 import type { GhostexSession } from '../../contract/mobileSummary';
 import { SessionsMenuCopy } from '../../copy/sessionsMenu';
 import { ChevronRightGlyph, FlowerGlyph } from './icons';
-import { AwayDim, AwayMark, useAway, useAwayValue } from './AwayMark';
+import { AwayDim, useAway, useAwayValue } from './AwayMark';
 import { ComputerIconGlyph } from './ComputerIconGlyph';
 import { useComputerShortName, useComputerTabIcon } from '../../machines/computerIcons';
-import { CHAT_ROW_HEIGHT, LIST_GAP, LIST_ICON, LIST_MARGIN } from './ChatRow';
-import { inkStyleSheets, inkWash, useSidebarInk } from './rows';
+import { CHAT_ROW_HEIGHT, LIST_ARROW, LIST_EDGE, LIST_GAP, LIST_ICON, LIST_MARGIN } from './ChatRow';
+import { ds, inkStyleSheets, inkWash, useSidebarInk } from './rows';
 import StatusDotStack from './StatusDotStack';
 
 export { CHIEF_LABEL, CHIEF_NAME } from '../../contract/chief';
@@ -65,7 +65,6 @@ export default function ChiefRow({
             {CHIEF_LABEL}
           </Text>
           {mainSession === null ? <Text style={styles.hint}>{SessionsMenuCopy.askAnything}</Text> : null}
-          <AwayMark machineId={main.machineId} size={16} />
           {counts !== null && hasDot(counts) ? <StatusDotStack {...counts} ringColor={ink.chipCard} /> : null}
           {folds ? (
             <Pressable
@@ -100,7 +99,6 @@ export default function ChiefRow({
                     <FlowerGlyph size={17} color={ink.muted} />
                   </View>
                   <ComputerShortName machineId={row.machineId} fullName={row.machineLabel} style={styles.otherTitle} />
-                  <AwayMark machineId={row.machineId} size={16} />
                   {hasDot(otherCounts) ? <StatusDotStack {...otherCounts} ringColor={ink.chipCard} /> : null}
                 </Pressable>
               </AwayDim>
@@ -119,16 +117,26 @@ const chiefStyles = inkStyleSheets((ink) =>
       flexDirection: 'row',
       alignItems: 'center',
       minHeight: CHAT_ROW_HEIGHT,
-      paddingHorizontal: LIST_MARGIN,
+      // Its icon stands under the projects' icons, which have an arrow before them.
+      paddingLeft: LIST_MARGIN + LIST_ARROW + LIST_GAP,
+      paddingRight: LIST_MARGIN,
       gap: LIST_GAP,
     },
+    inProject: { paddingLeft: LIST_EDGE },
     pressed: { backgroundColor: inkWash(ink, 0.06) },
     fold: { width: 44, height: 46, marginRight: -12, alignItems: 'center', justifyContent: 'center' },
     icon: { width: LIST_ICON, alignItems: 'center' },
     title: { flex: 1, minWidth: 0, color: ink.selectedText, fontSize: 17, lineHeight: 22, fontWeight: '600' },
     hint: { color: ink.muted, fontSize: 14, lineHeight: 19 },
-    /** Another computer's, under the first. */
-    otherTitle: { flex: 1, minWidth: 0, color: ink.text, fontSize: 17, lineHeight: 22 },
+    /** Another computer's, under the first: as a chat's name (ChatRow.tsx). */
+    otherTitle: {
+      flex: 1,
+      minWidth: 0,
+      color: ink.text,
+      fontSize: ds(15.5),
+      lineHeight: ds(20),
+      fontWeight: '300',
+    },
   }),
 );
 
@@ -164,7 +172,7 @@ export function ChiefPlaceholderRow({
       accessibilityLabel={`${CHIEF_LABEL}: ask anything`}
       onPress={onPress}
       onLongPress={onLongPress}
-      style={({ pressed }) => [styles.header, pressed ? styles.pressed : null]}
+      style={({ pressed }) => [styles.header, styles.inProject, pressed ? styles.pressed : null]}
     >
       <View style={styles.icon}>
         {named ? (
