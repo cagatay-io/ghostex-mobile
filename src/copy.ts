@@ -2426,6 +2426,8 @@ export const SendToClaudeCopy = localized({
   row: 'Send to Claude',
   starting: 'Sending the page to Claude',
   startingWords: 'A chat with Claude opens in a moment.',
+  ready: 'Claude has the page',
+  readyWords: 'Its chat is in your chats. The link comes there.',
   failed: 'The page was not sent to Claude',
   noChat: 'Claude started, but Ghostex did not say in which chat. Look for it in your chats.',
   chatTitle: (page: string) => t('Send to Claude: {page}').replace('{page}', () => page),

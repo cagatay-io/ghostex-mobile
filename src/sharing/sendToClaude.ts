@@ -4,7 +4,7 @@
  * decision), and that chat opens here. The desktop's twin is apps/desktop/src/app/visual_page_to_claude.rs.
  */
 
-import { navigateWhenReady, navigationRef } from '../app/deepLinks';
+import { navigateWhenReady, navigationRef, personNavigations } from '../app/deepLinks';
 import { chatMachineLink, unreachableMessage } from '../chat/rust/machine-link';
 import { showToast } from '../components/common/appToast';
 import { SendToClaudeCopy } from '../copy';
@@ -30,6 +30,7 @@ export async function sendPageToClaude(
     showToast(why, { error: true, title: SendToClaudeCopy.failed });
   };
   showToast(SendToClaudeCopy.startingWords, { title: SendToClaudeCopy.starting });
+  const pressedAt = personNavigations();
   try {
     const { error, result } = await chatMachineLink(machine).rpc('sendPageToClaude', { pageId }, START_TIMEOUT_MS);
     if (error !== null && error !== undefined) {
@@ -39,6 +40,11 @@ export async function sendPageToClaude(
     const { projectId, sessionId } = (result ?? {}) as { projectId?: unknown; sessionId?: unknown };
     if (typeof projectId !== 'string' || typeof sessionId !== 'string') {
       failed(SendToClaudeCopy.noChat);
+      return;
+    }
+    // It can take minutes, so the chat opens by itself only while the person waits for it.
+    if (personNavigations() !== pressedAt) {
+      showToast(SendToClaudeCopy.readyWords, { title: SendToClaudeCopy.ready });
       return;
     }
     const title = SendToClaudeCopy.chatTitle(pageTitle);
