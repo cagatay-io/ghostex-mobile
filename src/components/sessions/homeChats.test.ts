@@ -128,7 +128,7 @@ test('a worker of Ghostex AI in another project still turns its row red', () => 
   expect(row?.item?.nesting?.threadCount).toEqual(0);
 });
 
-test('every computer in one list: the main computer gives the row, and the others wait in Earlier Chats', () => {
+test('every computer in one list: the main computer gives the row, and the others open from the pill of the chat', () => {
   const summaries = { a: computer('a'), b: computer('b') };
   const shown = list(summaries, { mainMachineId: 'b' });
   expect(shown.row?.machineId).toEqual('b');
@@ -144,11 +144,10 @@ test('every computer in one list: the main computer gives the row, and the other
     ],
     {},
   );
-  expect(earlier.filter((row) => row.current).map((row) => [row.chat.sessionId, row.machineLabel])).toEqual([
-    ['a-ai', 'A'],
-  ]);
+  // The other computer's chat of now opens from the pill above the chat box.
+  expect(earlier.some((row) => row.chat.sessionId === 'a-ai')).toEqual(false);
   const waiting = earlier.map((row) => row.chat.sessionId).filter((id) => !shown.all.includes(id));
-  expect([...shown.all, 'b-ai', ...waiting].sort()).toEqual([...everyId(summaries.a), ...everyId(summaries.b)].sort());
+  expect([...shown.all, 'a-ai', 'b-ai', ...waiting].sort()).toEqual([...everyId(summaries.a), ...everyId(summaries.b)].sort());
 });
 
 test('a computer from before No project keeps its home chats under the row', () => {

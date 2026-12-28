@@ -1,7 +1,7 @@
 /**
- * Earlier Chats of Ghostex AI: the other computers' chats of now, then every computer's earlier ones still open, newest
- * first, with title and date; a tap opens one. They come from the lists the phone holds, then from each computer's
- * `ghostex chief status --json` (`earlierChats`). The last row, History, opens the row's computer's closed chats.
+ * Earlier Chats of Ghostex AI: every computer's past chats in one list, newest first, with title and date; a tap opens
+ * one, restoring it when it was closed. They come from the lists the phone holds, then from each computer's
+ * `ghostex chief status --json` (`pastChats`). The last row, History, opens the row's computer's closed chats.
  *
  * Mirrors the desktop's Earlier Chats menu (apps/desktop/src/app/native_sidebar/chief.rs
  * `show_native_sidebar_chief_earlier`, commit f76c9a478).
@@ -112,10 +112,7 @@ export default function ChiefEarlierChatsSheet({
         {rows.map((row) => {
           const { chat } = row;
           const computer = row.machineLabel === null ? '' : masked(row.machineLabel);
-          const detail = [
-            row.current ? `Current chat on ${computer}` : computer,
-            formatChiefEarlierChatDate(chat.lastActiveAt, nowMs),
-          ]
+          const detail = [computer, formatChiefEarlierChatDate(chat.lastActiveAt, nowMs)]
             .filter((part) => part.length > 0)
             .join(' · ');
           return (

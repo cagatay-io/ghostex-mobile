@@ -6,8 +6,8 @@
  * User (Q84 "Ghostex AI is always exactly one row" and Q83, 2026-12-24; Q3448 B, 2026-12-28): the list has one Ghostex
  * AI row, with no chevron, no rows under it and none per computer. In the one list of every computer it is the main
  * computer's (settingsSync/primary.ts) while that one is connected with its list read; the other computers' chats are
- * in its menu's Earlier Chats (`earlierChiefRows`). Supersedes the "+N" fold of the other computers' rows (Q1745,
- * Q1747, 2026-11-08) and one row per computer (Q5286, Q5287 B, 2026-11-27).
+ * opened from the pill above the chat box (Q3465, `../chat/native/ghostexAiComputers.ts`). Supersedes the "+N" fold of
+ * the other computers' rows (Q1745, Q1747, 2026-11-08) and one row per computer (Q5286, Q5287 B, 2026-11-27).
  * CDXC:Chief 2026-11-24 DECISION: Main Hub is always on and can no longer be turned off, so
  * `builtInFeaturesOff` no longer gates Chief of Staff.
  * SEE-ALSO: packages/gx-core/src/sidebar_view/chief.rs (the desktop's rows), components/sessions/ChiefRow.tsx.
@@ -224,22 +224,22 @@ export function parseGbotAgents(json: unknown): GbotAgentChoice[] {
   });
 }
 
-/**
- * One earlier Ask Ghostex AI chat (asleep, still open) from `ghostex chief status --json`
- * (`earlierChats`, server/src/chief/session.rs `earlier_chats`).
- */
+/** One past Ghostex AI chat from `ghostex chief status --json` (`pastChats`, server/src/chief/session.rs `past_chats`). */
 export type ChiefEarlierChat = {
   projectId: string;
   sessionId: string;
   title: string;
   /** ISO timestamp from `lastActiveAt` (or `createdAt` on the server); `null` when absent. */
   lastActiveAt: string | null;
+  /** It is restored to open it. */
+  closed: boolean;
 };
 
-/** `ghostex chief status --json`: Ghostex AI's earlier open chats, newest first. */
+/** `ghostex chief status --json`: Ghostex AI's past chats, newest first; an older computer names only the open ones. */
 export function parseChiefEarlierChats(json: unknown): ChiefEarlierChat[] {
   const root = typeof json === 'object' && json !== null ? (json as Record<string, unknown>) : {};
-  const chats = Array.isArray(root.earlierChats) ? root.earlierChats : [];
+  const past = root.pastChats ?? root.earlierChats;
+  const chats = Array.isArray(past) ? past : [];
   const parsed = chats.flatMap((entry): ChiefEarlierChat[] => {
     if (typeof entry !== 'object' || entry === null) return [];
     const row = entry as Record<string, unknown>;
@@ -249,7 +249,7 @@ export function parseChiefEarlierChats(json: unknown): ChiefEarlierChat[] {
     const title = typeof row.title === 'string' && row.title.trim().length > 0 ? row.title.trim() : CHIEF_LABEL;
     const lastActiveAt =
       typeof row.lastActiveAt === 'string' && row.lastActiveAt.trim().length > 0 ? row.lastActiveAt.trim() : null;
-    return [{ projectId, sessionId, title, lastActiveAt }];
+    return [{ projectId, sessionId, title, lastActiveAt, closed: row.closed === true }];
   });
   return parsed.sort((left, right) => (right.lastActiveAt ?? '').localeCompare(left.lastActiveAt ?? ''));
 }
@@ -260,12 +260,10 @@ export type ChiefEarlierRow = {
   /** Another computer's name; `null` on the computer whose row opened the list. */
   machineLabel: string | null;
   chat: ChiefEarlierChat;
-  /** Another computer's Ghostex AI chat of now, which has no row in the list. */
-  current: boolean;
 };
 
 /**
- * Earlier Chats: the other computers' Ghostex AI chats of now, then every computer's earlier ones, newest first. Each
+ * Earlier Chats: every computer's past Ghostex AI chats in one list, newest first (Q3465: "in history we show all past ones from all sessinos"). Each
  * computer's list as the phone holds it already names them; what the computer answers (`answered`) comes on top, so one
  * that can't answer leaves the rest standing.
  */
@@ -274,7 +272,6 @@ export function earlierChiefRows(
   computers: readonly { id: string; label: string; summary: Pick<GhostexMobileSummary, 'sessions'> | null }[],
   answered: Readonly<Record<string, readonly ChiefEarlierChat[]>>,
 ): ChiefEarlierRow[] {
-  const current: ChiefEarlierRow[] = [];
   const earlier: ChiefEarlierRow[] = [];
   const newestFirst = (left: ChiefEarlierRow, right: ChiefEarlierRow): number =>
     (right.chat.lastActiveAt ?? '').localeCompare(left.chat.lastActiveAt ?? '');
@@ -286,13 +283,10 @@ export function earlierChiefRows(
       if (session.chiefEarlier === true) chats.set(session.sessionId, chatOf(session));
     }
     for (const chat of answered[id] ?? []) chats.set(chat.sessionId, chat);
-    if (now !== null) {
-      chats.delete(now.sessionId);
-      if (machineLabel !== null) current.push({ machineId: id, machineLabel, chat: chatOf(now), current: true });
-    }
-    for (const chat of chats.values()) earlier.push({ machineId: id, machineLabel, chat, current: false });
+    if (now !== null) chats.delete(now.sessionId);
+    for (const chat of chats.values()) earlier.push({ machineId: id, machineLabel, chat });
   }
-  return [...current, ...earlier.sort(newestFirst)];
+  return earlier.sort(newestFirst);
 }
 
 function chatOf(session: GhostexSession): ChiefEarlierChat {
@@ -302,6 +296,7 @@ function chatOf(session: GhostexSession): ChiefEarlierChat {
     sessionId: session.sessionId,
     title: session.displayTitle.length > 0 ? session.displayTitle : CHIEF_LABEL,
     lastActiveAt: at.length > 0 ? at : null,
+    closed: false,
   };
 }
 

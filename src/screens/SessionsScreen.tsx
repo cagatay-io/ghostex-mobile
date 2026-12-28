@@ -1520,10 +1520,18 @@ export default function SessionsScreen({ navigation }: Props) {
 
   openChiefMenuAgain.current = openChiefMenu;
 
-  /** Opens an earlier Ask Ghostex AI chat (asleep, still open) from the Earlier Chats sheet. */
+  /** Opens a past Ghostex AI chat from the Earlier Chats sheet; a closed one comes back as a new session. */
   const openChiefEarlierChat = useCallback(
     (target: MachineRecord, { chat }: ChiefEarlierRow): void => {
       setChiefEarlierSheet(null);
+      if (chat.closed) {
+        setProgress('Opening the chat…');
+        void restoreClosedSession(target, chat)
+          .then(({ sessionId }) => attachCreated(target, sessionId))
+          .catch((error: unknown) => setTransientStatus(error instanceof Error ? error.message : String(error)))
+          .finally(() => setProgress(null));
+        return;
+      }
       const existing = inventoriesByMachineId[target.id]?.summary?.sessions.find(
         (session) => session.sessionId === chat.sessionId,
       );
