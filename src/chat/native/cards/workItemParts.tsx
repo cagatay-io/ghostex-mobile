@@ -39,7 +39,7 @@ import { ANSWER_TOUCH, useAnswerGuard, type AnswerGuard } from './AnswerGuard';
 import { Glyph, type GlyphName } from './icons';
 import { arr, isTrue, obj, realStr, str, type JsonRecord } from './json';
 import { Sheet } from '../composer/Sheet';
-import { askColor, tint } from './askCard';
+import { RecommendedStar, spokenAnswer } from './askCard';
 import { PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { useChatInView } from '../transcript/context';
 import {
@@ -388,12 +388,6 @@ function AnswerInfo({ label, open, onPress }: { label: string; open: boolean; on
   );
 }
 
-/** The recommended answer's star, the question forms' (`askCard.tsx`). */
-function Star() {
-  const P = useTranscriptTheme();
-  return <Glyph name="star" size={10} color={tint(askColor(P.light), 0.75)} />;
-}
-
 /**
  * A work item's button: the tone card's neutral filled button (`ToneButton`, never the dark primary
  * fill on glass), but it grows to a second line instead of having a fixed height, so a long label
@@ -477,7 +471,7 @@ function ChoiceWords({ answer }: { answer: JsonRecord }) {
     <View style={styles.choiceWords}>
       <View style={styles.choiceName}>
         <Text style={styles.choiceText}>{str(answer, 'label')}</Text>
-        {isTrue(answer, 'recommended') ? <Star /> : null}
+        {isTrue(answer, 'recommended') ? <RecommendedStar /> : null}
       </View>
       {description.length > 0 ? (
         <Text style={[styles.choiceDescription, { color: P.cardMuted }]}>{description}</Text>
@@ -516,7 +510,7 @@ function AnswerChoices({
             {...ANSWER_TOUCH}
             key={`choice:${index}`}
             accessibilityRole="button"
-            accessibilityLabel={`${str(answer, 'label')}${recommended ? ', Recommended' : ''}`}
+            accessibilityLabel={spokenAnswer(str(answer, 'label'), recommended)}
             accessibilityState={{ disabled: off && !picked, selected: picked }}
             disabled={off}
             onPress={() => (command !== null ? onPick(command) : undefined)}
@@ -608,7 +602,7 @@ function PickChoices({
             {...ANSWER_TOUCH}
             key={`pick:${index}`}
             accessibilityRole="checkbox"
-            accessibilityLabel={`${label}${recommended ? ', Recommended' : ''}`}
+            accessibilityLabel={spokenAnswer(label, recommended)}
             accessibilityState={{ checked: on, disabled }}
             disabled={disabled}
             onPress={() => onToggle(realStr(answer, 'label'))}
@@ -993,7 +987,7 @@ export function WorkAnswerLine({
     const trailing =
       recommended || description.length > 0 ? (
         <>
-          {recommended ? <Star /> : null}
+          {recommended ? <RecommendedStar /> : null}
           {description.length > 0 ? (
             <AnswerInfo
               label={label}
@@ -1009,7 +1003,7 @@ export function WorkAnswerLine({
         keep={keep}
         label={label}
         trailing={trailing}
-        accessibilityLabel={recommended ? `${str(choice, 'label')}, Recommended` : undefined}
+        accessibilityLabel={recommended ? spokenAnswer(str(choice, 'label'), true) : undefined}
         disabled={(busy || locked) && !picked}
         onPress={() => (command !== null ? answer(command) : undefined)}
       />
