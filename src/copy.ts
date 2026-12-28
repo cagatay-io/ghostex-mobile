@@ -300,6 +300,9 @@ export const SessionCopy = localized({
   /** A worktree session's branch, as its badge reads to a screen reader (the Project list's row, a Session Wall tile). */
   inWorktree: (branch: string) => `In worktree ${branch}`,
   inProject: (project: string) => `In project ${project}`,
+  /** The light blue dot on a row's icon, for a screen reader: a text typed and not sent, or the user's messages the agent does not have yet. */
+  unsentDraft: 'Unsent draft',
+  messagesNotDelivered: (count: number) => `${plural(count, 'message', 'messages')} not delivered yet`,
   /** A Unified card's third line for a session whose folder is not under git. */
   noSourceControl: 'Untracked',
   /** A Unified card's third line while its branch is not known and none was seen before. */

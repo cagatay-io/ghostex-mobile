@@ -134,17 +134,15 @@ export type GhostexSession = {
    */
   delayedSendDeadlineAt: string;
   /**
-   * How many prompts are held in this session's Ghostex prompt queue
-   * (plan 016), `failed` rows included: a queue stalled behind a failed row is
-   * exactly the state that needs the user, so hiding it would make a dead queue
-   * look like no queue. 0 on a daemon that predates the queue, which is also
-   * what hides the row's badge.
+   * How many of the user's prompts are held in this session's Ghostex prompt
+   * queue (plan 016), `failed` rows included: they are not with the agent
+   * either. The dot on the row's icon. 0 on a daemon that predates the queue.
    */
   queuedPromptCount: number;
   /**
-   * How many of those rows failed to deliver and are held for the user to retry
-   * or delete. Non-zero paints the badge red instead of yellow. 0 on a daemon
-   * that predates the queue.
+   * How many prompts in the queue failed to deliver, those agents sent
+   * included, so it says nothing about the user's own. The row's red dot is
+   * `sendFailed`. 0 on a daemon that predates the queue.
    */
   queuedPromptFailedCount: number;
   /**
@@ -265,6 +263,8 @@ export type GhostexSession = {
   workingStartedAt: string;
   /** The last model change failed, a message could not be sent, or the session is blocked (the Unified list's Failed status); false from an older computer. */
   modelSelectionFailed?: boolean;
+  /** A message could not be sent and its card is still open: the row's red dot. Absent or false from an older computer. */
+  sendFailed?: boolean;
   /**
    * CDXC:Notifications 2026-11-08 SEE-ALSO: packages/gx-core/src/sidebar_view/rows.rs. When the session got blocked
    * (out of usage on every account, or an API or sign-in error Ghostex could not get past), and why. Absent while it

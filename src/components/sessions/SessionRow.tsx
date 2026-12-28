@@ -106,7 +106,7 @@ import {
   isAwaitingApproval,
   nextLabelDeadline,
   quotaCountdownBadge,
-  hasUnsentMessages,
+  unsentDotLabel,
   sessionRowIndicator,
   rowClockKind,
   rowTimeLabel,
@@ -560,6 +560,7 @@ export default function SessionRow({
       ? session.displayTitle
       : SessionCopy.fallbackTitle;
   const nowMs = useRowLabelClock(session);
+  const unsentLabel = unsentDotLabel(session);
   const flashOpacity = useCompletionFlash(session);
   const renameShake = useRenameShake(session);
   // A worker's row draws no status dot but the yellow working one while its thread works: its coordinator's row shows
@@ -810,8 +811,10 @@ export default function SessionRow({
           {/*
             The unsent dot: 6dp #b9d8fa at the icon's top right, for a draft or a message that still waits.
           */}
-          {session.hasComposerDraft === true || hasUnsentMessages(session) ? (
+          {unsentLabel !== null ? (
             <View
+              accessible
+              accessibilityLabel={unsentLabel}
               pointerEvents="none"
               style={[
                 styles.composerDraftDot,

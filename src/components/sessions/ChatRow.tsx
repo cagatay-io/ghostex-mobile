@@ -60,11 +60,11 @@ import {
   isAwaitingApproval,
   quotaBadgeAccessibilityLabel,
   quotaCountdownBadge,
-  hasUnsentMessages,
   sessionRowIndicator,
   rowClockKind,
   shownFoldedStatus,
   timerTrailingLabel,
+  unsentDotLabel,
 } from './sessionStatus';
 import StatusDotStack from './StatusDotStack';
 import { ChipGlyph, type WorkChipActions } from './WorkChips';
@@ -163,6 +163,7 @@ function ChatRow(props: ChatRowProps) {
   const ink = useSidebarInk();
   const inkStyle = inkStyles(ink);
   const nowMs = useRowLabelClock(session);
+  const unsentLabel = unsentDotLabel(session);
   const flash = useCompletionFlash(session);
   const shake = useRenameShake(session);
   const showAge = useSettingsStore((state) => state.settings.sessionsShowLastActive);
@@ -444,7 +445,7 @@ function ChatRow(props: ChatRowProps) {
             {lead}
           </View>
           {session.sessionNote.length > 0 ? <View style={[styles.noteDot, { backgroundColor: ink.noteDot }]} /> : null}
-          {session.hasComposerDraft === true || hasUnsentMessages(session) ? <View style={styles.draftDot} /> : null}
+          {unsentLabel !== null ? <View accessible accessibilityLabel={unsentLabel} style={styles.draftDot} /> : null}
         </View>
         {nameText}
         <View style={styles.end}>

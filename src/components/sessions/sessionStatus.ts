@@ -11,6 +11,7 @@
 
 import type { FoldedStatus } from '../../contract/coordinatorTree';
 import { hasQuestion, type GhostexSession, type GhostexSummaryCapabilities } from '../../contract/mobileSummary';
+import { SessionCopy } from '../../copy';
 import { SidebarPalette } from '../../theme/palette';
 import { formatTimerCountdown, isDelayedSendWaitingLabel } from './timerCountdown';
 
@@ -138,42 +139,50 @@ export function rowActivityIndicator(session: RowSession): RowActivityIndicator 
   return null;
 }
 
-type UnsentSession = Pick<GhostexSession, 'queuedPromptCount' | 'queuedPromptFailedCount'>;
-
 /**
- * A message of the user waits for the agent, or could not be sent.
+ * The user's own messages that wait for the agent, for the light blue dot on the row's icon.
  *
  * CDXC:Sessions 2026-12-28 DECISION: User, of the circle with the number of waiting messages: "Why can't we just show a
  * blue dot", and of the other numbers with a circle behind them on the list's rows: "let's get rid of those". The row's
- * icon wears the light blue dot of a typed and unsent text: both are words of the user the agent does not have yet. A
- * message that failed to send also is the row's red dot (`sessionRowIndicator`). SEE-ALSO:
- * apps/desktop/src/app/native_sidebar/decorations.rs `UnsentMessages`.
+ * icon wears the light blue dot of a typed and unsent text: both are words of the user the agent does not have yet.
+ * SEE-ALSO: apps/desktop/src/app/native_sidebar/decorations.rs `unsent_messages_line`.
  */
-export function hasUnsentMessages(session: UnsentSession): boolean {
-  return session.queuedPromptCount > 0 || session.queuedPromptFailedCount > 0;
+export function hasUnsentMessages(session: Pick<GhostexSession, 'queuedPromptCount'>): boolean {
+  return session.queuedPromptCount > 0;
 }
 
-/** The dot of a row in the sessions list: `rowActivityIndicator`, and red for a message that failed to send. */
-export function sessionRowIndicator(session: RowSession & UnsentSession): RowActivityIndicator {
+/** The light blue dot on the row's icon, as a screen reader says it; null without a dot. */
+export function unsentDotLabel(session: Pick<GhostexSession, 'queuedPromptCount' | 'hasComposerDraft'>): string | null {
+  if (hasUnsentMessages(session)) return SessionCopy.messagesNotDelivered(session.queuedPromptCount);
+  return session.hasComposerDraft === true ? SessionCopy.unsentDraft : null;
+}
+
+type SendingSession = RowSession & Pick<GhostexSession, 'sendFailed'>;
+
+/**
+ * The dot of a row in the sessions list: `rowActivityIndicator`, and red while gxserver says a message could not be sent
+ * (`sendFailure`, which Dismiss on the chat's card takes away), as on the desktop's row (gx-core rows.rs `failure`).
+ */
+export function sessionRowIndicator(session: SendingSession): RowActivityIndicator {
   const dot = rowActivityIndicator(session);
-  const failed = session.queuedPromptFailedCount > 0 && session.quotaWaitState !== 'waiting';
+  const failed = session.sendFailed === true && session.quotaWaitState !== 'waiting';
   return failed && dot !== 'approval' ? 'failed' : dot;
 }
 
 /**
  * The folded coordinator's stack (coordinatorTree.ts `foldedStatus`) the row draws in its status slot, in place of its
- * own dot, question and time: unless the coordinator itself waits for approval, shows a program error or holds a
- * message that failed to send, whose red dot wins.
+ * own dot, question and time: unless the coordinator itself waits for approval, shows a program error or has a
+ * message that could not be sent, whose red dot wins.
  */
 export function shownFoldedStatus(
-  session: RowSession & UnsentSession,
+  session: SendingSession,
   foldedStatus: FoldedStatus | undefined,
 ): FoldedStatus | undefined {
   const ownRedDot =
     isAwaitingApproval(session) ||
     (session.programStatusFailed && session.activity === 'attention') ||
     isBlocked(session) ||
-    session.queuedPromptFailedCount > 0;
+    session.sendFailed === true;
   return ownRedDot ? undefined : foldedStatus;
 }
 
