@@ -604,6 +604,9 @@ const GLYPHS = {
       'M10 20v-6h-6',
     ],
   },
+  /** Collapse All and Expand Previous (desktop `titlebar/<name>.svg`). */
+  'arrows-diagonal-minimize-2': { paths: ['M18 10h-4v-4', 'M20 4l-6 6', 'M6 14h4v4', 'M10 14l-6 6'] },
+  'arrows-diagonal': { paths: ['M16 4h4v4', 'M14 10l6 -6', 'M8 20h-4v-4', 'M4 20l6 -6'] },
   /** Inbox icons (Q4755-Q4764 and Keep desktop parity, desktop `titlebar/<name>.svg`). */
   'message-question': {
     paths: [
