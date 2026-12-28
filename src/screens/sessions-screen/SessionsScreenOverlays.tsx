@@ -58,7 +58,12 @@ import { refreshProjectAutopilot } from '../../machines/projectAutopilot';
 import { machineDisplayLabel, machineName, type MachineRecord } from '../../machines/store';
 import type { RootStackParamList } from '../../navigation/types';
 import { closeAfterDoneOnIn } from '../../sessions/delayedActionsSwitch';
-import { renameInitialTitle, runSessionCommand as runSessionCommandOnMachine } from '../../sessions/sessionCommands';
+import {
+  cancelDelayedSendMutation,
+  closeAfterDoneMutation,
+  renameInitialTitle,
+  runSessionCommand as runSessionCommandOnMachine,
+} from '../../sessions/sessionCommands';
 import { setGroupSessionsByTags } from '../../settingsSync/groupingSwitch';
 import { setSidebarSetting } from '../../settingsSync/settingsSync';
 import { currentSessionOrderComputer } from '../../settingsSync/sessionOrderComputer';
@@ -68,18 +73,11 @@ import { useAwayCardStore } from '../../components/sessions/AwayMark';
 import { SessionMenuComputer } from './SessionMenuComputer';
 import CoordinatorDetailsSheet from './CoordinatorDetailsSheet';
 import CoordinatorPlaybookSheet from './CoordinatorPlaybookSheet';
-import {
-  getCachedCoordinatorDetails,
-  getCachedCoordinatorPlaybook,
-} from '../../coordinators/coordinatorCache';
+import { getCachedCoordinatorDetails, getCachedCoordinatorPlaybook } from '../../coordinators/coordinatorCache';
 import { MoveToProjectSheet } from './MoveToProjectSheet';
 import { newSessionSheetChoicesNow } from './new-session-place';
 import NewCoordinatorSheet from './NewCoordinatorSheet';
-import {
-  NONE,
-  sessionTitle,
-  type Overlay,
-} from './session-actions';
+import { NONE, sessionTitle, type Overlay } from './session-actions';
 import type { useSessionsScreenActions } from './use-sessions-screen-actions';
 import type { useSessionsScreenMenus } from './use-sessions-screen-menus';
 import { SHOW_ONLY_TAGGED_LABEL, showOnlyTaggedItems, showOnlyTaggedRow } from './sort-filter-tags';
@@ -313,14 +311,7 @@ export function SessionsScreenOverlays({
   afterProjectSheet,
   sortedConnectionEntries,
 }: SessionsScreenOverlaysProps) {
-  const {
-    attach,
-    runSessionCommand,
-    runCreationFlow,
-    submitRename,
-    submitSessionNote,
-    restoreRecentProject,
-  } = actions;
+  const { attach, runSessionCommand, runCreationFlow, submitRename, submitSessionNote, restoreRecentProject } = actions;
   const {
     summaryFor,
     runCollectionsUpdate,
@@ -483,10 +474,16 @@ export function SessionsScreenOverlays({
             );
           }}
           onCancelTimer={async () => {
-            await runSessionCommand(overlay.ctx.machine, cancelDelayedSendCommand(overlay.ctx.item.session.sessionId));
+            const { sessionId } = overlay.ctx.item.session;
+            await runSessionCommand(overlay.ctx.machine, cancelDelayedSendCommand(sessionId), {
+              optimisticChange: cancelDelayedSendMutation(sessionId),
+            });
           }}
           onToggleCloseAfterDone={async () => {
-            await runSessionCommand(overlay.ctx.machine, closeAfterDoneCommand(overlay.ctx.item.session.sessionId));
+            const { sessionId, closeAfterDone } = overlay.ctx.item.session;
+            await runSessionCommand(overlay.ctx.machine, closeAfterDoneCommand(sessionId), {
+              optimisticChange: closeAfterDoneMutation(sessionId, closeAfterDone),
+            });
           }}
           onCancel={() => setOverlay(NONE)}
         />
