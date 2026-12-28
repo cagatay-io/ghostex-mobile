@@ -1385,7 +1385,7 @@ function useChatViewRequests(
 ): {
   toast: Toast;
   show: (message: string, error: boolean, title?: string) => void;
-  showUndo: (message: string, durationMs: number, undo: () => void, detail?: string) => void;
+  showUndo: (message: string, durationMs: number, undo: () => void, detail?: string, key?: string) => void;
 } {
   const machineId = machine.id;
   const openMachineLink = useOpenMachineLink();
@@ -1408,7 +1408,7 @@ function useChatViewRequests(
     });
   }, []);
   // The Inbox's Undo toast (WorkCards.tsx `onUndoToast`): what was marked, with Undo, and what stayed (`detail`).
-  const showUndo = useCallback((message: string, durationMs: number, undo: () => void, detail = '') => {
+  const showUndo = useCallback((message: string, durationMs: number, undo: () => void, detail = '', key?: string) => {
     counter.current += 1;
     setToast({
       id: counter.current,
@@ -1416,6 +1416,7 @@ function useChatViewRequests(
       error: false,
       durationMs,
       action: { label: 'Undo', onPress: undo },
+      key,
     });
   }, []);
   useEffect(
