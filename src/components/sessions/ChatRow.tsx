@@ -71,7 +71,7 @@ import { ChipGlyph, type WorkChipActions } from './WorkChips';
 
 /** The list's side margin, where a project's arrow stands. */
 export const LIST_MARGIN = 16;
-/** The arrow of a project, a heading or a coordinator. */
+/** The arrow of a project, a group or a coordinator. */
 export const LIST_ARROW = 16;
 export const LIST_ICON = 20;
 /** Between an arrow, an icon and the words beside them. */
@@ -84,11 +84,14 @@ export const LIST_STEP = LIST_ICON + LIST_GAP;
 const DEEPEST = 3;
 /** The minimum height of a row. */
 export const CHAT_ROW_HEIGHT = 50;
+const ROW_PADDING = 10;
 
 export type ChatRowProps = {
   item: SessionItem;
   /** The chat that is open. */
   active: boolean;
+  /** The computer whose list this is; the chat itself may run on another one (`item.machineId`). */
+  listMachineId: string;
   /** Where its icon starts, from the screen's side. */
   edge: number;
   /** The page's own colour, which overlapping status dots are ringed in. */
@@ -105,7 +108,8 @@ export type ChatRowProps = {
 export type ChatRowActions = {
   open: (item: SessionItem) => void;
   menu: (item: SessionItem, anchor: MenuAnchor) => void;
-  toggleThreads: (item: SessionItem) => void;
+  /** `listMachineId`: the computer whose list this is, which keeps the folds of every computer's chats in it. */
+  toggleThreads: (item: SessionItem, listMachineId: string) => void;
   work: (item: SessionItem) => WorkChipActions | undefined;
 };
 
@@ -138,7 +142,7 @@ const DOT_COLOR = {
 } as const;
 
 function ChatRow(props: ChatRowProps) {
-  const { item, active, edge, surface, dimSleeping, voiceCall, answersOffers, actions } = props;
+  const { item, active, listMachineId, edge, surface, dimSleeping, voiceCall, answersOffers, actions } = props;
   const { session, capabilities, nesting, machineId } = item;
   const rowRef = useRef<ViewInstance | null>(null);
   const ink = useSidebarInk();
@@ -383,8 +387,9 @@ function ChatRow(props: ChatRowProps) {
               nesting?.collapsed === true ? SessionsPageCopy.showThreads(threads) : SessionsPageCopy.hideThreads(threads)
             }
             accessibilityState={{ expanded: nesting?.collapsed !== true }}
-            hitSlop={{ top: 17, bottom: 17, left: 14, right: 8 }}
-            onPress={() => actions.toggleThreads(item)}
+            onPress={() => actions.toggleThreads(item, listMachineId)}
+            onLongPress={openMenu}
+            style={({ pressed }) => [styles.foldButton, pressed ? styles.foldPressed : null]}
           >
             <FoldArrow collapsed={nesting?.collapsed === true} />
           </Pressable>
@@ -455,9 +460,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: LIST_GAP,
     paddingRight: LIST_MARGIN,
-    paddingVertical: 10,
+    paddingVertical: ROW_PADDING,
   },
   mirrored: { transform: [{ scaleX: -1 }] },
+  /**
+   * The arrow's own place to tap, as high as the row and from the crown's left edge to the name (52 wide). It is this
+   * size itself, over the crown and the gaps: a `hitSlop` would lose what reaches over the name to the row on Android.
+   */
+  foldButton: {
+    alignSelf: 'stretch',
+    minHeight: CHAT_ROW_HEIGHT,
+    marginVertical: -ROW_PADDING,
+    marginStart: -LIST_STEP,
+    paddingStart: LIST_STEP,
+    marginEnd: -LIST_GAP,
+    paddingEnd: LIST_GAP,
+    justifyContent: 'center',
+  },
+  foldPressed: { opacity: 0.5 },
   threadLine: { position: 'absolute', top: 0, bottom: 0, width: 1 },
   lead: { width: LIST_ICON, height: LIST_ICON, alignItems: 'center', justifyContent: 'center' },
   /** The user's 70% for an awake chat's icon and the 48% of a sleeping one (CDXC:Sidebar 2026-10-24, SessionRow.tsx). */

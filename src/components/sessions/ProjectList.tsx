@@ -6,11 +6,14 @@
  *
  * CDXC:Sessions 2026-12-28 DECISION: The user, of the calmer list of 2026-12-27: "There is no way to separate pinned
  * from sessions from parked, for example, so all of them are expanded all the time", and "I cannot tell that these
- * sessions are under that project". Of four looks they picked "Arrows": an arrow in front of everything that folds,
- * always with its heading, and a project's rows moved in under its name. The rows look like the ones before the calmer
- * list (ChatRow.tsx) and "the title row of each project" stays as the calmer list had it. This supersedes the one left
- * edge and the one text size of 2026-12-27, headings that left while they were open, and a project without a header
- * because the page's title named it.
+ * sessions are under that project". Of four looks they picked "Arrows": an arrow in front of a project, a group and a
+ * coordinator, always a heading over each part of a project, and a project's rows moved in under its name. The rows look
+ * like the ones before the calmer list (ChatRow.tsx) and "the title row of each project" stays as the calmer list had it.
+ * This supersedes the one left edge and the one text size of 2026-12-27, headings that left while they were open, and a
+ * project without a header because the page's title named it.
+ *
+ * CDXC:Sessions 2026-12-29 DECISION: The headings lost their arrow: "for the words 'pinned sessions parked' (like these
+ * labels), remove the chevron for them. We don't need the chevron there." A tap on the word still folds what is under it.
  *
  * CDXC:Sessions 2026-12-27 DECISION: An open project's header has two buttons, ⋯ and a + with everything that can be
  * started in it. The user picked "Terminal button in the + menu", which supersedes the header's own terminal button
@@ -77,6 +80,7 @@ export type ProjectListActions = {
   toggleCollection: (machineId: string, header: CollectionHeaderItem) => void;
   toggleGroup: (machineId: string, item: GroupHeaderItem) => void;
   toggleSessionKind: (machineId: string, item: SessionKindLabelItem) => void;
+  /** `machineId`: the computer whose list this is, not the one the coordinator runs on. */
   toggleCoordinator: (machineId: string, item: SessionItem) => void;
   toggleCoordinatorOlder: (machineId: string, coordinatorKey: string) => void;
   openSession: (machineId: string, item: SessionItem) => void;
@@ -156,7 +160,7 @@ export function useProjectList(input: ProjectListInput): {
         noteLongPress();
         latest.current.actions.sessionMenu(item.machineId, item, anchor);
       },
-      toggleThreads: (item) => latest.current.actions.toggleCoordinator(item.machineId, item),
+      toggleThreads: (item, listMachineId) => latest.current.actions.toggleCoordinator(listMachineId, item),
       work: (item) => latest.current.actions.workChipActions(item.machineId, item),
     }),
     [],
@@ -185,6 +189,7 @@ export function useProjectList(input: ProjectListInput): {
               <ChatRow
                 item={item}
                 active={selectedSessionKey === key || item.nesting?.containsActive === true}
+                listMachineId={row.machineId}
                 // Ghostex AI stands where a project's name does, so its flower is under the projects' icons.
                 edge={row.kind === 'chief' ? LIST_EDGE - LIST_GAP : edge}
                 surface={appearance.background}
@@ -398,7 +403,7 @@ function HeaderRow({
       {muted ? <BellOffGlyph size={16} color={ink.muted} /> : null}
       {beside}
       {collapsed ? (
-        <Animated.View style={[styles.end, { opacity: endOpacity }]}>
+        <Animated.View style={[styles.end, styles.headerEnd, { opacity: endOpacity }]}>
           {anyOf(counts) ? <StatusDotStack {...countsOf(counts)} ringColor={surface} /> : null}
           {count === null ? null : <Text style={[styles.count, { color: ink.muted }]}>{count}</Text>}
         </Animated.View>
@@ -455,13 +460,15 @@ function ProjectHeader({
         <>
           {chats ? null : <ProjectFoldersChip machineId={machineId} header={header} />}
           {problem === undefined ? null : (
-            <HeaderButton
-              label={problem.quiet ? `${shownTitle}: drive not connected` : `${shownTitle}: folder missing, fix it`}
-              onPress={() => actions.folderMark(machineId, header)}
-            >
-              {/* Amber, apart from the soft red of an offline computer (desktop folder_mark.rs); grey while its drive is away. */}
-              <LaptopOffGlyph size={18} color={problem.quiet ? ink.muted : ink.light ? '#b8650a' : '#e8a33d'} />
-            </HeaderButton>
+            <View style={styles.besideButton}>
+              <HeaderButton
+                label={problem.quiet ? `${shownTitle}: drive not connected` : `${shownTitle}: folder missing, fix it`}
+                onPress={() => actions.folderMark(machineId, header)}
+              >
+                {/* Amber, apart from the soft red of an offline computer (desktop folder_mark.rs); grey while its drive is away. */}
+                <LaptopOffGlyph size={18} color={problem.quiet ? ink.muted : ink.light ? '#b8650a' : '#e8a33d'} />
+              </HeaderButton>
+            </View>
           )}
         </>
       }
@@ -603,9 +610,6 @@ function Heading({
       }
       style={({ pressed }) => [styles.heading, { paddingLeft: edge }, pressed ? inkStyles(ink).pressed : null]}
     >
-      <View style={styles.lead}>
-        <FoldArrow collapsed={collapsed} />
-      </View>
       <Text style={[styles.headingText, { color: ink.muted }]}>{label}</Text>
       {collapsed && active ? <SectionActiveRing /> : null}
       {collapsed ? (
@@ -678,14 +682,20 @@ function StateCard({ row, actions }: { row: Extract<ProjectListRow, { kind: 'sta
   );
 }
 
+const HEADER_HEIGHT = 46;
+const HEADER_PADDING = 6;
+const HEADER_BUTTON = 44;
+/** How far the last button reaches over the list's margin. */
+const BUTTON_OVER = 12;
+
 const styles = StyleSheet.create({
   header: {
-    minHeight: 46,
+    minHeight: HEADER_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
     gap: LIST_GAP,
     // For a name of two lines.
-    paddingVertical: 6,
+    paddingVertical: HEADER_PADDING,
     paddingHorizontal: LIST_MARGIN,
   },
   headerApart: { marginTop: 14 },
@@ -695,9 +705,21 @@ const styles = StyleSheet.create({
   groupName: { fontSize: 15, lineHeight: 20 },
   lead: { width: LIST_ICON, alignItems: 'center' },
   end: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  /**
+   * A header is as high open as closed, so a tap never moves the row under the finger: its buttons reach over its
+   * padding, and what a closed one says at the right is as wide as the buttons, so a long name breaks at the same place.
+   */
+  headerEnd: { minWidth: 2 * HEADER_BUTTON - BUTTON_OVER, justifyContent: 'flex-end' },
   /** The last button's icon stands on the list's margin. */
-  buttons: { flexDirection: 'row', marginRight: -12 },
-  button: { width: 44, height: 46, alignItems: 'center', justifyContent: 'center' },
+  buttons: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    width: 2 * HEADER_BUTTON,
+    marginRight: -BUTTON_OVER,
+    marginVertical: -HEADER_PADDING,
+  },
+  besideButton: { marginVertical: -HEADER_PADDING },
+  button: { width: HEADER_BUTTON, height: HEADER_HEIGHT, alignItems: 'center', justifyContent: 'center' },
   buttonPressed: { opacity: 0.5 },
   muted: { opacity: 0.5 },
   count: { fontSize: 15, lineHeight: 20, fontWeight: '300', fontVariant: ['tabular-nums'] },
