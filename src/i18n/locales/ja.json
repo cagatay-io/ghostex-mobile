@@ -4966,5 +4966,9 @@
  "Please shorten {file}. {agent} reads only {limit} bytes of rules files in all, and {others} count too, so part of {file} never reaches it. Bring them under {limit} bytes together.": "{file} を短くしてください。{agent} が読むルールファイルは合計 {limit} バイトまでで、{others} も数に入るため、{file} の一部が届きません。合わせて {limit} バイト未満にしてください。",
  "Keep what every task needs, with the most important rules first. Move rules for one area into files of their own, and say in {file} when to read each one. Don't drop a rule or change what it means without asking me: show me first what you want to cut.": "どの作業にも必要な内容は残し、最も重要なルールを先頭に置いてください。特定の分野のルールは別のファイルに移し、それぞれをいつ読むかを {file} に書いてください。私に確認せずにルールを削除したり意味を変えたりしないでください。まず、何を削りたいかを見せてください。",
  "This project isn't in your project list on that computer.": "このプロジェクトは、そのコンピューターのプロジェクト一覧にありません。",
- "Couldn't start the new chat. Try again.": "新しいチャットを開始できませんでした。もう一度お試しください。"
+ "Couldn't start the new chat. Try again.": "新しいチャットを開始できませんでした。もう一度お試しください。",
+ "Swipe left to go to the next space": "左にスワイプすると次のスペースへ移動します",
+ "Swipe right to go to the previous space": "右にスワイプすると前のスペースへ移動します",
+ "Next space: {space}": "次のスペース: {space}",
+ "Previous space: {space}": "前のスペース: {space}"
 }

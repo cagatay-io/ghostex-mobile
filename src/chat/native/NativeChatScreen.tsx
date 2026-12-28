@@ -88,6 +88,8 @@ import { PillMenuSheet } from './cards/ChatPills';
 import { SessionDetailsSheet } from './cards/SessionDetailsSheet';
 import { readExportedPage, shareExportedPage } from './cards/pageExport';
 import { openNamedSession, showNamedProject, usePageLinks } from './cards/pageLinks';
+import { undoPage } from './cards/pageAnswers';
+import { onPageReopened } from './cards/pageReopen';
 import { keepReplyDraft, SESSION_REPLY_ROW } from './cards/replyDrafts';
 import { PageAnswersWaiting } from './cards/PageAnswersWaiting';
 import { ConnectionLostNotice, SpinnerNotice, useConnectionLostNoticeShown } from './cards/ConnectionLostNotice';
@@ -125,6 +127,7 @@ import {
   runCommandInTerminal,
   takeComposerInsert,
   takeLaunchDraft,
+  takeChatMoment,
   takeSessionChatSearch,
 } from './sessionShell';
 import {
@@ -293,6 +296,12 @@ export default function NativeChatScreen({
   useChatExtensionUndo(chat, document?.chatExtensionUndo ?? null, showUndo);
   const openPageLink = usePageLinks(machine, projectId, setPage, show);
   const closePage = useCallback(() => setPage(null), [setPage]);
+  // Undo on what this chat's page sent opens it again (`cards/pageReopen.ts`).
+  const inView = visible && !parked && screenFocused;
+  useEffect(
+    () => (inView ? onPageReopened(machine.id, sessionId, setPage) : undefined),
+    [inView, machine.id, sessionId, setPage],
+  );
   const starredPages = document?.starredPages;
   /** What Catch up's own page needs (`CatchUpPageCard.tsx`). */
   const pageHost = useMemo(
@@ -742,6 +751,12 @@ export default function NativeChatScreen({
     if (pending === null) return;
     const { query, messageId } = pending;
     chat.dispatch({ type: 'searchOpen', query, ...(messageId.length > 0 ? { messageId } : {}) });
+  }, [chat, machine.id, projectId, screenFocused, sessionId, visible]);
+  // Open chat on a card in Recent: to the moment it was asked, once this chat is shown.
+  useEffect(() => {
+    if (!visible || !screenFocused || chat.state === null) return;
+    const at = takeChatMoment(machine.id, projectId, sessionId);
+    if (at !== null) chat.dispatch({ type: 'sentHistoryJump', messageId: '', timestamp: at });
   }, [chat, machine.id, projectId, screenFocused, sessionId, visible]);
   const handledNote = useRef(openSessionNoteRequestId);
   useEffect(() => {
@@ -1377,7 +1392,7 @@ function useChatViewRequests(
 ): {
   toast: Toast;
   show: (message: string, error: boolean, title?: string) => void;
-  showUndo: (message: string, durationMs: number, undo: () => void, detail?: string) => void;
+  showUndo: (message: string, durationMs: number, undo: () => void, detail?: string, key?: string) => void;
 } {
   const machineId = machine.id;
   const openMachineLink = useOpenMachineLink();
@@ -1400,7 +1415,7 @@ function useChatViewRequests(
     });
   }, []);
   // The Inbox's Undo toast (WorkCards.tsx `onUndoToast`): what was marked, with Undo, and what stayed (`detail`).
-  const showUndo = useCallback((message: string, durationMs: number, undo: () => void, detail = '') => {
+  const showUndo = useCallback((message: string, durationMs: number, undo: () => void, detail = '', key?: string) => {
     counter.current += 1;
     setToast({
       id: counter.current,
@@ -1408,6 +1423,7 @@ function useChatViewRequests(
       error: false,
       durationMs,
       action: { label: 'Undo', onPress: undo },
+      key,
     });
   }, []);
   useEffect(
@@ -1469,6 +1485,12 @@ function useChatViewRequests(
               if (typeof failedText === 'string' && failedText.length > 0) {
                 keepReplyDraft({ machine, projectId, sessionId }, SESSION_REPLY_ROW, failedText);
               }
+              return;
+            }
+            // Undo on a page sent from Catch up (gx-chat-core `extras/inbox_catch_up/pages.rs`).
+            if (request.action === 'undoPage') {
+              const { pageId, reopen } = (request.params ?? {}) as { pageId?: unknown; reopen?: unknown };
+              if (typeof pageId === 'string') undoPage(machineId, pageId, reopen === true);
               return;
             }
             if (request.action === 'terminalView') onSwitchToTerminal();

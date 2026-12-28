@@ -61,7 +61,7 @@ import { arr, isTrue, obj, realStr, str, type JsonRecord } from './json';
 import { nextOptimisticToggle, reconcileOptimisticToggle, type OptimisticToggle } from './optimisticToggle';
 import { usePageCountRefresh } from './pageCounts';
 import { ToneButton } from './ToneCard';
-import { askColor, tint } from './askCard';
+import { RecommendedStar, spokenAnswer } from './askCard';
 import { AgentMark } from './agentMark';
 import { AutopilotLine, hasAutopilotLine, type AutopilotLeave } from './AutopilotLine';
 import { BoardRelayButtons } from './RelayedApprovalCard';
@@ -73,7 +73,7 @@ import {
   useQuestionFlash,
   type QuestionFlash,
 } from '../transcript/OpenQuestions';
-import { useDropWaitingReply, useQuestionReplyOwner } from '../transcript/QuestionReply';
+import { reopenReply, useDropWaitingReply, useQuestionReplyOwner } from '../transcript/QuestionReply';
 import { useChatGlassFills } from '../transcript/glassFills';
 import { CODE_SIZE, MONO_FONT, PROSE_LINE, PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
 import {
@@ -358,7 +358,7 @@ export function WorkDock({
   onAskSettled?: (title: string) => void;
   /** Shows the chat's toast with Undo after Clear Inbox or the Statuses' Mark all read (gx-chat-core
    * `workDock.undoToast`): its words, how long it stays and what Undo runs. */
-  onUndoToast?: (message: string, durationMs: number, undo: () => void, detail: string) => void;
+  onUndoToast?: (message: string, durationMs: number, undo: () => void, detail: string, key: string) => void;
   projectId?: string;
   sessionId?: string;
   /** The chat box has the caret with the keyboard up, or a text past three lines: the dock folds to its bar until a tap opens it. */
@@ -616,9 +616,8 @@ export function WorkDock({
   const board = obj(boardValue);
   // CDXC:Coordinators 2026-11-25 DECISION:
   // User (Q4931): undo with a toast, not the full-width "Archived N · Undo" row ("it's too big").
-  // Each new press of Clear Inbox or Mark all read (a new `undoToast.id`; one row's Seen or Not
-  // needed has none since 2026-12-08, gx-chat-core extras/actions.rs) shows the chat's toast
-  // once, for as long as the core keeps the undo; its Undo sends the core's command, which brings
+  // Each new press that can be taken back (a new `undoToast.id`: an answer, one row's Seen or
+  // Dismiss, a whole section) shows the chat's toast once, for as long as the core keeps the undo; its Undo sends the core's command, which brings
   // back exactly what that press hid and takes back the note to the agent (desktop
   // `sync_inbox_undo_toast`).
   const undoToast = obj(dock?.undoToast);
@@ -638,8 +637,13 @@ export function WorkDock({
     onUndoToast?.(
       str(undoToast, 'label'),
       remaining,
-      () => coreChat.dispatch(command as never),
+      () => {
+        coreChat.dispatch(command as never);
+        reopenReply(command);
+      },
       str(undoToast, 'detail'),
+      // After an Undo the one before it is offered again, whose toast can still be up.
+      ['undo', projectId, sessionId, String(undoId)].join('\n'),
     );
     // Only a new press matters, not each new document.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1965,6 +1969,7 @@ function DockRow({
         divider={opened}
         room={-(DOCK_INSETS + DOCK_LEAD)}
         question={str(row, 'title')}
+        givenBack={row.ticked}
         scope={scope}
         dispatch={dispatch as never}
         afterSheet={afterSheet}
@@ -2894,14 +2899,12 @@ function WorkCard({ card, dispatch }: { card: JsonRecord; dispatch: Dispatch }) 
                   key={`answer:${index}`}
                   kind="secondary"
                   label={str(button, 'label')}
-                  // The recommended answer carries the question forms' star (`askCard.tsx` `RecommendedMark`).
+                  // The recommended answer carries the question forms' star (`askCard.tsx` `RecommendedStar`).
                   trailing={
-                    isTrue(button, 'recommended') ? (
-                      <Glyph name="star" size={10} color={tint(askColor(P.light), 0.75)} />
-                    ) : undefined
+                    isTrue(button, 'recommended') ? <RecommendedStar /> : undefined
                   }
                   accessibilityLabel={
-                    isTrue(button, 'recommended') ? `${str(button, 'label')}, Recommended` : undefined
+                    isTrue(button, 'recommended') ? spokenAnswer(str(button, 'label'), true) : undefined
                   }
                   icon={isTrue(button, 'picked') ? 'check' : undefined}
                   disabled={busy}

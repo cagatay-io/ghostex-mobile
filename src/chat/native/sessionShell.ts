@@ -85,6 +85,19 @@ export async function openSessionTab(
   useTerminalStore.getState().selectTab(sessionKey);
 }
 
+/** The moment (epoch ms) an opened chat scrolls to once it is shown: when a card in Recent was asked in it. */
+const moments = new Map<string, number>();
+const momentKey = (machineId: string, projectId: string, sessionId: string): string =>
+  JSON.stringify([machineId, projectId, sessionId]);
+
+/** The chat's moment, once. */
+export function takeChatMoment(machineId: string, projectId: string, sessionId: string): number | null {
+  const key = momentKey(machineId, projectId, sessionId);
+  const at = moments.get(key);
+  moments.delete(key);
+  return at ?? null;
+}
+
 /**
  * The branch switcher's pick (`selectForkBranch`): a stopped branch is woken first, because a
  * stopped row has no live session to open, then its tab is opened. Throws when either step fails.
@@ -97,6 +110,7 @@ export async function openForkBranch(machine: MachineConnectionTarget, params: u
   const sessionId = text('sessionId');
   if (projectId.length === 0 || sessionId.length === 0) throw new Error('The branch has no session.');
   if (text('lifecycleState') === 'stopped') await runGhostexCli(machine, wakeSessionCommand(sessionId, projectId));
+  if (typeof fields.at === 'number') moments.set(momentKey(machine.id, projectId, sessionId), fields.at);
   // A relayed card's Open terminal (`view: 'terminal'`, gx-chat-core extras/relayed_approvals.rs) opens the thread on
   // its terminal, where its approval is typed.
   await openSessionTab(machine, sessionId, projectId, text('view') === 'terminal');
@@ -138,6 +152,11 @@ the phone has its chat link to the computer it takes the CLI's same steps itself
 with its own device token (a paired phone types without asking; one still on the token file gets
 the pairing card where it waits, `machines/sshPairing.ts`). A computer the link can't reach keeps
 the CLI. Keep the steps in step with server/src/ghostex_cli/run_in_terminal.rs.
+CDXC:Terminal 2026-12-28 DECISION:
+User (Q3251, "Commands panel and half-typed text"): the command gets a clean line, here as on the
+desktop: half-typed text stays on the screen above it to read, and the command runs alone. The
+computer decides whether a terminal waits at its prompt (`atPrompt`, `atPromptOnly`); one that is
+too old to say so gets the Ctrl-U it always got.
 */
 const RUN_IN_TERMINAL_TIMEOUT_MS = 20_000;
 
@@ -156,6 +175,28 @@ function field(record: unknown, key: string): string {
   if (typeof record !== 'object' || record === null) return '';
   const value = (record as Record<string, unknown>)[key];
   return typeof value === 'string' ? value : '';
+}
+
+/** Types `text` at a terminal's empty prompt. False when something runs in it, and nothing was typed. */
+async function typeAtFreePrompt(
+  machine: MachineConnectionTarget,
+  ids: { projectId: string; sessionId: string },
+  command: string,
+  paste: boolean,
+): Promise<boolean> {
+  const read = await linkCall(machine, 'readSessionText', { ...ids, withPrompt: true }).catch(() => null);
+  if (read === null || read.atPrompt === false) return false;
+  if (read.atPrompt !== true) {
+    await linkCall(machine, 'sendSessionText', { ...ids, text: `\u0015${command}` });
+    if (!paste) await linkCall(machine, 'sendSessionEnter', ids);
+    return true;
+  }
+  // In one step with a last look on the computer, which also drops what stands at the prompt.
+  const typed = { ...ids, text: paste ? command : `${command}\r`, atPromptOnly: true };
+  const answer = await sessionChatRpc(machine, 'sendSessionText', typed, RUN_IN_TERMINAL_TIMEOUT_MS);
+  if (answer.error === null) return true;
+  if (answer.error.code === 'terminalBusy') return false;
+  throw new Error(answer.error.message);
 }
 
 /** A terminal's title: the command's first line, cut to what a sidebar row shows. */
@@ -177,8 +218,8 @@ async function runInTerminalOverLink(
   if (paste && /[\u0000-\u001f\u007f]/u.test(command)) {
     throw new Error('Paste types one line; this command holds a line break or another control character.');
   }
-  // The project's Commands panel terminal that is running, a plain one (not an Action's) and not
-  // busy, the most recently used first. Only this project's rows, without the bulky texts this never
+  // The project's Commands panel terminals that are running, plain ones (not an Action's) and not
+  // known to be busy, the most recently used first. Only this project's rows, without the bulky texts this never
   // reads (`slim`, gxserver's route_http/slim_payloads.rs); an older gxserver ignores `slim` and
   // sends full rows, which read the same.
   const listed = await linkCall(machine, 'listSessions', { includeStopped: false, projectId, slim: true });
@@ -196,13 +237,11 @@ async function runInTerminalOverLink(
           'activity',
         ) !== 'working',
     )
-    .sort((a, b) => field(b, 'updatedAt').localeCompare(field(a, 'updatedAt')))[0];
-  const idleId = field(idle, 'sessionId');
-  if (idleId.length > 0) {
-    // Ctrl-U first: the prompt may hold half-typed text the command would be appended to.
-    await linkCall(machine, 'sendSessionText', { projectId, sessionId: idleId, text: `\u0015${command}` });
-    if (!paste) await linkCall(machine, 'sendSessionEnter', { projectId, sessionId: idleId });
-    return idleId;
+    .sort((a, b) => field(b, 'updatedAt').localeCompare(field(a, 'updatedAt')));
+  for (const session of idle) {
+    const idleId = field(session, 'sessionId');
+    if (idleId.length === 0) continue;
+    if (await typeAtFreePrompt(machine, { projectId, sessionId: idleId }, command, paste)) return idleId;
   }
   // No idle panel terminal: a new plain terminal in the chat session's own folder. Only this chat's
   // row is asked for (`onlySessions`, `slim`); an older gxserver sends the whole snapshot, searched
