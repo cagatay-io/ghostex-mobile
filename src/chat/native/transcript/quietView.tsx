@@ -15,7 +15,7 @@
  */
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import type { Json, ProjectedMessage, QuietAnswers, QuietStretch, TranscriptItem } from '../../rust/document';
 import { QuestionExchangeCards } from '../cards';
@@ -29,7 +29,8 @@ import { PlanCards } from './PlanCard';
 import { WorkflowCards } from './WorkflowCard';
 import { foldPart, keptParts, lineCards, type QuietLines } from './quietLines';
 import { QuietTurnContext } from './quietTurn';
-import { QuietLine, QuietStatusMark, type QuietSegment } from './quietWork';
+import { QuietLine, QuietStatusMark, quietDim, type QuietSegment } from './quietWork';
+import { SINGLE_LINE_CARD } from './singleLineCard';
 import { RAIL_ROW_GAP, useRowGap } from './messageSpacing';
 import { AnswersUnderQuietLine } from './PageAnswersCard';
 import { FoldInside, useDisclosure } from './state';
@@ -240,6 +241,7 @@ function KeptTail({ item, tail }: { item: TranscriptItem; tail: NonNullable<Quie
  * desktop does the same (`quiet_view.rs`).
  */
 function StretchLine({ line, open, onPress }: { line: QuietStretch; open: boolean; onPress(): void }) {
+  const { theme } = useTranscriptEnv();
   const time = line.time ?? '';
   // An open line drops its counts: its rows show them (gx-chat-core quiet_view.rs, 2026-11-13).
   const shown = open && (line.openText ?? '').length > 0 ? (line.openText as string) : line.text;
@@ -250,6 +252,9 @@ function StretchLine({ line, open, onPress }: { line: QuietStretch; open: boolea
   const text = elapsed === null ? shown : `${shown} · ${elapsed}`;
   const segments: QuietSegment[] = [{ text }];
   if (time.length > 0) segments.push({ text: ` ${time}` });
+  // The running turn's calls so far, at the column's right end: the words are cut before them
+  // (gx-chat-core `running_words`, CDXC:SessionChat 2026-12-28).
+  const calls = open ? '' : (line.calls ?? '');
   return (
     <QuietLine
       icons={(tone) =>
@@ -263,6 +268,9 @@ function StretchLine({ line, open, onPress }: { line: QuietStretch; open: boolea
       open={open}
       expandable={line.empty !== true}
       onPress={onPress}
+      trailing={
+        calls.length > 0 ? <Text style={[styles.calls, { color: quietDim(theme) }]}>{calls}</Text> : undefined
+      }
     />
   );
 }
@@ -332,6 +340,14 @@ function AnswersLine({ card, children }: { card: QuietAnswers; children: ReactNo
 }
 
 const styles = chatTextSheet({
+  calls: {
+    marginLeft: 'auto',
+    paddingLeft: 10,
+    flexShrink: 0,
+    alignSelf: 'center',
+    fontSize: SINGLE_LINE_CARD.pill.textSize,
+    lineHeight: SINGLE_LINE_CARD.pill.lineHeight,
+  },
   column: { minWidth: 0 },
   openPage: { width: 22, height: 22, borderRadius: 5, alignItems: 'center', justifyContent: 'center', marginLeft: 2 },
 });
