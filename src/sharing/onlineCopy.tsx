@@ -70,11 +70,15 @@ export function onlineCopyNote(online: OnlineCopy): { text: string; wrong: boole
   return null;
 }
 
-function accountText(account: OnlineAccount): string {
+const ONCE_ONLINE =
+  ' Answers sent while your computer is off wait in the visitor’s browser. Stopping takes the page offline within about ten minutes, but someone who had the link may still get at the old copy.';
+
+function accountText(account: OnlineAccount, on: boolean): string {
   if (!account.available) return account.reason ?? 'Needs GitHub on your computer.';
-  return account.first
+  const where = account.first
     ? `It opens while your computer is off. Makes the public repository ${account.repository} on GitHub. The page in it is locked: only your link opens it.`
     : `It opens while your computer is off. It goes in your public repository ${account.repository}, locked: only your link opens it.`;
+  return on ? where + ONCE_ONLINE : where;
 }
 
 export function KeepOnlineRow({
@@ -91,7 +95,7 @@ export function KeepOnlineRow({
   style: StyleProp<ViewStyle>;
 }) {
   const appearance = useAppearance();
-  const detail = useWasmMaskedText(accountText(account));
+  const detail = useWasmMaskedText(accountText(account, value));
   const off = disabled || !account.available;
   return (
     <SwitchRow label="Keep a copy online" value={value} onValueChange={onValueChange} disabled={off} style={style}>

@@ -220,7 +220,7 @@ export function ShareLinkSheet({
   const leaving = state?.copiesLeaving;
   const privacyNote =
     target.kind === 'page'
-      ? online !== undefined || (activeShare === null && keepsOnline)
+      ? online !== undefined
         ? 'Anyone with the link can view this Live page, also while your computer is off. Answers arrive in this chat, labeled with their name; while your computer is off they wait in the visitor’s browser. Stopping takes the page offline within about ten minutes, but someone who had the link may still get at the old copy.'
         : 'Anyone with the link can view this Live page and answer its questions. Outside answers arrive in this chat labeled with their name.'
       : `Anyone with the link can reach localhost:${target.port} while Ghostex is open on this computer.`;
