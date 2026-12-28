@@ -896,7 +896,10 @@ export function AccountsBody({
                   </View>
                   {remove ? (
                     <View style={styles.card}>
-                      <Text style={styles.strong}>Remove {selectedName} from Ghostex?</Text>
+                      {/* With several computers the question says which one (CDXC:Settings 2026-12-24 in settings/settingsComputer.ts). */}
+                      <Text style={styles.strong}>
+                        Remove {selectedName} from {canPick ? computer : 'Ghostex'}?
+                      </Text>
                       <Text style={styles.paragraph}>
                         {selected.usageOnly
                           ? `This deletes its saved sign-in from ${computer}. You can add it again later.`
