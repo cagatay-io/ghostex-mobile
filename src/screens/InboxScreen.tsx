@@ -24,7 +24,7 @@ import { inboxAnswerSignsIn } from '../accounts/relayedSignIn';
 import { useWasmMaskedTexts } from '../broadcast/wasmMask';
 import { useAnswerGuard } from '../chat/native/cards/AnswerGuard';
 import { useScreenGlassFills } from '../chat/native/transcript/glassFills';
-import { answeredColor } from '../chat/native/cards/askCard';
+import { answeredColor, RecommendedStar } from '../chat/native/cards/askCard';
 import { Glyph, type GlyphName } from '../chat/native/cards/icons';
 import { PageAnswersWaitingNotices } from '../chat/native/cards/PageAnswersWaiting';
 import { useWaitingPages } from '../chat/native/cards/pageAnswers';
@@ -467,7 +467,7 @@ export default function InboxScreen({ navigation }: Props) {
       label: string,
       run: () => void,
       icon: GlyphName | null = null,
-      more: { suffix?: string } = {},
+      more: Pick<Extract<ContextMenuItem, { kind: 'item' }>, 'trailingIcon' | 'trailingIconLabel'> = {},
     ): ContextMenuItem => {
       const onPress = (): void => {
         setMenu(null);
@@ -548,7 +548,9 @@ export default function InboxScreen({ navigation }: Props) {
               if (answer.opensChat === true) openInboxChat(project, item);
             },
             null,
-            answer.recommended === true ? { suffix: InboxCopy.recommended } : {},
+            answer.recommended === true
+              ? { trailingIcon: <RecommendedStar />, trailingIconLabel: InboxCopy.recommended }
+              : {},
           ),
         );
         // What an approval's answer covers, so it is never picked by its name alone.

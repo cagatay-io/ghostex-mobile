@@ -31,10 +31,11 @@ import type {
 } from '../../contract/grouping';
 import type { GhostexAgentLauncher, GhostexMobileSummary } from '../../contract/mobileSummary';
 import { SessionsPageCopy } from '../../copy/sessionsPage';
+import { t } from '../../i18n';
 import { machineDisplayLabel, useMachinesStore } from '../../machines/store';
 import SessionTile from '../../screens/wall/SessionTile';
 import WallTileRow from '../../screens/wall/WallTileRow';
-import { useSettingsStore } from '../../settings/store';
+import { useSettingsStore, useWordsInUse } from '../../settings/store';
 import { colorWithOpacity } from '../../theme/palette';
 import type { SidebarAppearance } from '../../theme/sidebarAppearance';
 import { NoticeCard } from '../common/NoticeCard';
@@ -138,6 +139,7 @@ export function useProjectList(input: ProjectListInput): {
   renderItem: (info: { item: ProjectListRow }) => ReactElement | null;
 } {
   const { blocks, openMachineId, oneTitle, tileColumns, selectedSessionKey, appearance, voiceCallSessionKey } = input;
+  const words = useWordsInUse();
   const data = useMemo(
     () =>
       projectListRows(blocks, {
@@ -277,8 +279,8 @@ export function useProjectList(input: ProjectListInput): {
         </View>
       );
     },
-    // `data` too: a header's own words come from it, and the list draws a row again only when this changes.
-    [appearance, chat, oneTitle, selectedSessionKey, voiceCallSessionKey],
+    // The list draws a row again only when its data or this changes: `words` is the language the rows speak.
+    [appearance, chat, oneTitle, selectedSessionKey, voiceCallSessionKey, words],
   );
   return { data, keyExtractor, renderItem };
 }
@@ -564,12 +566,13 @@ function Heading({
 }) {
   const { item, machineId } = row;
   const ink = useSidebarInk();
-  const { collapsed, status, label } = item;
+  const { collapsed, status } = item;
+  const label = t(item.label);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ expanded: !collapsed }}
-      accessibilityLabel={collapsed ? `${label} section, ${status.count}` : `${label} section`}
+      accessibilityLabel={collapsed ? `${label}, ${status.count}` : label}
       onPress={() => actions.toggleSessionKind(machineId, item)}
       onLongPress={
         item.section !== 'parked'
