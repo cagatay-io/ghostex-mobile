@@ -441,7 +441,13 @@ function applySnapshot(machineId: string, snapshot: FeedSnapshot): void {
   const rows = overlayOptimisticRows(machineId, told);
   setFeed(machineId, { status: 'ready', rows });
   announcedEvents.retainFeed(machineId, rows);
-  notePageAnswers(machineId, snapshot.pageAnswers, closePageAnswers);
+  notePageAnswers(machineId, tellsPageAnswers() ? snapshot.pageAnswers : [], closePageAnswers);
+}
+
+/** The notice about a visitor's answers follows the person's choice for questions, as a Ping does. */
+function tellsPageAnswers(): boolean {
+  const settings = useSettingsStore.getState().settings.notifications;
+  return settings.enabled && alertChoiceFor('question', settings) !== 'off';
 }
 
 /** The notice about new answers to these shared pages was opened or closed on this phone. */
