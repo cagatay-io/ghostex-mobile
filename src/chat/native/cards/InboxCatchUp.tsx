@@ -161,11 +161,14 @@ export function CatchUpSheet({ value, chat }: { value: JsonRecord | null; chat: 
   // An open page hands over what was typed and not saved yet before a button takes it away.
   const leaving = useRef<(() => Promise<void>) | null>(null);
   const dispatch: Dispatch = (action) => {
-    // The sender's chat opens in place of Catch up.
-    if (str(action, 'type') === 'openCoordinatorThread' && close !== null) send(close as never);
+    const go = () => {
+      // The sender's chat opens in place of Catch up, which takes an open page away: only after its words are kept.
+      if (str(action, 'type') === 'openCoordinatorThread' && close !== null) send(close as never);
+      send(action);
+    };
     const leave = leaving.current;
-    if (leave === null) send(action);
-    else void leave().finally(() => send(action));
+    if (leave === null) go();
+    else void leave().finally(go);
   };
   const phase = str(value, 'phase');
   const visible = value !== null && phase.length > 0;
