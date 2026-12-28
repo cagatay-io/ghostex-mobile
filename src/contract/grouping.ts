@@ -145,12 +145,18 @@ export type ProjectHeaderItem = {
    * closing would leave the project in the list the user is looking at.
    */
   closeTarget?: ActionTarget;
+  /** In the one list of every computer: every copy of the project, which Mute mutes together. */
+  everyCopy?: ActionTarget[];
   /** In the one list of every computer: the computers whose copies the entry holds, when more than one. */
   machineIds?: string[];
+  /** In the one list of every computer: the computers its chats run on; absent without chats. */
+  chatsOn?: string[];
   /** The home project: its header is Ghostex AI's row (components/sessions/ChiefRow.tsx). */
   isHome?: boolean;
   /** The No project project: the message icon, a Chats heading, a New Chat row and a menu of New Chat alone. */
   isNoProject?: boolean;
+  /** Muted, by itself or with its Space: dimmed, with a crossed bell. */
+  muted?: boolean;
   /** The computer's Chief, on the home project's header; `null` before its first open. */
   chief?: GhostexSession | null;
   /** Legacy per-session groupId carried for sparse payloads. */
@@ -755,6 +761,7 @@ export function countTileStatus(
 ): TileStatusCounts {
   const counts = { ...NO_TILE_STATUS };
   for (const session of sessions) {
+    if (session.muted) continue;
     // A worker counts only its red dot while it waits on the user alone (gx-core `SessionRow::counted_tile_status`,
     // CDXC:Coordinators 2026-12-04 in coordinatorTree.ts `isWorker`).
     if (isWorker(session)) {
@@ -844,6 +851,7 @@ export function countSessions(
     awakeCount: 0,
   };
   for (const session of sessions) {
+    if (session.muted) continue;
     const status = displayStatus(session);
     if (isWorker(session)) {
       // A worker adds only its red dot (gx-core `SessionRow::counted_needs_you`, coordinatorTree.ts `isWorker`).
@@ -906,6 +914,7 @@ export function countSectionSessions(
     sessionIds: sessions.map((session) => session.sessionId),
   };
   for (const session of sessions) {
+    if (session.muted) continue;
     // A worker adds only its red dot (gx-core `SessionRow::counted_needs_you`, coordinatorTree.ts `isWorker`).
     if (isWorker(session)) {
       if (needsUserOnly(session)) counts.approvalCount++;
@@ -1443,6 +1452,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
       projectId,
       isHome: project?.isHome === true,
       isNoProject: project?.isNoProject === true,
+      muted: project?.muted === true || project?.mutedBySpace === true,
       chief: project?.isHome === true ? (summary.sessions.find((session) => session.isChief) ?? null) : undefined,
       legacyGroupId,
       title: projectTitle,

@@ -65,7 +65,7 @@ const SETTINGS_STORAGE_KEY = 'settings.v1';
 /** This phone's own Quiet View (gx-chat-core `QuietViewSettings`), whose `calm` is Settings › Chat's Calm Quiet View. */
 export type PhoneQuietView = { coordinators: boolean; chats: boolean; expandLast: boolean; calm: boolean };
 
-export const DEFAULT_QUIET_VIEW: PhoneQuietView = { coordinators: true, chats: true, expandLast: true, calm: false };
+export const DEFAULT_QUIET_VIEW: PhoneQuietView = { coordinators: true, chats: true, expandLast: false, calm: false };
 
 function sanitizePhoneQuietView(value: unknown): PhoneQuietView | null {
   if (value === null || typeof value !== 'object') return null;
@@ -75,7 +75,8 @@ function sanitizePhoneQuietView(value: unknown): PhoneQuietView | null {
   return {
     coordinators: flag('coordinators', DEFAULT_QUIET_VIEW.coordinators),
     chats: flag('chats', DEFAULT_QUIET_VIEW.chats),
-    expandLast: flag('expandLast', DEFAULT_QUIET_VIEW.expandLast),
+    // The phone has no switch for it: a saved `true` is the default it had until 2026-12-28.
+    expandLast: DEFAULT_QUIET_VIEW.expandLast,
     calm: flag('calm', DEFAULT_QUIET_VIEW.calm),
   };
 }

@@ -66,23 +66,33 @@ export function sessionTitle(machineId: string, sessionId: string): string {
   return title.length > 0 ? title : SessionCopy.fallbackTitle;
 }
 
-/** Opens (or re-selects) a session's tab, which puts that session's chat on screen. */
+/**
+ * Opens (or re-selects) a session's tab, which puts that session's chat on screen. `wanted` false by the time the tab
+ * is there: it opens without coming to the front.
+ */
 export async function openSessionTab(
   machine: MachineConnectionTarget,
   sessionId: string,
   projectId: string,
   terminal = false,
+  wanted: () => boolean = () => true,
 ): Promise<void> {
   const record = machineRecordFor(machine.id);
   if (record !== null) await useInventoryStore.getState().refreshMachine(record);
   const title = sessionRecord(machine.id, sessionId)?.displayTitle;
-  const sessionKey = await useTerminalStore.getState().attachSession(machine, {
-    sessionId,
-    projectId,
-    ...(title !== undefined && title.length > 0 ? { title } : {}),
-  });
+  const inFront = wanted();
+  const sessionKey = await useTerminalStore.getState().attachSession(
+    machine,
+    {
+      sessionId,
+      projectId,
+      ...(title !== undefined && title.length > 0 ? { title } : {}),
+    },
+    { select: inFront },
+  );
   if (terminal) saveTerminalView(sessionKey);
-  useTerminalStore.getState().selectTab(sessionKey);
+  const { selectedSessionKey, selectTab } = useTerminalStore.getState();
+  if (selectedSessionKey === sessionKey || wanted()) selectTab(sessionKey);
 }
 
 /**
@@ -128,6 +138,7 @@ export function takeChatVisit(machineId: string, projectId: string, sessionId: s
 export async function openForkBranch(
   machine: MachineConnectionTarget,
   params: unknown,
+  wanted?: () => boolean,
   from?: { projectId: string; sessionId: string },
 ): Promise<void> {
   const fields = (typeof params === 'object' && params !== null ? params : {}) as Record<string, unknown>;
@@ -148,7 +159,7 @@ export async function openForkBranch(
   if (visit.at !== null || visit.back !== null) visits.set(visitKey(machine.id, projectId, sessionId), visit);
   // A relayed card's Open terminal (`view: 'terminal'`, gx-chat-core extras/relayed_approvals.rs) opens the thread on
   // its terminal, where its approval is typed.
-  await openSessionTab(machine, sessionId, projectId, text('view') === 'terminal');
+  await openSessionTab(machine, sessionId, projectId, text('view') === 'terminal', wanted);
 }
 
 /**
