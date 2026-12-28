@@ -155,7 +155,7 @@ export function WherePill({
           {pill.project}
         </Text>
       ) : null}
-      {pill.mainHub === true && ghostexAiComputers().length > 0 ? (
+      {pill.mainHub === true && pill.movable !== true && ghostexAiComputers().length > 0 ? (
         <>
           {look !== null ? (
             <ComputerIconGlyph look={look} size={14} color={P.cardMuted} />
@@ -351,7 +351,8 @@ export function WhereSheet({
     [movable, open, chat?.machineId, chat?.projectId], // eslint-disable-line react-hooks/exhaustive-deps
   );
   // A Ghostex AI chat's sheet starts with every computer's Ghostex AI.
-  const ghostexAi = useMemo(() => (open && pill?.mainHub === true ? ghostexAiComputers() : []), [open, pill?.mainHub]);
+  const switches = open && !movable && pill?.mainHub === true;
+  const ghostexAi = useMemo(() => (switches ? ghostexAiComputers() : []), [switches]);
   const elsewhere = computers !== null && computers.machines.length > 1;
   const move = (machine: UnifiedChoiceMachine | undefined, projectId: string, project: string) => {
     onClose();
