@@ -261,7 +261,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "chatUnsend": {
     "title": "Unsend",
-    "subtitle": "Every message you send waits a few seconds before the agent gets it, so you can unsend it. Press Esc or Ctrl+Z (Cmd+Z on a Mac), or the arrow beside the message, to get it back in the chat box. Answers from your Inbox, Catch up and Live pages wait too, with an Undo button. A question you answer in its own chat goes right away. Your phone follows this switch.",
+    "subtitle": "Every message you send waits a few seconds before the agent gets it, so you can unsend it. Press Esc or Ctrl+Z (Cmd+Z on a Mac), or the arrow beside the message, to get it back in the chat box. Answers from your Inbox, Catch up and Live pages wait too, with an Undo button, and 5 seconds also when this is off. A question you answer in its own chat goes right away. Your phone follows this switch.",
     "options": [],
     "keywords": [
       "undo",
@@ -533,7 +533,9 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "title": "Custom dark mode tint",
     "subtitle": "The custom dark mode colour, chosen in the colour picker the + square opens.",
     "options": [],
-    "keywords": []
+    "keywords": [
+      "interface"
+    ]
   },
   "darkThemePreset": {
     "title": "Dark mode colour",
@@ -574,7 +576,9 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "Custom",
       "custom"
     ],
-    "keywords": []
+    "keywords": [
+      "interface"
+    ]
   },
   "defaultAgentId": {
     "title": "Default agent",
@@ -758,7 +762,9 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "Custom",
       "custom"
     ],
-    "keywords": []
+    "keywords": [
+      "interface"
+    ]
   },
   "macPermissionComputerUse": {
     "title": "Computer Use",
@@ -1083,7 +1089,10 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "title": "Show thinking in grey",
     "subtitle": "Show the agent's thinking in grey, so it reads apart from the agent's replies.",
     "options": [],
-    "keywords": []
+    "keywords": [
+      "text & fonts",
+      "text and fonts"
+    ]
   },
   "sessionChatTheme": {
     "title": "Chat theme",
@@ -1098,7 +1107,9 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "Dark",
       "dark"
     ],
-    "keywords": []
+    "keywords": [
+      "interface"
+    ]
   },
   "sessionChatTranscriptWidthPercent": {
     "title": "Transcript width",
@@ -1240,7 +1251,9 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "Auto",
       "system"
     ],
-    "keywords": []
+    "keywords": [
+      "interface"
+    ]
   },
   "sidebarView": {
     "title": "Sidebar",
@@ -1325,7 +1338,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "terminalFontSize": {
     "title": "Terminal font size",
-    "subtitle": "The terminal text size in points. It follows Interface > Size & Zoom > Scale until you change it here, which turns on Scale areas separately and leaves the sidebar, chat and Files at the size they have. Cmd+= and Cmd+- in a terminal change it for that terminal only until it restarts. Default: 13.",
+    "subtitle": "The terminal text size in points. It follows General > Scale until you change it here, which turns on Scale areas separately and leaves the sidebar, chat and Files at the size they have. Cmd+= and Cmd+- in a terminal change it for that terminal only until it restarts. Default: 13.",
     "options": [],
     "keywords": []
   },
@@ -2379,13 +2392,17 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "title": "Sidebar colourfulness",
     "subtitle": "How much of the theme colour shows in the sidebar, from Subtle (deeper, nearly neutral) through Vivid (lighter, more colourful) to Full, which shows the colour you picked itself. Colourfulness sets the sidebar and work area together, and how deep a custom colour is.",
     "options": [],
-    "keywords": []
+    "keywords": [
+      "interface"
+    ]
   },
   "themeWorkAreaContrast": {
     "title": "Work area colourfulness",
     "subtitle": "How much of the theme colour shows in the work area (chat, terminals and views), from Subtle to Full. Colourfulness sets the sidebar and work area together.",
     "options": [],
-    "keywords": []
+    "keywords": [
+      "interface"
+    ]
   },
   "unifiedGroupByProject": {
     "title": "Group by project",
@@ -2519,7 +2536,9 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "title": "Art dimming",
     "subtitle": "How much the artwork is darkened, in percent, so text over it stays easy to read.",
     "options": [],
-    "keywords": []
+    "keywords": [
+      "interface"
+    ]
   },
   "workspaceBackgroundColor": {
     "title": "Terminal background color",
