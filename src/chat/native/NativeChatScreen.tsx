@@ -88,6 +88,8 @@ import { PillMenuSheet } from './cards/ChatPills';
 import { SessionDetailsSheet } from './cards/SessionDetailsSheet';
 import { readExportedPage, shareExportedPage } from './cards/pageExport';
 import { openNamedSession, showNamedProject, usePageLinks } from './cards/pageLinks';
+import { undoPage } from './cards/pageAnswers';
+import { onPageReopened } from './cards/pageReopen';
 import { keepReplyDraft, SESSION_REPLY_ROW } from './cards/replyDrafts';
 import { PageAnswersWaiting } from './cards/PageAnswersWaiting';
 import { ConnectionLostNotice, SpinnerNotice, useConnectionLostNoticeShown } from './cards/ConnectionLostNotice';
@@ -112,6 +114,7 @@ import { PrivatePasteProvider } from './cards/SecretRequestCard';
 import { NativeComposer } from './composer';
 import type { UserAction } from '../rust/actions';
 import { ChatMoveStopped, chatMoveRequest, moveChat } from './chatMove';
+import { keepChatMove, takeChatMove } from './movedChats';
 import { ExportSheet } from './composer/ExportSheet';
 import { HandoffSheet, type HandoffRequest } from './composer/HandoffSheet';
 import { ChiefAgentChange, type ChiefAgentPick } from './ChiefAgentChange';
@@ -125,6 +128,7 @@ import {
   runCommandInTerminal,
   takeComposerInsert,
   takeLaunchDraft,
+  takeChatMoment,
   takeSessionChatSearch,
 } from './sessionShell';
 import {
@@ -288,11 +292,18 @@ export default function NativeChatScreen({
     openChiefAgentChange,
     setPage,
     setGbotSettings,
+    parked,
   );
   // A chat extension's answer that changed the draft raises its Undo toast once (gx-chat-core `chatExtensionUndo`).
   useChatExtensionUndo(chat, document?.chatExtensionUndo ?? null, showUndo);
   const openPageLink = usePageLinks(machine, projectId, setPage, show);
   const closePage = useCallback(() => setPage(null), [setPage]);
+  // Undo on what this chat's page sent opens it again (`cards/pageReopen.ts`).
+  const inView = visible && !parked && screenFocused;
+  useEffect(
+    () => (inView ? onPageReopened(machine.id, sessionId, setPage) : undefined),
+    [inView, machine.id, sessionId, setPage],
+  );
   const starredPages = document?.starredPages;
   /** What Catch up's own page needs (`CatchUpPageCard.tsx`). */
   const pageHost = useMemo(
@@ -742,6 +753,12 @@ export default function NativeChatScreen({
     if (pending === null) return;
     const { query, messageId } = pending;
     chat.dispatch({ type: 'searchOpen', query, ...(messageId.length > 0 ? { messageId } : {}) });
+  }, [chat, machine.id, projectId, screenFocused, sessionId, visible]);
+  // Open chat on a card in Recent: to the moment it was asked, once this chat is shown.
+  useEffect(() => {
+    if (!visible || !screenFocused || chat.state === null) return;
+    const at = takeChatMoment(machine.id, projectId, sessionId);
+    if (at !== null) chat.dispatch({ type: 'sentHistoryJump', messageId: '', timestamp: at });
   }, [chat, machine.id, projectId, screenFocused, sessionId, visible]);
   const handledNote = useRef(openSessionNoteRequestId);
   useEffect(() => {
@@ -1374,14 +1391,18 @@ function useChatViewRequests(
   onChangeChiefAgent: (pick: ChiefAgentPick) => void,
   onOpenPage: (page: ComputerAddress) => void,
   onOpenGbotSettings: (settings: { botId: string; tab?: GbotSettingsTab }) => void,
+  parked: boolean,
 ): {
   toast: Toast;
   show: (message: string, error: boolean, title?: string) => void;
-  showUndo: (message: string, durationMs: number, undo: () => void, detail?: string) => void;
+  showUndo: (message: string, durationMs: number, undo: () => void, detail?: string, key?: string) => void;
 } {
   const machineId = machine.id;
   const openMachineLink = useOpenMachineLink();
   const handoffs = useRef(0);
+  // Read when a request comes in.
+  const isParked = useRef(parked);
+  isParked.current = parked;
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [toast, setToast] = useState<Toast>(null);
   const counter = useRef(0);
@@ -1400,7 +1421,7 @@ function useChatViewRequests(
     });
   }, []);
   // The Inbox's Undo toast (WorkCards.tsx `onUndoToast`): what was marked, with Undo, and what stayed (`detail`).
-  const showUndo = useCallback((message: string, durationMs: number, undo: () => void, detail = '') => {
+  const showUndo = useCallback((message: string, durationMs: number, undo: () => void, detail = '', key?: string) => {
     counter.current += 1;
     setToast({
       id: counter.current,
@@ -1408,8 +1429,57 @@ function useChatViewRequests(
       error: false,
       durationMs,
       action: { label: 'Undo', onPress: undo },
+      key,
     });
   }, []);
+  // A Cloud Box start finished: its chat now runs on the box (`cloudbox:<boxId>`) and opens there.
+  const openOnItsBox = useCallback(
+    async (params: unknown): Promise<boolean> => {
+      const opened = params as { machineId: string; projectId?: unknown; sessionId?: unknown };
+      // The draft's own title (its first message) until the box's session reports its own.
+      const draftTitle =
+        useInventoryStore
+          .getState()
+          .inventoriesByMachineId[machineId]?.summary?.sessions.find((session) => session.sessionId === sessionId)
+          ?.title ?? 'Cloud Box';
+      const done = await openStartedBoxChat(
+        machineId,
+        opened.machineId,
+        typeof opened.sessionId === 'string' ? opened.sessionId : '',
+        typeof opened.projectId === 'string' ? opened.projectId : '',
+        draftTitle,
+        (target) => navigation.navigate('Terminal', target),
+      );
+      if (!done) show('The chat now runs on its cloud box. Open it from your chat list.', false, 'Cloud box ready');
+      return done;
+    },
+    [machineId, navigation, sessionId, show],
+  );
+  // This new chat goes on in the chat its first message started (a worktree, a cloud box). The computer closes the
+  // draft, so its tab goes as soon as the other one is there.
+  const goOnThere = useCallback(
+    (params: unknown): void => {
+      const onBox = typeof (params as { machineId?: unknown }).machineId === 'string';
+      // Opening takes a moment, and someone who left again meanwhile stays where they are.
+      const here = attachSessionKey(machineId, sessionId);
+      const stillHere = (): boolean => useTerminalStore.getState().selectedSessionKey === here;
+      const opening = onBox ? openOnItsBox(params) : openForkBranch(machine, params, stillHere).then(() => true);
+      void opening.then(
+        (done) => (done ? useTerminalStore.getState().closeWarmSessionFor(machineId, sessionId) : undefined),
+        () => {
+          keepChatMove(here, params);
+          show('Open it from your chat list.', true, "Couldn't open that chat");
+        },
+      );
+    },
+    [machine, machineId, openOnItsBox, sessionId, show],
+  );
+  // Back on a new chat that went on elsewhere while another chat was on screen.
+  useEffect(() => {
+    if (parked) return;
+    const params = takeChatMove(attachSessionKey(machineId, sessionId));
+    if (params !== undefined) goOnThere(params);
+  }, [goOnThere, machineId, parked, sessionId]);
   useEffect(
     () =>
       chat.onViewRequest((request: ChatViewRequest) => {
@@ -1471,6 +1541,12 @@ function useChatViewRequests(
               }
               return;
             }
+            // Undo on a page sent from Catch up (gx-chat-core `extras/inbox_catch_up/pages.rs`).
+            if (request.action === 'undoPage') {
+              const { pageId, reopen } = (request.params ?? {}) as { pageId?: unknown; reopen?: unknown };
+              if (typeof pageId === 'string') undoPage(machineId, pageId, reopen === true);
+              return;
+            }
             if (request.action === 'terminalView') onSwitchToTerminal();
             else if (request.action === 'switchToTerminal') onCoreSwitchToTerminal();
             // A page's Export (gx-chat-core `questions/page_export.rs`): shared on the iPhone, saved on Android.
@@ -1510,28 +1586,19 @@ function useChatViewRequests(
               );
             } else if (
               request.action === 'openAgentSession' &&
+              (request.params as { inPlace?: unknown } | null)?.inPlace === true
+            ) {
+              // The first message of this new chat made its worktree while another chat is on screen: that one stays,
+              // and the chat goes on there once the user is back on it. As on the desktop (CDXC:FocusRouting
+              // 2026-12-28 in gx_store/create/asked_from.rs).
+              if (isParked.current) keepChatMove(attachSessionKey(machineId, sessionId), request.params);
+              else goOnThere(request.params);
+              return;
+            } else if (
+              request.action === 'openAgentSession' &&
               typeof (request.params as { machineId?: unknown } | null)?.machineId === 'string'
             ) {
-              // A Cloud Box start finished: its chat now runs on the box (`cloudbox:<boxId>`) and opens there.
-              const opened = request.params as { machineId: string; projectId?: unknown; sessionId?: unknown };
-              // The draft's own title (its first message) until the box's session reports its own.
-              const draftTitle =
-                useInventoryStore
-                  .getState()
-                  .inventoriesByMachineId[machineId]?.summary?.sessions.find(
-                    (session) => session.sessionId === sessionId,
-                  )?.title ?? 'Cloud Box';
-              void openStartedBoxChat(
-                machineId,
-                opened.machineId,
-                typeof opened.sessionId === 'string' ? opened.sessionId : '',
-                typeof opened.projectId === 'string' ? opened.projectId : '',
-                draftTitle,
-                (params) => navigation.navigate('Terminal', params),
-              ).then((done) => {
-                if (!done)
-                  show('The chat now runs on its cloud box. Open it from your chat list.', false, 'Cloud box ready');
-              });
+              void openOnItsBox(request.params);
             } else if (
               request.action === 'openSettingsPage' &&
               pageOf(request.params) === 'agents' &&
@@ -1683,6 +1750,7 @@ function useChatViewRequests(
       }),
     [
       chat.onViewRequest,
+      goOnThere,
       machine,
       machineId,
       navigation,
@@ -1693,6 +1761,7 @@ function useChatViewRequests(
       onCoreSwitchToTerminal,
       onSwitchToTerminal,
       openMachineLink,
+      openOnItsBox,
       projectId,
       sessionId,
       show,

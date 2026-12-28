@@ -20,6 +20,7 @@ import { isSidebarSpaceProject, isUnassignedSidebarSpaceProject, OTHER_SIDEBAR_S
 
 /** The Space row as rendered: the machine's Spaces in order, then Other last. */
 export type SpaceRowItem = {
+  muted?: boolean;
   spaceId: string;
   name: string;
   /** COMMAND_ICONS glyph name. */
@@ -196,6 +197,7 @@ export function spaceRowItems(
     name: space.name,
     icon: space.icon,
     color: space.color,
+    ...(space.muted === true ? { muted: true } : {}),
     ...(space.logo === undefined ? {} : { logo: space.logo }),
     ...(space.logoRef === undefined ? {} : { logoRef: space.logoRef }),
     ...(projectIcons[space.spaceId] === undefined ? {} : { projectIcon: projectIcons[space.spaceId] }),

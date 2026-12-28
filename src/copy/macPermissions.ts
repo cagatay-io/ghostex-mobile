@@ -1,5 +1,5 @@
 /**
- * Settings › macOS Permissions: the rows, states and names of the computer's Settings > macOS Permissions
+ * Settings › Permissions: the rows, states and names of the computer's Settings > System > Permissions
  * (packages/gx-protocol/src/mac_permissions.rs in the Ghostex repo), which this list only shows.
  */
 
@@ -19,7 +19,7 @@ export type MacPermissionId =
 export type MacPermissionGroup = 'screen' | 'voice' | 'files';
 
 export const MacPermissionsCopy = localized({
-  title: 'macOS Permissions',
+  title: 'Permissions',
   pageDetail: 'What macOS lets Ghostex do on each Mac.',
   groups: {
     screen: 'Screen and apps',
@@ -48,7 +48,7 @@ export const MacPermissionsCopy = localized({
     needsRestart: 'Needs restart',
     unknown: "Can't check",
   },
-  allowThere: (name: string) => `To change one, open Settings > macOS Permissions in Ghostex on ${name}.`,
+  allowThere: (name: string) => `To change one, open Settings > System > Permissions in Ghostex on ${name}.`,
   noMac: { title: 'No Mac connected', detail: 'Connect a Mac to see what macOS lets Ghostex do there.' },
   notRead: {
     title: 'Nothing to show yet',

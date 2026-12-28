@@ -2414,10 +2414,16 @@ export const PageAnswersCopy = localized({
     t('Nothing was sent. “{page}” has the same answers as before.').replace('{page}', () => page),
   /** Why the words of a change request are back in the page’s box. */
   youCancelled: 'You cancelled it.',
+  sent: 'Sent',
+  askedForChanges: 'Asked for changes',
+  archived: 'Archived',
+  tooLate: 'Your answer was already sent.',
 } as const);
 
 /** The Inbox of every project: its row on the Sessions screen and the page it opens (`inbox/`). */
 export const InboxCopy = localized({
+  /** Under a command an approval would run: the folder it runs in. */
+  inFolder: 'In {path}',
   title: 'Inbox',
   /** In a finished item's ⋯, and over the links and numbers it shows on the card. */
   forAgents: 'For agents',
@@ -2711,6 +2717,8 @@ export const NotificationsCopy = localized({
       security: 'Check this was you',
       computerLoad: 'Low on space',
     },
+    /** The heading of a row about an account's limit. */
+    limit: 'Limit',
     unread: 'Unread',
     read: 'Read',
     markAllRead: 'Mark all read',
@@ -3241,7 +3249,7 @@ export const AutomationsCopy = localized({
   archive: 'Archive',
   copyValue: (label: string) => `Copy ${label}`,
   updateFailed: 'Could not update automation.',
-  runNowFailed: 'Could not run automation.',
+  cantRunYet: "This automation can't run yet",
   markReadFailed: 'Could not mark run read.',
   archiveFailed: 'Could not archive run.',
   settingsSearchBreadcrumb: 'Menu › More › Automations',

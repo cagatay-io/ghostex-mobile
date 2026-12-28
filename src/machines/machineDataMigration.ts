@@ -9,7 +9,8 @@
  * Rather than teach every store a migration, this rewrites the id wherever it
  * appears, in key names and inside values. Machine ids are random UUIDs, so a
  * textual match cannot hit anything else. Where the kept machine already has
- * its own entry, that entry wins and the dropped machine's copy is discarded.
+ * its own entry, that entry wins and the dropped machine's copy is discarded,
+ * except for a chat's unsent text (`draftOf`).
  *
  * The planner is pure (`bun test` runs it); `migrateMachineData` applies it.
  */
@@ -64,6 +65,25 @@ export type StoragePlan = {
   remove: string[];
 };
 
+const DRAFT_PREFIX = 'ghostex.sessionChat.draft.';
+
+/** A saved draft's unsent text and when it was written. A chat keeps an empty record after a send. */
+function draftOf(raw: string | null | undefined): { unsent: boolean; at: number } {
+  try {
+    const record = JSON.parse(raw ?? '') as { w?: number; v: string };
+    const draft = JSON.parse(record.v) as { text?: string; submitted?: boolean };
+    return { unsent: (draft.text ?? '').trim() !== '' && draft.submitted !== true, at: record.w ?? 0 };
+  } catch {
+    return { unsent: false, at: 0 };
+  }
+}
+
+/** Whether the dropped machine's draft replaces the kept one's: unsent text goes before none, then the later one. */
+function draftReplaces(dropped: string, kept: string | null | undefined): boolean {
+  const [from, to] = [draftOf(dropped), draftOf(kept)];
+  return from.unsent && (!to.unsent || from.at > to.at);
+}
+
 /**
  * What to change in storage given every `[key, value]` row. `skipKeys` are left
  * untouched (the machine list, which the caller writes itself).
@@ -75,7 +95,7 @@ export function planStorageMigration(
 ): StoragePlan {
   const plan: StoragePlan = { set: [], remove: [] };
   if (renames.size === 0) return plan;
-  const existing = new Set(rows.map(([key]) => key));
+  const existing = new Map(rows);
   for (const [key, raw] of rows) {
     if (skipKeys.has(key) || raw === null) continue;
     const nextKey = renameText(key, renames);
@@ -85,7 +105,9 @@ export function planStorageMigration(
       continue;
     }
     plan.remove.push(key);
-    if (!existing.has(nextKey)) plan.set.push([nextKey, nextValue]);
+    if (!existing.has(nextKey) || (nextKey.startsWith(DRAFT_PREFIX) && draftReplaces(raw, existing.get(nextKey)))) {
+      plan.set.push([nextKey, nextValue]);
+    }
   }
   return plan;
 }

@@ -602,7 +602,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     group: 'Messages',
     title: 'Unsend',
     catalog: 'chatUnsend',
-    description: 'Every message you send waits a few seconds, so you can unsend it.',
+    description: 'Every message and answer you send waits a few seconds, so you can take it back.',
     keywords: ['undo', 'undo send', 'take back', 'recall', 'delay'],
   },
   {
@@ -611,7 +611,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     group: 'Messages',
     title: 'Unsend for',
     catalog: 'chatUnsendSeconds',
-    description: 'How many seconds a message waits before the agent gets it, from 1 to 60.',
+    description: 'How many seconds a message or an answer waits before the agent gets it, from 1 to 60.',
     keywords: ['undo send', 'seconds', 'delay'],
   },
   {
@@ -1435,7 +1435,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     keywords: ['close', 'finished', 'done', 'workers', 'threads', 'tidy', 'two hours', 'automatically'],
   },
 
-  // macOS Permissions
+  // Permissions (what macOS allows)
   {
     page: 'macPermissions',
     section: 'settings:macPermissions:list',

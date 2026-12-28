@@ -1,6 +1,6 @@
 /**
  * What macOS lets Ghostex do on a Mac, read from the phone (`/api/macPermissions`, op `status`): the list of the
- * Mac's Settings > macOS Permissions, to look at only.
+ * Mac's Settings > System > Permissions, to look at only.
  *
  * CDXC:MacPermissions 2026-12-24 DECISION: The user picked the page's design on the design page (Q2563 to Q2567), which
  * said "the phone shows the same list for each Mac, read-only": macOS takes a permission only at the Mac itself.
@@ -88,7 +88,7 @@ function probeMacs(machines: MachineRecord[]): void {
   }
 }
 
-/** Whether Settings lists macOS Permissions: some connected computer is a Mac with a list. */
+/** Whether Settings lists Permissions (what macOS allows): some connected computer is a Mac with a list. */
 export function useMacPermissionsListed(): boolean {
   const all = useMachinesStore((state) => state.machines);
   const probes = useMacProbe((state) => state.probes);
