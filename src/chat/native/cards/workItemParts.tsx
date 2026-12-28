@@ -473,7 +473,7 @@ function ChoiceWords({ answer }: { answer: JsonRecord }) {
     <View style={styles.choiceWords}>
       <View style={styles.choiceName}>
         <Text style={styles.choiceText}>{str(answer, 'label')}</Text>
-        {isTrue(answer, 'recommended') ? <RecommendedStar /> : null}
+        {isTrue(answer, 'recommended') ? <RecommendedStar color={P.foreground} /> : null}
       </View>
       {description.length > 0 ? (
         <Text style={[styles.choiceDescription, { color: P.cardMuted }]}>{description}</Text>
@@ -997,7 +997,7 @@ export function WorkAnswerLine({
     const trailing =
       recommended || description.length > 0 ? (
         <>
-          {recommended ? <RecommendedStar /> : null}
+          {recommended ? <RecommendedStar color={P.foreground} /> : null}
           {description.length > 0 ? (
             <AnswerInfo
               label={label}
