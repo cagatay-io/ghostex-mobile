@@ -795,7 +795,7 @@ export default function SessionsScreen({ navigation }: Props) {
     let built: DrawerBlock[] | null = null;
     return (): DrawerBlock[] =>
       (built ??= buildDrawerList({
-        // Active projects moves on its own clock too (a project's 8 hours running out).
+        // Active projects moves on its own clock too (a project's hours running out).
         nowMs: unifiedShown ? Date.now() : Math.max(sessionListNowMs, spaceCountsNowMs),
         selectedSessionKey,
         machines,
