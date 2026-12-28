@@ -153,8 +153,8 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     page: 'theme',
     section: 'settings:theme:gallery',
     title: 'Themes',
-    description: 'Default, Moonwater, Polar, Glasshouse, Red Earth, Deep Current, Night Garden, Nocturne Canyon, Firefly Forest, Ember Forge, Synthwave, Inkstone, and Orchid Dusk.',
-    keywords: ['interface', 'art', 'polar', 'polar night', 'moonwater', 'glasshouse', 'synthwave', 'firefly', 'ember', 'inkstone', 'orchid', 'looks', 'your themes', 'saved themes', 'save this look', 'community themes'],
+    description: 'Default, Orchid Dusk, Moss Garden, Moonwater, Polar, Glasshouse, Red Earth, Deep Current, Night Garden, Nocturne Canyon, Firefly Forest, Ember Forge, Synthwave, and Inkstone.',
+    keywords: ['interface', 'art', 'moss garden', 'polar', 'polar night', 'moonwater', 'glasshouse', 'synthwave', 'firefly', 'ember', 'inkstone', 'orchid', 'looks', 'your themes', 'saved themes', 'save this look', 'community themes'],
   },
   {
     page: 'theme',
