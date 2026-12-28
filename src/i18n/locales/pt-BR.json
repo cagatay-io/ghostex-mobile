@@ -5017,5 +5017,5 @@
  "The link to this sound ended before Ghostex could save it.": "O link deste som expirou antes que o Ghostex pudesse salvá-lo.",
  "The sound couldn't be made.": "Não foi possível criar o som.",
  "This file couldn't be played.": "Não foi possível reproduzir este arquivo.",
- "This sound was moved or deleted.": "Este som foi movido ou excluído."
+ "This sound couldn't be opened. It may have been moved or deleted.": "Não foi possível abrir este som. Ele pode ter sido movido ou excluído."
 }

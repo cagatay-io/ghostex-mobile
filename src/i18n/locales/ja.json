@@ -5018,5 +5018,5 @@
  "The link to this sound ended before Ghostex could save it.": "Ghostex が保存する前に、この音声のリンクの期限が切れました。",
  "The sound couldn't be made.": "音声を作成できませんでした。",
  "This file couldn't be played.": "このファイルを再生できませんでした。",
- "This sound was moved or deleted.": "この音声は移動または削除されました。"
+ "This sound couldn't be opened. It may have been moved or deleted.": "この音声を開けませんでした。移動または削除された可能性があります。"
 }

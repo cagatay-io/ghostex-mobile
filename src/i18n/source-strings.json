@@ -4523,7 +4523,7 @@
  "This session can no longer be restored.",
  "This session is no longer running.",
  "This session's agent has no agent hotkeys",
- "This sound was moved or deleted.",
+ "This sound couldn't be opened. It may have been moved or deleted.",
  "This stays at the bottom of the queue until you resume it.",
  "This stays done here.",
  "This updates the session title in Ghostex on the connected computer.",

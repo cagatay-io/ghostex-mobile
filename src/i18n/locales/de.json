@@ -5017,5 +5017,5 @@
  "The link to this sound ended before Ghostex could save it.": "Der Link zu diesem Ton ist abgelaufen, bevor Ghostex ihn speichern konnte.",
  "The sound couldn't be made.": "Der Ton konnte nicht erstellt werden.",
  "This file couldn't be played.": "Diese Datei konnte nicht abgespielt werden.",
- "This sound was moved or deleted.": "Dieser Ton wurde verschoben oder gelöscht."
+ "This sound couldn't be opened. It may have been moved or deleted.": "Dieser Ton konnte nicht geöffnet werden. Vielleicht wurde er verschoben oder gelöscht."
 }
