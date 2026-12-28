@@ -1298,12 +1298,10 @@ function rowsOf(menu: unknown, row: JsonRecord, forAgents?: { shown: boolean; to
           ? []
           : [{ label, icon: 'robot', run: forAgents.toggle, checked: forAgents.shown }];
       }
-      const hint = str(entry, 'hint');
-      const said = (rows: WorkMenuRow[]) => (hint.length > 0 ? rows.map((item) => ({ ...item, hint })) : rows);
-      if (page === null) return said(menuAction(action, label, row));
+      if (page === null) return menuAction(action, label, row);
       if (action === 'more') return [{ label, icon: 'dots', rows: rowsOf(entry.rows, row) }];
       const own = pageRow(action, page);
-      return own === null ? said(menuAction(action, label, row)) : [{ label, ...own }];
+      return own === null ? menuAction(action, label, row) : [{ label, ...own }];
     });
 }
 
@@ -1445,7 +1443,9 @@ export function WorkMenuList({
               <Text style={styles.menuHint}>{row.hint}</Text>
             </View>
           ) : (
-            <Text style={[styles.menuText, styles.flex]}>{row.label}</Text>
+            <Text numberOfLines={1} style={[styles.menuText, styles.flex]}>
+              {row.label}
+            </Text>
           )}
           {row.snooze !== undefined || row.rows !== undefined ? <Glyph name="chevron-right" size={14} color={P.cardMuted} /> : null}
           {row.checked === true ? <Glyph name="check" size={14} color={P.cardMuted} /> : null}
