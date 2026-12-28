@@ -35,6 +35,7 @@ import {
 import type { MachineRecord } from '../../machines/store';
 import { useAppearance } from '../../theme/useAppearance';
 import { ClaudeSlackSection } from './ClaudeSlackSection';
+import { ConnectorsStartSection } from './ConnectorsStartSection';
 import { openAddComputer } from './openAddComputer';
 import { SettingsSection } from './SectionBoundary';
 import {
@@ -216,6 +217,9 @@ export default function ConnectorsPage() {
           connectError={connectError}
           onConnect={(app) => void connect(app)}
         />
+      ) : null}
+      {view.kind === 'home' && map !== null && map.programs !== null ? (
+        <ConnectorsStartSection key={machine.id} machine={machine} programs={map.programs} />
       ) : null}
     </SettingsScreenLayout>
   );

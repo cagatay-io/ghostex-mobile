@@ -86,7 +86,15 @@ export type ConnectorsMapWorkspace = {
   found: ConnectorsMapFound[];
 };
 
-export type ConnectorsMap = { signInsReadable: boolean; workspaces: ConnectorsMapWorkspace[] };
+/** A connector from an agent's own settings that runs on the computer, and the agents that have it. */
+export type ConnectorProgram = { name: string; agents: string[] };
+
+export type ConnectorsMap = {
+  signInsReadable: boolean;
+  workspaces: ConnectorsMapWorkspace[];
+  /** Null: the computer's Ghostex can't start connectors only when used, so the phone doesn't offer it. */
+  programs: ConnectorProgram[] | null;
+};
 
 export type ComposioApp = { slug: string; name: string; connected: boolean };
 
@@ -237,6 +245,9 @@ function parseMap(result: unknown): ConnectorsMap | null {
     workspaces: list(answer.workspaces)
       .map(parseWorkspace)
       .filter((workspace) => workspace.workspaceId.length > 0),
+    programs: Array.isArray(answer.programs)
+      ? list(answer.programs).map((program) => ({ name: text(program.name), agents: strings(program.agents) }))
+      : null,
   };
 }
 

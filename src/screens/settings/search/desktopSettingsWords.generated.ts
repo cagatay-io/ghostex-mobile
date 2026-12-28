@@ -487,6 +487,28 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     ],
     "keywords": []
   },
+  "connectorsStartWhenUsed": {
+    "title": "Start connectors only when used",
+    "subtitle": "Many connectors are programs that start with every chat and stay in memory until it closes. With this on, each one starts the first time an agent uses it and stops after 10 minutes without use, so many open chats take much less memory. Agents see all their tools from the start.\n\nFor Claude and Codex chats on this computer, from the next time each one starts. Connectors on the web don't take memory here and stay as they are.",
+    "options": [],
+    "keywords": [
+      "mcp",
+      "mcp server",
+      "slack",
+      "gmail",
+      "google",
+      "google calendar",
+      "linear",
+      "github",
+      "notion",
+      "discord",
+      "integrations",
+      "connected apps",
+      "oauth",
+      "composio",
+      "executor"
+    ]
+  },
   "coordinatorComputers": {
     "title": "When agents may start work on each computer",
     "subtitle": "Always, Only when I'm away or Never, for this computer and every connected one whose agents are shared. While you use a computer set to Only when I'm away, only reading and writing may start there, and work already running slows down.",
@@ -1137,7 +1159,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "sidebarActiveProjects": {
     "title": "Show the Active projects star in the Spaces bar",
-    "subtitle": "Add a star tab at the start of the Spaces bar that pulls together every project you are currently working on across all Spaces (any project with a busy session, one that started waiting for you in the last 24 hours, or used in the last 8 hours), so you can switch between them without changing Spaces. Right-click the star to hide it.",
+    "subtitle": "Add a star tab at the start of the Spaces bar that pulls together every project you are currently working on across all Spaces (any project with a busy or waiting session, or used in the last 8 hours), so you can switch between them without changing Spaces. Right-click the star to hide it.",
     "options": [],
     "keywords": []
   },

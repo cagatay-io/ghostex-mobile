@@ -51,6 +51,19 @@ export const ConnectorsCopy = localized({
   ghOff: 'GitHub CLI not signed in',
   gwsOn: 'Google Workspace CLI signed in',
   changeOnComputer: 'Change these on your computer, in Settings › Connectors.',
+  startTitle: 'When connectors start',
+  startWhenUsed: 'Start connectors only when used',
+  startWhenUsedDetail:
+    'Many connectors are programs that start with every chat and stay in memory until it closes. With this on, each one starts the first time an agent uses it and stops after 10 minutes without use, so many open chats take much less memory. Agents see all their tools from the start.',
+  startWhenUsedWhich:
+    "For Claude and Codex chats on this computer, from the next time each one starts. Connectors on the web don't take memory here and stay as they are.",
+  startThisWhenUsed: 'When used',
+  startThisEveryChat: 'With every chat',
+  startEveryChatDetail:
+    'With every chat suits a connector that has to be ready before it is used, or that should keep something open while nobody uses it, like a browser window.',
+  startUsedBy: (agents: string[]) => (agents.length > 1 ? `In ${agents.join(' and ')}.` : `In ${agents[0] ?? ''}.`),
+  startNone: 'Claude and Codex have no connectors of their own that run on this computer.',
+  startFailed: "Couldn't save the setting",
   whoCanUse: 'Who can use it',
   wayShared: 'Shared',
   wayNative: 'Shared in Native chats',
