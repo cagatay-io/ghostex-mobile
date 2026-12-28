@@ -92,7 +92,7 @@ export async function openSessionTab(
   );
   if (terminal) saveTerminalView(sessionKey);
   const { selectedSessionKey, selectTab } = useTerminalStore.getState();
-  if (inFront && (selectedSessionKey === sessionKey || wanted())) selectTab(sessionKey);
+  if (selectedSessionKey === sessionKey || wanted()) selectTab(sessionKey);
 }
 
 /** The moment (epoch ms) an opened chat scrolls to once it is shown: when a card in Recent was asked in it. */
