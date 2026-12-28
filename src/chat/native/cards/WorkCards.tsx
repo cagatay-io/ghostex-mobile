@@ -61,7 +61,7 @@ import { arr, isTrue, obj, realStr, str, type JsonRecord } from './json';
 import { nextOptimisticToggle, reconcileOptimisticToggle, type OptimisticToggle } from './optimisticToggle';
 import { usePageCountRefresh } from './pageCounts';
 import { ToneButton } from './ToneCard';
-import { askColor, tint } from './askCard';
+import { RecommendedStar, spokenAnswer } from './askCard';
 import { AgentMark } from './agentMark';
 import { AutopilotLine, hasAutopilotLine, type AutopilotLeave } from './AutopilotLine';
 import { BoardRelayButtons } from './RelayedApprovalCard';
@@ -2899,14 +2899,12 @@ function WorkCard({ card, dispatch }: { card: JsonRecord; dispatch: Dispatch }) 
                   key={`answer:${index}`}
                   kind="secondary"
                   label={str(button, 'label')}
-                  // The recommended answer carries the question forms' star (`askCard.tsx` `RecommendedMark`).
+                  // The recommended answer carries the question forms' star (`askCard.tsx` `RecommendedStar`).
                   trailing={
-                    isTrue(button, 'recommended') ? (
-                      <Glyph name="star" size={10} color={tint(askColor(P.light), 0.75)} />
-                    ) : undefined
+                    isTrue(button, 'recommended') ? <RecommendedStar color={P.foreground} /> : undefined
                   }
                   accessibilityLabel={
-                    isTrue(button, 'recommended') ? `${str(button, 'label')}, Recommended` : undefined
+                    isTrue(button, 'recommended') ? spokenAnswer(str(button, 'label'), true) : undefined
                   }
                   icon={isTrue(button, 'picked') ? 'check' : undefined}
                   disabled={busy}

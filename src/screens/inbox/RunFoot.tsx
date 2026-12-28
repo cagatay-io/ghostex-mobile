@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import { Keyboard, Linking, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 
+import { RECOMMENDED_STAR_ROOM, RecommendedStar, spokenAnswer } from '../../chat/native/cards/askCard';
 import { CatchUpSeats, type CatchUpSeat, type SeatColors } from '../../chat/native/cards/CatchUpSeats';
 import { Glyph } from '../../chat/native/cards/icons';
 import { answerLines, answersPerLine, ReadOn, shortAnswersPerLine, useLowWindow } from '../../chat/native/cards/ReadOn';
@@ -173,7 +174,7 @@ export default function RunFoot({
     <Pressable
       key={key}
       accessibilityRole={ticked === undefined ? 'button' : 'checkbox'}
-      accessibilityLabel={best === true ? `${label}, ${InboxCopy.recommended}` : label}
+      accessibilityLabel={spokenAnswer(label, best === true)}
       accessibilityState={ticked === undefined ? undefined : { checked: ticked }}
       onPress={press}
       style={({ pressed }) => [
@@ -189,13 +190,12 @@ export default function RunFoot({
       {queues === true ? (
         <Glyph name="playlist-add" size={20} color={foreground} />
       ) : (
-        <View style={styles.answerWords}>
+        <View style={[styles.answerWords, best === true && styles.starred]}>
           <Text style={[styles.answerLabel, { color: foreground }]}>{label}</Text>
           {more.length > 0 && more !== label ? <Text style={[styles.hint, { color: muted }]}>{more}</Text> : null}
-          {best === true && beside ? <Text style={[styles.hint, { color: muted }]}>{InboxCopy.recommended}</Text> : null}
         </View>
       )}
-      {best === true && !beside ? <Text style={[styles.hint, { color: muted }]}>{InboxCopy.recommended}</Text> : null}
+      {best === true ? <RecommendedStar corner color={foreground} /> : null}
     </Pressable>
   );
   const answers = inChat
@@ -402,6 +402,7 @@ const styles = StyleSheet.create({
   },
   queueAnswer: { justifyContent: 'center' },
   answerWords: { flex: 1, minWidth: 0 },
+  starred: { paddingRight: RECOMMENDED_STAR_ROOM },
   answerLabel: { fontSize: 15, lineHeight: 20, fontWeight: '500' },
   hint: { fontSize: 12.5, lineHeight: 17 },
   undo: { ...column, minHeight: 46, paddingHorizontal: 16 },

@@ -62,6 +62,7 @@ import { answerLines, answersPerLine, ReadOn, shortAnswersPerLine, useLowWindow 
 import type { SheetSize } from './pageArtBackdrop';
 import { openWorkReply, WorkDescription } from './workItemParts';
 import { ApprovalSpansText } from './ApprovalText';
+import { RECOMMENDED_STAR_ROOM, RecommendedStar, spokenAnswer } from './askCard';
 import { AutopilotLine, hasAutopilotLine } from './AutopilotLine';
 import { RequestWords } from './RequestWords';
 import { RelayedAsk, RelayedAskEnd } from './RelayedApprovalCard';
@@ -420,7 +421,7 @@ function Answers({ of: ask, dispatch }: { of: JsonRecord | null; dispatch: Dispa
         key={index}
         {...ANSWER_TOUCH}
         accessibilityRole="button"
-        accessibilityLabel={recommended ? `${label}, Recommended` : label}
+        accessibilityLabel={spokenAnswer(label, recommended)}
         disabled={busy}
         onPress={press(() => command !== null && dispatch(command as never))}
         style={({ pressed }) => [
@@ -433,13 +434,12 @@ function Answers({ of: ask, dispatch }: { of: JsonRecord | null; dispatch: Dispa
         {queues ? (
           <Glyph name="playlist-add" size={20} color={P.foreground} />
         ) : (
-          <View style={styles.answerWords}>
+          <View style={[styles.answerWords, recommended && styles.starred]}>
             <Text style={styles.answerLabel}>{label}</Text>
             {description.length > 0 ? <Text style={styles.answerHint}>{description}</Text> : null}
-            {recommended && beside ? <Text style={styles.answerHint}>Recommended</Text> : null}
           </View>
         )}
-        {recommended && !beside ? <Text style={styles.answerHint}>Recommended</Text> : null}
+        {recommended ? <RecommendedStar corner color={P.foreground} /> : null}
       </Pressable>
     );
   });
@@ -582,7 +582,8 @@ function Bar({
           {answers.map((button, index) => (
             <FilledButton
               key={index}
-              label={isTrue(button, 'recommended') ? `${str(button, 'label')} ★` : str(button, 'label')}
+              label={str(button, 'label')}
+              recommended={isTrue(button, 'recommended')}
               onPress={guard.press(() => run(obj(button.command)))}
             />
           ))}
@@ -893,12 +894,14 @@ function FilledButton({
   onPress,
   icon,
   next = false,
+  recommended = false,
 }: {
   label: string;
   onPress: () => void;
   icon?: GlyphName;
   /** The card's next step, which stands out from the rest. */
   next?: boolean;
+  recommended?: boolean;
 }) {
   const P = useTranscriptTheme();
   const styles = useStyles();
@@ -906,6 +909,7 @@ function FilledButton({
     <Pressable
       {...ANSWER_TOUCH}
       accessibilityRole="button"
+      accessibilityLabel={spokenAnswer(label, recommended)}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
@@ -914,6 +918,7 @@ function FilledButton({
     >
       {icon !== undefined ? <Glyph name={icon} size={13} color={P.cardMuted} /> : null}
       <Text style={styles.buttonText}>{label}</Text>
+      {recommended ? <RecommendedStar color={P.foreground} /> : null}
     </Pressable>
   );
 }
@@ -979,6 +984,7 @@ const useStyles = themedStyles((P) => ({
   },
   queueAnswer: { justifyContent: 'center' },
   answerWords: { flex: 1, minWidth: 0 },
+  starred: { paddingRight: RECOMMENDED_STAR_ROOM },
   answerLabel: { fontSize: PROSE_SIZE, fontWeight: '500', color: P.foreground },
   answerHint: { fontSize: 12, lineHeight: 17, color: P.cardMuted },
   why: {

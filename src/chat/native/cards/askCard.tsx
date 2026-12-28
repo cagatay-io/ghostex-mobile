@@ -25,6 +25,7 @@ import {
   singleLineShell,
 } from '../transcript/singleLineCard';
 import { MONO_FONT, themedStyles, useTranscriptTheme } from '../transcript/theme';
+import { InboxCopy } from '../../../copy';
 import { GhostexUiScale, SidebarPalette } from '../../../theme/palette';
 
 /** Whether an answered exchange got an answer. */
@@ -248,7 +249,7 @@ export function AskOption({
     <Pressable
       {...ANSWER_TOUCH}
       accessibilityRole={multiple ? 'checkbox' : 'radio'}
-      accessibilityLabel={label}
+      accessibilityLabel={spokenAnswer(label, recommended === true)}
       accessibilityState={{ checked: picked, disabled: !enabled }}
       disabled={!enabled}
       onPress={onPress}
@@ -273,10 +274,7 @@ export function AskOption({
         {picked && !multiple ? <View style={[styles.radioDot, { backgroundColor: markHue }]} /> : null}
       </View>
       <View style={styles.optionBody}>
-        <View style={styles.optionLine}>
-          <Text style={[styles.optionLabel, { color: P.foreground }]}>{label}</Text>
-          {recommended === true ? <RecommendedMark /> : null}
-        </View>
+        <Text style={[styles.optionLabel, { color: P.foreground }]}>{label}</Text>
         {showDetail ? (
           renderDetail !== undefined ? (
             renderDetail(styles.optionDetail)
@@ -285,27 +283,45 @@ export function AskOption({
           )
         ) : null}
       </View>
+      {recommended === true ? (
+        <View style={styles.optionStar}>
+          <RecommendedStar color={P.foreground} />
+        </View>
+      ) : null}
       {keyLabel !== undefined ? <Keycap label={keyLabel} lit={picked} /> : null}
     </Pressable>
   );
 }
 
 /**
- * The quiet mark beside the option the agent recommends: a small muted "Recommended" in sentence
- * case after a faint star in the asking colour, with no pill, fill or border.
+ * The mark of the answer the agent recommends: a small star, never the word. `color` is the colour of
+ * the answer's own text. `corner` puts it in
+ * the top right corner of a tall answer button, whose words keep `RECOMMENDED_STAR_ROOM` free at their end.
  *
  * CDXC:SessionChat 2026-11-02 DECISION:
- * User: "make the 'recommended' tag more subtle, not like a pill, and not all caps", first on the HTML pages, then the chat's own question card to match them. The same mark as the desktop (apps/desktop/src/app/native_chat/ask_card.rs `recommended_mark`) and the pages (server/src/visual_pages/kit.rs `.gx-rec`). Supersedes the light-grey Recommended pill.
+ * User: "make the 'recommended' tag more subtle, not like a pill, and not all caps", first on the HTML pages, then the chat's own question card to match them. The pages (server/src/visual_pages/kit.rs `.gx-rec`) and the desktop's card (apps/desktop/src/app/native_chat/ask_card.rs `recommended_mark`) keep the small word after the star. Supersedes the light-grey Recommended pill.
+ *
+ * CDXC:Inbox 2026-12-28 DECISION:
+ * User, of Catch up's answers on the phone: "I don't like how "recommended" looks here. Just put a star on the top right of the button, please, not write "recommended" on a second line. This looks ugly." On the phone every recommended answer has the star alone; a screen reader still says the word (`spokenAnswer`).
+ * Then, of the star in the questions' pink: "i dont like the color pls just make it match the color of the text itself". It takes the text's colour exactly, never a dimmed or tinted one; for this star that supersedes the pink of 2026-11-11 (`askColor`).
  */
-function RecommendedMark() {
+export function RecommendedStar({ color, corner = false }: { color: string; corner?: boolean }) {
   const styles = useStyles();
-  const P = useTranscriptTheme();
+  // The glyph fills two thirds of its box.
+  const star = <Glyph name="star" size={corner ? 16 : 13} color={color} />;
   return (
-    <View style={styles.recommended}>
-      <Glyph name="star" size={10} color={tint(askColor(P.light), 0.75)} />
-      <Text style={styles.recommendedText}>Recommended</Text>
+    <View pointerEvents="none" style={corner ? styles.cornerStar : styles.inlineStar}>
+      {star}
     </View>
   );
+}
+
+/** What an answer's words leave free at their end for the star in the corner of a button with 14 at its sides. */
+export const RECOMMENDED_STAR_ROOM = 10;
+
+/** An answer's name for a screen reader, which says what the star shows. */
+export function spokenAnswer(label: string, recommended: boolean): string {
+  return recommended ? `${label}, ${InboxCopy.recommended}` : label;
 }
 
 /**
@@ -553,12 +569,6 @@ const useStyles = themedStyles((P) => ({
     minWidth: 0,
     gap: 1,
   },
-  optionLine: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 6,
-  },
   optionLabel: {
     fontSize: 14,
     lineHeight: 20,
@@ -569,16 +579,19 @@ const useStyles = themedStyles((P) => ({
     fontSize: 13,
     lineHeight: 19,
   },
-  recommended: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
+  // On the label's first line, and on the keycap's.
+  optionStar: {
+    height: 20,
+    justifyContent: 'center',
   },
-  recommendedText: {
-    color: P.muted,
-    fontSize: 12,
-    lineHeight: 18,
-    fontWeight: '500',
+  // Its box's empty edge takes no room beside a short button's words.
+  inlineStar: {
+    marginHorizontal: -1.5,
+  },
+  cornerStar: {
+    position: 'absolute',
+    top: 4,
+    right: 5,
   },
   dimmed: {
     opacity: 0.55,
