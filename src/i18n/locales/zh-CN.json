@@ -5018,5 +5018,8 @@
  "P1: worth doing soon": "P1：值得尽快处理",
  "P2: good, no hurry": "P2：不错，不着急",
  "P3: nice to have": "P3：有了更好",
- "Rating not saved": "重要程度未保存"
+ "Rating not saved": "重要程度未保存",
+ "Copy Path on {computer}": "复制 {computer} 上的路径",
+ "Copy path on {computer}": "复制 {computer} 上的路径",
+ "Copied path on {computer}": "已复制 {computer} 上的路径"
 }

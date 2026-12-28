@@ -5018,5 +5018,8 @@
  "P1: worth doing soon": "P1: стоит сделать скоро",
  "P2: good, no hurry": "P2: полезно, не срочно",
  "P3: nice to have": "P3: приятное дополнение",
- "Rating not saved": "Важность не сохранена"
+ "Rating not saved": "Важность не сохранена",
+ "Copy Path on {computer}": "Копировать путь на {computer}",
+ "Copy path on {computer}": "Копировать путь на {computer}",
+ "Copied path on {computer}": "Скопирован путь на {computer}"
 }

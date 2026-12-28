@@ -5016,5 +5016,8 @@
  "P1: worth doing soon": "P1 : à faire bientôt",
  "P2: good, no hurry": "P2 : utile, pas pressé",
  "P3: nice to have": "P3 : un plus",
- "Rating not saved": "Priorité non enregistrée"
+ "Rating not saved": "Priorité non enregistrée",
+ "Copy Path on {computer}": "Copier le chemin sur {computer}",
+ "Copy path on {computer}": "Copier le chemin sur {computer}",
+ "Copied path on {computer}": "Chemin sur {computer} copié"
 }
