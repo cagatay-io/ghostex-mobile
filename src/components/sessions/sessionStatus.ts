@@ -140,18 +140,18 @@ export function rowActivityIndicator(session: RowSession): RowActivityIndicator 
 }
 
 /**
- * The user's own messages that wait for the agent, for the light blue dot on the row's icon.
+ * The user's own messages that wait for the agent, for the small blue dot on the row's icon.
  *
  * CDXC:Sessions 2026-12-28 DECISION: User, of the circle with the number of waiting messages: "Why can't we just show a
  * blue dot", and of the other numbers with a circle behind them on the list's rows: "let's get rid of those". The row's
- * icon wears the light blue dot of a typed and unsent text: both are words of the user the agent does not have yet.
+ * icon wears the small blue dot of a typed and unsent text: both are words of the user the agent does not have yet.
  * SEE-ALSO: apps/desktop/src/app/native_sidebar/decorations.rs `unsent_messages_line`.
  */
 export function hasUnsentMessages(session: Pick<GhostexSession, 'queuedPromptCount'>): boolean {
   return session.queuedPromptCount > 0;
 }
 
-/** The light blue dot on the row's icon, as a screen reader says it; null without a dot. */
+/** The small blue dot on the row's icon, as a screen reader says it; null without a dot. */
 export function unsentDotLabel(session: Pick<GhostexSession, 'queuedPromptCount' | 'hasComposerDraft'>): string | null {
   if (hasUnsentMessages(session)) return SessionCopy.messagesNotDelivered(session.queuedPromptCount);
   return session.hasComposerDraft === true ? SessionCopy.unsentDraft : null;
