@@ -63,7 +63,8 @@ export const AgentsHubCopy = localized({
   pathCopied: 'Path copied.',
   remove: 'Remove',
   removeSkill: 'Remove skill',
-  removeAsk: (name: string) => `Remove ${name}?`,
+  removeAsk: (name: string, computer: string | null) =>
+    computer === null ? `Remove ${name}?` : `Remove ${name} from ${computer}?`,
   removeDetail: 'It moves to a backup folder.',
   removed: (name: string) => `${name} moved to a backup folder.`,
   // A skill's page.
