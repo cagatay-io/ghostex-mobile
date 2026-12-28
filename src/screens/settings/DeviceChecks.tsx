@@ -7,11 +7,9 @@ import { checkExistingDeviceLink } from '../../chat/rust/machine-link';
 import { useChatGlassFills } from '../../chat/native/transcript/glassFills';
 import { transcriptThemeFor } from '../../chat/native/transcript/theme';
 import type { ConnectionEntry } from '../../components/sessions/useConnectionEntries';
-import { useRemoteScreenEnabled } from '../../remoteScreen/api';
 import { linkComputers } from '../../machines/linkComputers';
 import * as Clipboard from 'expo-clipboard';
-import { removeComputerFromPhone } from '../../machines/removeComputer';
-import { isMachineEnabled, machineName, type MachineRecord, useMachinesStore } from '../../machines/store';
+import { isMachineEnabled, machineName } from '../../machines/store';
 import { isDemoMachine } from '../../demo/identity';
 import { tailscaleOnPhone } from '../../machines/easyConnectRoute';
 import { usePermissionLabels } from '../../components/permissions/usePermissionLabels';
@@ -229,151 +227,6 @@ function ListRow({
   );
 }
 
-// Only an entry saved on this phone can open a screen. A report from another
-// computer may draw a route but it never creates a viewer or a pairing target.
-export function ForgetComputer({ machine }: { machine: MachineRecord }) {
-  const composerBackground = useRemoteCardFill();
-  const a = useAppearance(),
-    styles = useSettingsStyles();
-  const [pending, setPending] = useState<MachineRecord | null>(null);
-  const [error, setError] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const lock = useRef(false);
-  const label = usePermissionLabels();
-  if (isDemoMachine(machine)) return null;
-  const name = label(pending ?? machine, false, undefined, true);
-  async function forget() {
-    if (!pending || lock.current) return;
-    const matches = useMachinesStore.getState().machines.filter((m) => m.id === pending.id);
-    if (
-      matches.length !== 1 ||
-      matches[0].deviceId !== pending.deviceId ||
-      matches[0].pairedAt !== pending.pairedAt ||
-      machineName(matches[0]) !== machineName(pending) ||
-      matches[0].transport !== pending.transport ||
-      matches[0].port !== pending.port ||
-      matches[0].gxserverPort !== pending.gxserverPort ||
-      matches[0].host !== pending.host ||
-      matches[0].username !== pending.username
-    ) {
-      setError(true);
-      return;
-    }
-    lock.current = true;
-    setBusy(true);
-    try {
-      await removeComputerFromPhone(pending.id);
-      if (useMachinesStore.getState().machines.some((m) => m.id === pending.id)) setError(true);
-      else setPending(null);
-    } catch {
-      setError(true);
-    } finally {
-      lock.current = false;
-      setBusy(false);
-    }
-  }
-  function button(title: string, press: () => void, danger = false) {
-    return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={title}
-        onPress={press}
-        style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 }}
-      >
-        <Text style={[styles.linkTitle, danger && { color: a.danger }]}>{title}</Text>
-      </Pressable>
-    );
-  }
-  if (!pending)
-    return button(
-      'Remove computer',
-      () => {
-        setError(false);
-        setPending(machine);
-      },
-      true,
-    );
-  return (
-    <View style={{ backgroundColor: composerBackground, gap: 8, padding: 12, borderRadius: 12 }}>
-      <Text style={styles.linkTitle}>Remove {name}?</Text>
-      <Text style={styles.linkDescription}>
-        Disconnect and forget this phone’s saved keys and cached lists for {name}. Files, sessions and links between
-        computers stay in place. Pair again to reconnect.
-      </Text>
-      {error ? (
-        <Text accessibilityLiveRegion="polite" style={styles.linkDescription}>
-          Removal couldn’t be verified. Check the saved entry before trying again.
-        </Text>
-      ) : null}
-      {busy ? (
-        <Caption>Removing…</Caption>
-      ) : (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-          {button(error ? 'Back' : 'Cancel', () => setPending(null))}
-          {!error ? button('Remove computer', () => void forget(), true) : null}
-        </View>
-      )}
-    </View>
-  );
-}
-
-function MachineActions({
-  entry,
-  openScreen,
-  openComputer,
-}: {
-  entry: ConnectionEntry;
-  openScreen: (id: string) => void;
-  openComputer: (id: string) => void;
-}) {
-  const a = useAppearance(),
-    styles = useSettingsStyles();
-  const [showHelp, setShowHelp] = useState(false);
-  const reachable = entry.status === 'connected' || entry.status === 'slow';
-  const on = useRemoteScreenEnabled(reachable ? entry.machine : null);
-  return (
-    <View style={{ gap: 10 }}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        <View style={{ flexGrow: 1, flexBasis: 128 }}>
-          <Tool
-            icon="screen"
-            title="Open screen"
-            primary
-            onPress={() => (on && reachable ? openScreen(entry.machine.id) : setShowHelp(!showHelp))}
-          />
-        </View>
-        <View style={{ flexGrow: 1, flexBasis: 102 }}>
-          <Tool icon="manage" title="Manage" onPress={() => openComputer(entry.machine.id)} />
-        </View>
-      </View>
-      <ForgetComputer machine={entry.machine} />
-      {showHelp && !(on && reachable) ? (
-        <View style={{ gap: 6, padding: 12, backgroundColor: a.neutralFill, borderRadius: 10 }}>
-          <Text style={styles.linkTitle}>
-            {reachable ? 'Remote screen is off or unavailable' : 'Reconnect this phone first'}
-          </Text>
-          {reachable ? (
-            <>
-              <Text style={styles.linkDescription}>
-                1 On {entry.name}, open Ghostex Settings, search for “Allow remote screen” and turn it on. You can
-                leave “Allow agents to use this screen” off.
-              </Text>
-              <Text style={styles.linkDescription}>
-                2 On this phone, reopen Settings › This phone › Devices. Tap Open screen for {entry.name},
-                then approve the request on the computer if prompted.
-              </Text>
-            </>
-          ) : (
-            <Text style={styles.linkDescription}>
-              Open Manage to check this phone’s connection to {entry.name}, then try again.
-            </Text>
-          )}
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
 const phoneState = {
   connected: 'Connected',
   slow: 'Slow',
@@ -393,7 +246,6 @@ function Network({
   origins,
   openComputer,
   entries,
-  openScreen,
   checked,
   busy,
   recheck,
@@ -407,7 +259,6 @@ function Network({
   pairs: Pair[];
   reviewing: boolean;
   entries: ConnectionEntry[];
-  openScreen: (id: string) => void;
   edges: Edge[];
   selected: string;
   stale: boolean;
@@ -438,7 +289,6 @@ function Network({
   const keys = [...nodes.keys()];
   const chosen = edges.find((e) => e.id === selected);
   const active = chosen ? chosen.dest : (keys.find((k) => (direct.get(k)?.machine.id ?? k) === focus) ?? keys[0]);
-  const entry = direct.get(active);
   const live = a.connected,
     failed = a.danger;
   const edgeColor = (e: Edge) =>
@@ -599,7 +449,7 @@ function Network({
         {keys.map((key, i) => {
           const { x, y } = center(i),
             pc = direct.get(key),
-            current = !reviewing && key === active;
+            current = !reviewing && key === active && !pc;
           const state = pc ? phoneState[pc.status] : 'Indirect';
           const color =
             pc?.status === 'connected'
@@ -617,9 +467,11 @@ function Network({
               accessibilityRole="button"
               accessibilityLabel={pc ? name + ', ' + state + ' on this phone' : name + ', indirect'}
               accessibilityState={{ selected: current }}
+              // The list below has a saved computer's button; its page has the rest.
               onPress={() => {
                 setFocus(pc?.machine.id ?? key);
                 select('');
+                if (pc) openComputer(pc.machine.id);
               }}
               style={({ pressed }) => ({
                 position: 'absolute',
@@ -660,7 +512,8 @@ function Network({
           );
         })}
       </View>
-      {!reviewing ? (
+      {/* About the line tapped last, or a computer this phone can't open itself. */}
+      {!reviewing && (chosen || (active !== undefined && !direct.has(active))) ? (
         <View style={{ padding: 12, gap: 10 }}>
           <View style={{ borderTopWidth: 1, borderColor: a.border, paddingTop: 10, gap: 4 }}>
             <Text style={styles.linkTitle}>{chosen ? chosen.source + ' → ' + chosen.target : nodes.get(active)}</Text>
@@ -671,9 +524,7 @@ function Network({
                 text={
                   chosen
                     ? field(chosen.device, 'route') + ' · ' + status(chosen.device, stale)
-                    : entry
-                      ? entry.reason || entry.route || phoneState[entry.status]
-                      : 'No direct connection from this phone. Manage this connection on the computer where it was saved.'
+                    : 'No direct connection from this phone. Manage this connection on the computer where it was saved.'
                 }
               />
             </Text>
@@ -682,10 +533,6 @@ function Network({
             <Text style={styles.linkDescription}>
               <Masked text={field(chosen.device, 'fix')} />
             </Text>
-          ) : null}
-          {entry && chosen ? <Text style={styles.linkTitle}>{entry.name}</Text> : null}
-          {entry ? (
-            <MachineActions key={entry.machine.id} entry={entry} openScreen={openScreen} openComputer={openComputer} />
           ) : null}
         </View>
       ) : null}
@@ -884,9 +731,7 @@ function directionStatus(row: Device | undefined, known: boolean) {
 export function DeviceChecks({
   entries,
   openComputer,
-  openScreen,
 }: {
-  openScreen: (id: string) => void;
   entries: ConnectionEntry[];
   openComputer: (id: string) => void;
 }) {
@@ -1187,8 +1032,7 @@ export function DeviceChecks({
             title={review ? 'Back to all connections' : 'Connect missing directions'}
             description={
               !review
-                ? (missing.length === 1 ? '1 pair can' : missing.length + ' pairs can') +
-                  ' be connected both ways.'
+                ? (missing.length === 1 ? '1 pair can' : missing.length + ' pairs can') + ' be connected both ways.'
                 : undefined
             }
             badge={review ? undefined : missing.length}
@@ -1222,7 +1066,6 @@ export function DeviceChecks({
         focus={focus}
         setFocus={setFocus}
         entries={computers}
-        openScreen={openScreen}
         origins={origins}
         openComputer={openComputer}
         select={selectEdge}

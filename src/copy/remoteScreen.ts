@@ -644,7 +644,7 @@ export const RemoteScreenVoiceCopy = localized({
   errUnreachable: (host: string) => `Can't reach Ghostex on ${host} right now.`,
   errNoAnswerToText: (host: string) => `No answer from ${host}. Check the steps above before sending it again.`,
   errPhoneNotAllowed: (host: string) => `Allow this phone for Remote screen on ${host} first.`,
-  errRemoteScreenOff: (host: string) => `Turn on Allow remote screen on ${host} first.`,
+  errRemoteScreenOff: (host: string) => `Turn on Remote screen first, on ${host} in Settings › Devices.`,
   errForbidden: 'Only your own devices can control Freefall.',
   errGeneric: 'Freefall could not finish that. Try again.',
   errUnexpectedState: 'Could not read Freefall from the computer.',
@@ -687,7 +687,7 @@ export const RemoteScreenMiscCopy = localized({
   stepHelperInstalledMissing: (computer: string) => `Update Ghostex on ${computer} to install the screen helper.`,
   stepRemoteOnTitle: 'Remote screen turned on',
   stepRemoteOnReady: (computer: string) => `Remote screen is on for ${computer}.`,
-  stepRemoteOnMissing: (computer: string) => `Open Settings › Devices › Remote screen on ${computer} and turn it on.`,
+  stepRemoteOnMissing: (computer: string) => `On ${computer}, open Settings › Devices and turn on Remote screen.`,
   // These rows are used only when an older computer sends no steps of its own; a newer one names
   // each row as its own macOS does (server switch.rs). So they name both: macOS 15 renamed Screen
   // Recording, and macOS 27 renamed Accessibility.
