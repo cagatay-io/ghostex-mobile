@@ -240,6 +240,8 @@ export default function SearchPanel({
     <Text style={styles.footer}>{SearchCopy.pagesMore(search.pagesMore)}</Text>
   ) : search.pagesOlder.length > 0 ? (
     <Text style={styles.footer}>{SearchCopy.pagesOlder(maskText(search.pagesOlder.join(', ')))}</Text>
+  ) : search.pagesOverSsh.length > 0 ? (
+    <Text style={styles.footer}>{SearchCopy.pagesOverSsh(maskText(search.pagesOverSsh.join(', ')))}</Text>
   ) : undefined;
 
   const historyTitle = projectHistory === null ? '' : maskText(projectHistory.title);

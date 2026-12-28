@@ -60,6 +60,11 @@ export const SearchCopy = localized({
       '{computers}',
       () => computers,
     ),
+  pagesOverSsh: (computers: string) =>
+    t('Live pages on {computers} are found by title only: this phone reaches it only over SSH.').replace(
+      '{computers}',
+      () => computers,
+    ),
   pagesMore: (count: number) =>
     t('{count} more are not listed here. Live pages in the ☰ menu shows them all.').replace('{count}', String(count)),
   pagesBuilding: (checked: number, total: number) =>

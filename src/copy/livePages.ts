@@ -37,6 +37,11 @@ export const LivePagesCopy = localized({
       '{computers}',
       () => computers,
     ),
+  overSsh: (computers: string) =>
+    t('Live pages of {computers} cannot be listed here: this phone reaches it only over SSH.').replace(
+      '{computers}',
+      () => computers,
+    ),
   silentTitle: 'Some Live pages are missing',
   silent: (computers: string) => t('No answer from {computers}.').replace('{computers}', () => computers),
   retry: 'Try again',

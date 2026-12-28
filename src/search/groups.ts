@@ -340,8 +340,12 @@ function pageGroup(input: SearchInput, matcher: Matcher): SearchGroup {
     const current = answered && pages.value !== null;
     settled ||= current;
     // An answer without words lists every page, so it says nothing about the words typed since.
-    if (answer === null || (!current && (pages?.query === '' || matcher.empty))) {
+    const useless = answer === null || (!current && (pages?.query === '' || matcher.empty));
+    // A computer that still reads its pages does not know all of them yet: the names do.
+    if (useless || (answer.partial && !matcher.empty)) {
+      const listed = new Set(useless ? [] : answer.pages.map((page) => page.id));
       for (const page of names?.pages ?? []) {
+        if (listed.has(page.id)) continue;
         const score = matcher.score(page.title.folded, 'live page') ?? (matcher.nearly(page.title.folded) ? NEARLY : null);
         if (score === null) continue;
         standIns ||= !answered;
@@ -360,8 +364,8 @@ function pageGroup(input: SearchInput, matcher: Matcher): SearchGroup {
           row: () => row(matcher, key, page.title.text, [label.length > 0 ? label : SearchCopy.livePage], target, page.at),
         });
       }
-      continue;
     }
+    if (useless) continue;
     if (current) unsent += Math.max(0, answer.total - answer.pages.length);
     const marker = Matcher.ofPages(answer.terms);
     for (const page of answer.pages) {
@@ -382,7 +386,15 @@ function pageGroup(input: SearchInput, matcher: Matcher): SearchGroup {
         at: page.at,
         key,
         row: () => ({
-          ...row(marker, key, page.title, [page.project, label, state], target, page.at),
+          // With nothing else to show why it was found, the word is inside one of the title's ("hub" in GitHub).
+          ...row(
+            page.snippet.length === 0 && marker.marks(page.title).length === 0 ? matcher : marker,
+            key,
+            page.title,
+            [page.project, label, state],
+            target,
+            page.at,
+          ),
           line:
             page.snippet.length === 0
               ? null

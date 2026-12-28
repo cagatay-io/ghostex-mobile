@@ -23,6 +23,7 @@ const answer = (total: number, projects: LivePagesAnswer['projects'] = []): Live
   projects,
   terms: [],
   building: null,
+  partial: false,
   visualBase: 'http://127.0.0.1:1/visual/',
 });
 

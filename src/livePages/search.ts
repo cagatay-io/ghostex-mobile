@@ -49,6 +49,8 @@ export type LivePagesAnswer = {
   terms: string[];
   /** Pages read so far and in all, while the computer still reads them. */
   building: { checked: number; total: number } | null;
+  /** Whether some pages may be missing, because it still reads them. */
+  partial: boolean;
   visualBase: string;
 };
 
@@ -83,11 +85,17 @@ function pageOf(entry: unknown): LivePage[] {
   ];
 }
 
-/** Null from a Ghostex older than this search; throws when the computer does not answer. */
+/** Why a computer has no answer: its Ghostex is older than this search, or the phone reaches it only over SSH. */
+export type NoPageSearch = 'old' | 'ssh';
+
+/** What a Ghostex from before this search says to its call. */
+const OLD_CODES: readonly (string | null)[] = ['notFound', 'unknownEndpoint', 'methodNotAllowed', 'unsupportedOperation'];
+
+/** Throws when the computer does not answer, or cannot look through its pages now. */
 export async function askLivePages(
   machine: MachineRecord,
   { query, limit, offset, projectId, answered, starred, video }: LivePagesQuestion,
-): Promise<LivePagesAnswer | null> {
+): Promise<LivePagesAnswer | NoPageSearch> {
   const params = {
     query,
     limit,
@@ -99,8 +107,10 @@ export async function askLivePages(
   };
   const answer = await sessionChatRpc(machine, 'searchLivePages', params, TIMEOUT_MS);
   if (answer.error !== null) {
-    if (answer.error.code === 'unreachable') throw new Error(answer.error.message);
-    return null;
+    // The SSH bridge does not take this call: the answer says which pages are starred, which agents may not read.
+    if (answer.error.code === 'unsupportedClient') return 'ssh';
+    if (OLD_CODES.includes(answer.error.code)) return 'old';
+    throw new Error(answer.error.message);
   }
   const result = objectOf(answer.result);
   const index = objectOf(result.index);
@@ -116,6 +126,7 @@ export async function askLivePages(
       index.ready === false && count(index.total) > 0
         ? { checked: count(index.checked), total: count(index.total) }
         : null,
+    partial: index.ready === false,
     visualBase: word(result.visualBase),
   };
 }

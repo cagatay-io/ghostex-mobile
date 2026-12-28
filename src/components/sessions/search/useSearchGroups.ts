@@ -13,6 +13,7 @@ import type { SearchKind } from '../../../search/kinds';
 import { refreshSearchLists, useSearchLists } from '../../../search/lists';
 import { searchMessages } from '../../../search/messages';
 import { searchPages } from '../../../search/pages';
+import type { NoPageSearch } from '../../../livePages/search';
 import { knownOlderComputer, refreshSearchNames, useSearchNames } from '../../../search/names';
 import { SearchOrder, type ShownGroup } from '../../../search/order';
 import { useComputerSearch } from '../../../search/useComputerSearch';
@@ -53,6 +54,7 @@ export type SearchGroups = {
   building: Progress;
   /** The computers whose Live pages are found by title only, and the pages read so far; for the Pages kind. */
   pagesOlder: readonly string[];
+  pagesOverSsh: readonly string[];
   pagesBuilding: Progress;
   /** How many Live pages matched and are not in the list; for the Pages kind. */
   pagesMore: number;
@@ -166,13 +168,16 @@ export function useSearchGroups({
   }, [open, words, kind, computers, inbox, settings, opened, order, scope]);
 
   const asked = words !== '' && (kind === 'all' || kind === 'chats');
+  const titlesOnly = (why: NoPageSearch): string[] =>
+    machines
+      .filter((machine) => kind === 'pages' && livePages.byMachine[machine.id]?.value?.why === why)
+      .map((machine) => machineDisplayLabel(machine));
   const building = asked ? sumOf(machines.map((machine) => messages.byMachine[machine.id]?.value?.building)) : null;
   return {
     groups,
     loading: messages.loading || files.loading || livePages.loading,
-    pagesOlder: machines
-      .filter((machine) => kind === 'pages' && livePages.byMachine[machine.id]?.value?.answer === null)
-      .map((machine) => machineDisplayLabel(machine)),
+    pagesOlder: titlesOnly('old'),
+    pagesOverSsh: titlesOnly('ssh'),
     pagesMore: machines.reduce((sum, machine) => {
       const answer = kind === 'pages' ? livePages.byMachine[machine.id]?.value?.answer : null;
       return answer == null ? sum : sum + Math.max(0, answer.total - answer.pages.length);

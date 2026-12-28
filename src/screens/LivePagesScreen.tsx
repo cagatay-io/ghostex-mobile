@@ -201,6 +201,9 @@ export default function LivePagesScreen(_: Props) {
       {found.older.length > 0 ? (
         <Text style={[styles.note, { color: appearance.muted }]}>{LivePagesCopy.older(names(found.older))}</Text>
       ) : null}
+      {found.overSsh.length > 0 ? (
+        <Text style={[styles.note, { color: appearance.muted }]}>{LivePagesCopy.overSsh(names(found.overSsh))}</Text>
+      ) : null}
       {found.silent.length > 0 ? (
         <NoticeCard
           tone="error"
@@ -213,7 +216,7 @@ export default function LivePagesScreen(_: Props) {
       ) : null}
     </View>
   );
-  const listed = found.older.length + found.silent.length < machines.length;
+  const listed = found.older.length + found.overSsh.length + found.silent.length < machines.length;
   const empty =
     machines.length === 0 ? (
       <NoticeCard style={styles.notice} title={LivePagesCopy.noComputerTitle} detail={LivePagesCopy.noComputer} />

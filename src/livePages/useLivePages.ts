@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { MachineRecord } from '../machines/store';
-import { askLivePages, type LivePage, type LivePagesAnswer, type Only } from './search';
+import { askLivePages, type LivePage, type LivePagesAnswer, type NoPageSearch, type Only } from './search';
 
 /** Asked of a computer at a time. */
 const PART = 40;
@@ -29,7 +29,7 @@ export type LivePagesFilter = {
 export type ListedPage = LivePage & { machineId: string; url: string };
 
 /** Why a computer's pages are not in the list. */
-type Missing = 'old' | 'silent';
+type Missing = NoPageSearch | 'silent';
 
 type Computer = {
   machineId: string;
@@ -89,6 +89,7 @@ export type LivePages = {
   more: boolean;
   /** The computers whose pages are not listed. */
   older: readonly string[];
+  overSsh: readonly string[];
   silent: readonly string[];
   /** Pages read so far, while a computer still reads them. */
   building: { checked: number; total: number } | null;
@@ -136,8 +137,8 @@ export function useLivePages(machines: readonly MachineRecord[], filter: LivePag
         const none = { machineId: machine.id, pages: [], answer: null };
         try {
           const answer = await ask(machine, 0);
-          return answer === null
-            ? { ...none, missing: 'old' }
+          return typeof answer === 'string'
+            ? { ...none, missing: answer }
             : { machineId: machine.id, pages: answer.pages, answer, missing: null };
         } catch {
           return { ...none, missing: 'silent' };
@@ -164,7 +165,8 @@ export function useLivePages(machines: readonly MachineRecord[], filter: LivePag
     askingMore.current = true;
     const parts = wanted.map(async (computer): Promise<Computer> => {
       const machine = known.find((entry) => entry.id === computer.machineId);
-      const answer = machine === undefined ? null : await ask(machine, computer.pages.length).catch(() => null);
+      const asked = machine === undefined ? null : await ask(machine, computer.pages.length).catch(() => null);
+      const answer = typeof asked === 'string' ? null : asked;
       const seen = new Set(computer.pages.map((page) => page.id));
       const added = answer?.pages.filter((page) => !seen.has(page.id)) ?? [];
       const pages = [...computer.pages, ...added];
@@ -191,6 +193,7 @@ export function useLivePages(machines: readonly MachineRecord[], filter: LivePag
     loading,
     more: computers.some(hasMore),
     older: missing('old'),
+    overSsh: missing('ssh'),
     silent: missing('silent'),
     building: computers.reduce<LivePages['building']>((sum, { answer }) => {
       const count = answer?.building;
