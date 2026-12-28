@@ -28,6 +28,7 @@ const LIST_TIMEOUT_MS = 30_000;
 
 export type CommunityTheme = {
   readonly id: string;
+  readonly version: string;
   readonly name: string;
   readonly author: string;
   readonly description: string;
@@ -66,6 +67,7 @@ function parseTheme(raw: unknown): CommunityTheme | null {
   const credits = text(raw, 'credits');
   return {
     id,
+    version: text(raw, 'version'),
     name,
     author: text(raw, 'author'),
     description: text(raw, 'description'),

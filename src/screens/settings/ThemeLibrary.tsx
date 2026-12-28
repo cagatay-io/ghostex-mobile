@@ -216,7 +216,7 @@ function communityCard(theme: CommunityTheme, settings: GhostexSettings, appeara
   };
 }
 
-/** The small copies of the artworks had so far, by computer and theme (null: this computer has none to give). */
+/** The small copies of the artworks had so far, by computer, theme and version (null: this computer has none to give). */
 const communityArt = new Map<string, string | null>();
 
 /**
@@ -238,7 +238,7 @@ function CommunityPicture({
   const machine = useThemeComputer();
   const machineRef = useRef(machine);
   machineRef.current = machine;
-  const key = `${machine?.id ?? ''}:${theme.id}`;
+  const key = `${machine?.id ?? ''}:${theme.id}@${theme.version}`;
   const [art, setArt] = useState<string | null>(communityArt.get(key) ?? null);
   useEffect(() => {
     const target = machineRef.current;
