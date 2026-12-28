@@ -20,12 +20,16 @@ import { Caption, SectionHeader, SegmentedRow, SettingsGroup, ToggleRow, type Ro
 export function ConnectorsStartSection({
   machine,
   programs,
+  onReadPrograms,
 }: {
   machine: MachineRecord;
   /** A new list with every read of the map, so the choice is read again with it. */
   programs: ConnectorProgram[];
+  /** Reads the list again: the computer sends an empty one while the switch is off. */
+  onReadPrograms: () => Promise<void>;
 }) {
   const [values, setValues] = useState<WhenConnectorsStart | null>(null);
+  const [reading, setReading] = useState(false);
   const [failed, setFailed] = useState<{ row: string; message: string } | null>(null);
   // A read that began before the last change shows nothing: it may still hold the old choice.
   const turn = useRef(0);
@@ -47,12 +51,15 @@ export function ConnectorsStartSection({
       const mine = ++turn.current;
       setFailed(null);
       setValues({ ...before, ...next });
+      if (next.whenUsed) setReading(true);
       const message = await saveWhenConnectorsStart(machine, next);
+      if (message === null && next.whenUsed) await onReadPrograms();
+      if (next.whenUsed) setReading(false);
       if (message === null || mine !== turn.current) return;
       setValues(before);
       setFailed({ row, message });
     },
-    [machine],
+    [machine, onReadPrograms],
   );
 
   if (values === null) return null;
@@ -92,7 +99,7 @@ export function ConnectorsStartSection({
             ))
           : null}
       </SettingsGroup>
-      {values.whenUsed && programs.length === 0 ? <Caption>{ConnectorsCopy.startNone}</Caption> : null}
+      {values.whenUsed && !reading && programs.length === 0 ? <Caption>{ConnectorsCopy.startNone}</Caption> : null}
     </SettingsSection>
   );
 }

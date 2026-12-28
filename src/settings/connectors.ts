@@ -251,10 +251,17 @@ function parseMap(result: unknown): ConnectorsMap | null {
   };
 }
 
-/** The computer's map, or why the phone can't show it. */
-export async function readConnectorsMap(machine: MachineConnectionTarget): Promise<ConnectorsReading> {
+/**
+ * The computer's map, or why the phone can't show it. It lists its `programs` while Start connectors only when used is
+ * on, or when `withPrograms` asks for them.
+ */
+export async function readConnectorsMap(
+  machine: MachineConnectionTarget,
+  withPrograms = false,
+): Promise<ConnectorsReading> {
   try {
-    const answer = await chatMachineLink(machine).rpc('readConnectorsMap', {}, READ_TIMEOUT_MS);
+    const params = withPrograms ? { programs: true } : {};
+    const answer = await chatMachineLink(machine).rpc('readConnectorsMap', params, READ_TIMEOUT_MS);
     if (answer.error !== null) {
       if (answer.error.code === 'unreachable') return { kind: 'failed', message: answer.error.message };
       // An older computer has no such endpoint (notFound); one with Connectors off refuses it (badRequest).

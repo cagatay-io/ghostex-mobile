@@ -91,6 +91,12 @@ export default function ConnectorsPage() {
 
   const reread = useCallback(() => void read(false), [read]);
 
+  const readPrograms = useCallback(async () => {
+    if (machine === null) return;
+    const map = await readConnectorsMap(machine, true);
+    if (shown.current === machine.id && map.kind === 'values') setReading(map);
+  }, [machine]);
+
   useEffect(() => {
     setReading(null);
     setHub(null);
@@ -220,7 +226,12 @@ export default function ConnectorsPage() {
         />
       ) : null}
       {view.kind === 'home' && map !== null && map.programs !== null ? (
-        <ConnectorsStartSection key={machine.id} machine={machine} programs={map.programs} />
+        <ConnectorsStartSection
+          key={machine.id}
+          machine={machine}
+          programs={map.programs}
+          onReadPrograms={readPrograms}
+        />
       ) : null}
     </SettingsScreenLayout>
   );
