@@ -5013,5 +5013,9 @@
  "No internet on this phone": "Sem internet neste celular",
  "Copy Path on {computer}": "Copiar caminho em {computer}",
  "Copy path on {computer}": "Copiar caminho em {computer}",
- "Copied path on {computer}": "Caminho em {computer} copiado"
+ "Copied path on {computer}": "Caminho em {computer} copiado",
+ "The link to this sound ended before Ghostex could save it.": "O link deste som expirou antes que o Ghostex pudesse salvá-lo.",
+ "The sound couldn't be made.": "Não foi possível criar o som.",
+ "This file couldn't be played.": "Não foi possível reproduzir este arquivo.",
+ "This sound was moved or deleted.": "Este som foi movido ou excluído."
 }

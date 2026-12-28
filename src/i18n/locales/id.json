@@ -5014,5 +5014,9 @@
  "No internet on this phone": "Ponsel ini tidak ada internet",
  "Copy Path on {computer}": "Salin path di {computer}",
  "Copy path on {computer}": "Salin path di {computer}",
- "Copied path on {computer}": "Path di {computer} disalin"
+ "Copied path on {computer}": "Path di {computer} disalin",
+ "The link to this sound ended before Ghostex could save it.": "Tautan ke suara ini berakhir sebelum Ghostex sempat menyimpannya.",
+ "The sound couldn't be made.": "Suara tidak dapat dibuat.",
+ "This file couldn't be played.": "File ini tidak dapat diputar.",
+ "This sound was moved or deleted.": "Suara ini telah dipindahkan atau dihapus."
 }

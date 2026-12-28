@@ -20,7 +20,7 @@ export const SoundCopy = localized({
   resume: 'Resume',
   cancel: 'Cancel',
   position: 'Position',
-  gone: "This sound couldn't be opened. It may have been moved or deleted.",
+  gone: 'This sound was moved or deleted.',
   unreadable: "This file couldn't be played.",
   notMade: "The sound couldn't be made.",
   linkEnded: 'The link to this sound ended before Ghostex could save it.',
