@@ -6,6 +6,7 @@
  * for the user stand on the Inbox card above the bottom bar (`triage/`).
  */
 
+import { muteSpace } from '../spaces/spacesClient';
 import {
   Children,
   useCallback,
@@ -101,7 +102,7 @@ import {
   WorldGlyph,
 } from '../components/sessions/icons';
 import { EditGlyph } from '../components/sessions/unified/glyphs';
-import { BellGlyph } from '../notifications/icons';
+import { BellGlyph, BellOffGlyph } from '../notifications/icons';
 import { setAskAfterPairingCanPresent } from '../notifications/askAfterPairing';
 import { bellLabel, BellWithCount, useNeedsYouCount } from '../notifications/NotificationsBell';
 import { VoiceButton } from '../voice/VoiceButton';
@@ -727,6 +728,13 @@ export default function SessionsScreen({ navigation }: Props) {
           (id) => inventoriesByMachineId[id]?.summary ?? null,
           machines.map((entry) => entry.id),
         );
+  /** The computer a Space is muted on, as it is edited there; null where none knows muting. */
+  const spaceMuteTarget = (() => {
+    if (spaceMenu === null || spaceMenu.spaceId === OTHER_SIDEBAR_SPACE_ID) return null;
+    const machineId = spaceEditorFor(spaceMenu.spaceId)?.machineId;
+    if (inventoriesByMachineId[machineId ?? '']?.summary?.capabilities.mutes !== true) return null;
+    return machines.find((entry) => entry.id === machineId) ?? null;
+  })();
   const spaceMenuRow = (key: string, label: string, icon: ReactElement, spaceId: string | null): ContextMenuItem[] => {
     const params = spaceEditorFor(spaceId);
     if (params === null) return [];
@@ -2366,6 +2374,27 @@ export default function SessionsScreen({ navigation }: Props) {
             ...(spaceMenu.spaceId === OTHER_SIDEBAR_SPACE_ID
               ? []
               : spaceMenuRow('edit-space', 'Edit Space', <EditGlyph size={14} color={listInk.muted} />, spaceMenu.spaceId)),
+            ...(spaceMuteTarget === null
+              ? []
+              : [
+                  {
+                    kind: 'item' as const,
+                    key: 'mute-space',
+                    label: spaceMenu.muted === true ? 'Unmute Space' : 'Mute Space',
+                    icon:
+                      spaceMenu.muted === true ? (
+                        <BellGlyph size={14} color={listInk.muted} />
+                      ) : (
+                        <BellOffGlyph size={14} color={listInk.muted} />
+                      ),
+                    onPress: () => {
+                      setSpaceMenu(null);
+                      void muteSpace(spaceMuteTarget, spaceMenu.spaceId, spaceMenu.muted !== true).then(() =>
+                        refreshMachine(spaceMuteTarget),
+                      );
+                    },
+                  },
+                ]),
             ...spaceMenuRow('new-space', 'New Space', <PlusGlyph size={14} color={listInk.muted} />, null),
             ...(spaceMenu.joinedWorkspaceName === undefined
               ? []

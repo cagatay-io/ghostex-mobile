@@ -14,6 +14,7 @@ import {
   spacesDocumentOf,
   spacesDocumentToSend,
   withEditedSpace,
+  withMutedSpace,
   withNewSpace,
   withoutSpace,
   type SpaceEdit,
@@ -72,6 +73,11 @@ export async function editSpace(machine: MachineConnectionTarget, spaceId: strin
   const next = withEditedSpace(await readSpaces(machine), spaceId, edit);
   if (next === null) throw new Error(SpaceEditorCopy.gone);
   await writeSpaces(machine, next);
+}
+
+export async function muteSpace(machine: MachineConnectionTarget, spaceId: string, muted: boolean): Promise<void> {
+  const next = withMutedSpace(await readSpaces(machine), spaceId, muted);
+  if (next !== null) await writeSpaces(machine, next);
 }
 
 export async function deleteSpace(machine: MachineConnectionTarget, spaceId: string): Promise<void> {
