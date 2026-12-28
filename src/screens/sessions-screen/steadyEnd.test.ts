@@ -15,6 +15,9 @@ test('Closing something in view keeps the rows where they are', () => {
 test('Opening something, or a list read again, changes nothing', () => {
   expect(room('a b c', 'a b b1 b2 c', 'a b c')).toBe('keep');
   expect(room('a b c', 'a b c', 'b c')).toBe('keep');
+  // Two busy chats change places after something was closed.
+  expect(room('a a1 a2 b c', 'a a2 a1 b c', 'b c')).toBe('keep');
+  expect(room('a a1 a2 b c', 'a a2 a3 b c', 'b c')).toBe('release');
 });
 
 test('A list that shrinks otherwise never leaves the screen empty', () => {

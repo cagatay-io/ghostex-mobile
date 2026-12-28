@@ -16,7 +16,11 @@ export function roomAfter(
   while (above < least && before[above] === after[above]) above++;
   let below = 0;
   while (below < least - above && before[before.length - 1 - below] === after[after.length - 1 - below]) below++;
-  if (above + below < least) return 'release';
+  if (above + below < least) {
+    // Chats that only change places, as busy ones often do, leave the list as high as it was.
+    const known = new Set(before);
+    return before.length === after.length && after.every((key) => known.has(key)) ? 'keep' : 'release';
+  }
   if (after.length >= before.length) return 'keep';
   return above > 0 && inView.has(after[above - 1]!) ? 'hold' : 'release';
 }
