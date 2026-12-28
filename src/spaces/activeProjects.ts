@@ -2,10 +2,11 @@
  * Active projects: the star chip first in the Space row, a view that lists the projects being worked on from every
  * Space of every connected computer in one list, as the desktop's star does.
  *
- * CDXC:Spaces 2026-11-12 SEE-ALSO: the DECISION in packages/gx-core/src/sidebar_view/active_projects.rs, which this
- * mirrors rule for rule: a project is active while one of its sessions works, waits on the user (approval, question,
- * attention) or still runs something in the background, or was used in the last 8 hours, and the project of the
- * session open now always stays; it leaves as soon as neither holds. The list is flat, in the Space row's order and
+ * CDXC:Spaces 2026-12-28 SEE-ALSO: the two DECISIONs in packages/gx-core/src/sidebar_view/active_projects.rs, which
+ * this mirrors rule for rule: a project is active while one of its sessions works or still runs something in the
+ * background, for 24 hours from when one began to wait on the user (approval, question, attention) or was last used, or
+ * when one was used in the last 8 hours, and the project of the session open now always stays; it leaves as soon as
+ * none holds. The list is flat, in the Space row's order and
  * each Space's own project order, with every session of a project. The computer's `sidebarActiveProjects` switch
  * (Settings > Sidebar, on by default) shows or hides the star; a long press on it turns that
  * switch off on the computer.
@@ -25,6 +26,8 @@ export const ACTIVE_SPACE_ICON = 'starFilled';
 export const ACTIVE_SPACE_COLOR = '#e8b931';
 /** How long a project stays active after it was last used. */
 export const ACTIVE_RECENT_MS = 8 * 60 * 60 * 1000;
+/** How long a session that waits on the user keeps its project active. */
+export const ACTIVE_WAITING_MS = 24 * 60 * 60 * 1000;
 
 /** What the rule reads of a session, from the drawer's sessions and the Unified list's alike. */
 export type ActiveRuleSession = {
@@ -35,6 +38,8 @@ export type ActiveRuleSession = {
   hasQuestion: boolean;
   hasBackgroundWork: boolean;
   lastInteractionMs: number | null;
+  /** The newest of when its attention began, when the user last wrote to it and what its waiting side chats did. */
+  waitingSinceMs?: number | null;
   isBrowser?: boolean;
 };
 
@@ -49,21 +54,25 @@ export function activeProjectsOn(summary: GhostexMobileSummary | null | undefine
 
 /** gx-core `row_keeps_active`: whether this session keeps its project in the list at `nowMs`. */
 export function sessionKeepsActive(session: ActiveRuleSession, nowMs: number): boolean {
-  if (session.isBrowser === true || session.muted === true) return false;
-  if (
-    session.activity === 'working' ||
-    session.activity === 'attention' ||
-    session.awaitingApproval ||
-    session.hasQuestion ||
-    session.hasBackgroundWork
-  ) {
-    return true;
-  }
-  return session.lastInteractionMs !== null && session.lastInteractionMs + ACTIVE_RECENT_MS > nowMs;
+  const ends = activeUntilMs(session);
+  return ends !== null && ends > nowMs;
 }
 
-function parseMs(iso: string): number | null {
-  const trimmed = iso.trim();
+/** When this session stops keeping its project with no new summary: `Infinity` while it works, `null` when it keeps none. */
+function activeUntilMs(session: ActiveRuleSession): number | null {
+  if (session.isBrowser === true || session.muted === true) return null;
+  const attention = session.activity === 'attention' || session.awaitingApproval;
+  if (session.activity === 'working' || (session.hasBackgroundWork && !attention)) return Infinity;
+  const used = session.lastInteractionMs;
+  if (attention || session.hasQuestion) {
+    const since = Math.max(used ?? 0, session.waitingSinceMs ?? 0);
+    return since > 0 ? since + ACTIVE_WAITING_MS : null;
+  }
+  return used === null ? null : used + ACTIVE_RECENT_MS;
+}
+
+function parseMs(iso: string | undefined): number | null {
+  const trimmed = (iso ?? '').trim();
   if (trimmed.length === 0) return null;
   const ms = Date.parse(trimmed);
   return Number.isNaN(ms) ? null : ms;
@@ -78,7 +87,14 @@ export function activeRuleSession(session: GhostexSession, awaitingAnswer: boole
     hasQuestion: hasQuestion(session.pendingQuestionCount, awaitingAnswer && session.awaitingAnswer),
     hasBackgroundWork: showsBackgroundWork(session),
     lastInteractionMs: parseMs(session.lastInteractionAt) ?? parseMs(session.lastActiveAt),
+    waitingSinceMs: waitingSinceMs(session),
   };
+}
+
+/** gx-core `waiting_since_ms` with the user's last message: what a wait is counted from beside its last activity. */
+export function waitingSinceMs(session: GhostexSession): number | null {
+  const since = Math.max(parseMs(session.attentionEnteredAt) ?? 0, parseMs(session.lastUserMessageAt) ?? 0);
+  return since > 0 ? since : null;
 }
 
 /**
@@ -190,16 +206,18 @@ export function filterSummaryForActiveProjects(
 }
 
 /**
- * The next time a session's 8 hours run out after `nowMs` (its project may then leave the list), or `null` when none
- * does: a session that works or waits leaves only with a new summary.
+ * The next time a session's hours run out after `nowMs` (its project may then leave the list), or `null` when none do:
+ * a session that works leaves only with a new summary.
  */
 export function nextActiveExpiryMs(sessions: readonly GhostexSession[], nowMs: number): number | null {
   let next: number | null = null;
   for (const session of sessions) {
-    const at = parseMs(session.lastInteractionAt) ?? parseMs(session.lastActiveAt);
-    if (at === null) continue;
-    const ends = at + ACTIVE_RECENT_MS;
-    if (ends > nowMs && (next === null || ends < next)) next = ends;
+    // Its computer may or may not say that a question card is open, and that decides which hours count.
+    for (const awaitingAnswer of session.awaitingAnswer ? [true, false] : [true]) {
+      const ends = activeUntilMs(activeRuleSession(session, awaitingAnswer));
+      if (ends === null || ends === Infinity) continue;
+      if (ends > nowMs && (next === null || ends < next)) next = ends;
+    }
   }
   return next;
 }
