@@ -658,7 +658,7 @@ function AskCard({ ask, chat, dispatch }: { ask: JsonRecord; chat: RustChat; dis
     return (
       <View style={styles.askCard}>
         <GoneNotice gone={obj(ask.gone)} dispatch={dispatch} />
-        <SecretPing chat={chat} row={row} replyInBar />
+        <SecretPing chat={chat} row={row} replyInBar onOpenSender={(command) => dispatch(command as never)} />
       </View>
     );
   }
