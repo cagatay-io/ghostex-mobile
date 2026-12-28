@@ -91,7 +91,10 @@ export type ActionFields = {
   /** Stop all running background work for this session (Background pill sheet). Desktop: `background_tasks.rs`. */
   stopBackgroundWork: {};
   /** Open one of the coordinator's threads: gxserver resumes it if closed, then the host opens its tab. */
-  openCoordinatorThread: { projectId: string; sessionId: string };
+  /** `at` (epoch ms) scrolls the opened chat to that moment (core `extras/recent_menu.rs`). */
+  openCoordinatorThread: { projectId: string; sessionId: string; at?: number | null };
+  /** Reply (`op: "reply"`) or Change my answer (`op: "change"`) on the Recent row `key`. */
+  recentReply: { op: 'reply' | 'change'; key: string; text: string; undoLabel?: string };
   openSideChat: { projectId: string; sessionId: string };
   /** `sessionId` names one of this chat's side chats; without it, this chat itself. */
   bringBackSideChat: { sessionId?: string };

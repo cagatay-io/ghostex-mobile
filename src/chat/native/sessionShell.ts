@@ -85,6 +85,19 @@ export async function openSessionTab(
   useTerminalStore.getState().selectTab(sessionKey);
 }
 
+/** The moment (epoch ms) an opened chat scrolls to once it is shown: when a card in Recent was asked in it. */
+const moments = new Map<string, number>();
+const momentKey = (machineId: string, projectId: string, sessionId: string): string =>
+  JSON.stringify([machineId, projectId, sessionId]);
+
+/** The chat's moment, once. */
+export function takeChatMoment(machineId: string, projectId: string, sessionId: string): number | null {
+  const key = momentKey(machineId, projectId, sessionId);
+  const at = moments.get(key);
+  moments.delete(key);
+  return at ?? null;
+}
+
 /**
  * The branch switcher's pick (`selectForkBranch`): a stopped branch is woken first, because a
  * stopped row has no live session to open, then its tab is opened. Throws when either step fails.
@@ -97,6 +110,7 @@ export async function openForkBranch(machine: MachineConnectionTarget, params: u
   const sessionId = text('sessionId');
   if (projectId.length === 0 || sessionId.length === 0) throw new Error('The branch has no session.');
   if (text('lifecycleState') === 'stopped') await runGhostexCli(machine, wakeSessionCommand(sessionId, projectId));
+  if (typeof fields.at === 'number') moments.set(momentKey(machine.id, projectId, sessionId), fields.at);
   // A relayed card's Open terminal (`view: 'terminal'`, gx-chat-core extras/relayed_approvals.rs) opens the thread on
   // its terminal, where its approval is typed.
   await openSessionTab(machine, sessionId, projectId, text('view') === 'terminal');

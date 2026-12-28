@@ -36,6 +36,7 @@ import {
 import { SidebarPalette } from '../../../theme/palette';
 import { runSnoozeChoice } from '../../../components/common/dialog/pickSnoozeEnd';
 import { ANSWER_TOUCH, useAnswerGuard, type AnswerGuard } from './AnswerGuard';
+import { AgentMark } from './agentMark';
 import { Glyph, type GlyphName } from './icons';
 import { arr, isTrue, obj, realStr, str, type JsonRecord } from './json';
 import { Sheet } from '../composer/Sheet';
@@ -1204,6 +1205,8 @@ export type WorkMenuRow = {
   /** Target for the chat's ReplySheet (Reply… and Ask for changes…). */
   replyTarget?: JsonRecord;
   snooze?: JsonRecord[];
+  /** An agent's logo in place of `icon` (Open chat). */
+  agent?: string;
   /** A line between the rows. */
   separator?: true;
   /** The rows this one opens in place (More of a page's menu). */
@@ -1234,6 +1237,24 @@ function menuAction(action: string, label: string, row: JsonRecord): WorkMenuRow
       const replyTarget = obj(row[action]);
       return replyTarget === null ? [] : [{ label, icon: action === 'reply' ? 'arrow-back-up' : 'edit', replyTarget }];
     }
+    // Under Recent (the main repo's gx-chat-core extras/recent_menu.rs).
+    case 'replyTo': {
+      const replyTarget = obj(row.replyTo);
+      return replyTarget === null ? [] : [{ label, icon: 'arrow-back-up', replyTarget }];
+    }
+    case 'changeAnswer': {
+      const rows = arr(row.changeAnswer)
+        .map(obj)
+        .flatMap((choice): WorkMenuRow[] => {
+          const command = choice === null ? null : obj(choice.command);
+          return command === null ? [] : [{ label: str(choice, 'label'), command }];
+        });
+      return rows.length > 0 ? [{ label, icon: 'edit', rows }] : [];
+    }
+    case 'openThread':
+      return run('message-share', row.openThread).map((item) => ({ ...item, agent: str(obj(row.sender), 'agent') }));
+    case 'copyText':
+      return [{ label, icon: 'copy', copy: str(row, 'copyText') }];
     // The usual Reply sheet, whose words are why the suggestion is dismissed.
     case 'dismissWhy': {
       const replyTarget = obj(row.dismissWhy);
@@ -1243,8 +1264,9 @@ function menuAction(action: string, label: string, row: JsonRecord): WorkMenuRow
       return run('circle-check', row.markAnswered);
     case 'unsnooze':
       return run('alarm-off', row.unsnooze);
+    case 'askLater':
     case 'snooze': {
-      const snooze = arr(row.snooze)
+      const snooze = arr(row[action])
         .map(obj)
         .filter((choice): choice is JsonRecord => choice !== null);
       return snooze.length > 0 ? [{ label, icon: 'moon', snooze }] : [];
@@ -1310,10 +1332,12 @@ function rowsOf(menu: unknown, row: JsonRecord, forAgents?: { shown: boolean; to
           ? []
           : [{ label, icon: 'robot', run: forAgents.toggle, checked: forAgents.shown }];
       }
-      if (page === null) return menuAction(action, label, row);
+      const hint = str(entry, 'hint');
+      const said = (rows: WorkMenuRow[]) => (hint.length > 0 ? rows.map((item) => ({ ...item, hint })) : rows);
+      if (page === null) return said(menuAction(action, label, row));
       if (action === 'more') return [{ label, icon: 'dots', rows: rowsOf(entry.rows, row) }];
       const own = pageRow(action, page);
-      return own === null ? menuAction(action, label, row) : [{ label, ...own }];
+      return own === null ? said(menuAction(action, label, row)) : [{ label, ...own }];
     });
 }
 
@@ -1363,6 +1387,7 @@ export function WorkMenuList({
   const styles = useStyles();
   const P = useTranscriptTheme();
   const [snoozing, setSnoozing] = useState<JsonRecord[] | null>(null);
+  const [snoozeTitle, setSnoozeTitle] = useState('Snooze for');
   const pageRows = usePageRows();
   /** The row whose own rows show in place of the menu's (More). */
   const [inside, setInside] = useState<WorkMenuRow | null>(null);
@@ -1374,7 +1399,7 @@ export function WorkMenuList({
       <View>
         <Pressable {...ANSWER_TOUCH} accessibilityRole="button" onPress={() => setSnoozing(null)} style={styles.menuRow}>
           <Glyph name="chevron-left" size={15} color={P.cardMuted} />
-          <Text style={[styles.menuText, { color: P.cardMuted }]}>Snooze for</Text>
+          <Text style={[styles.menuText, { color: P.cardMuted }]}>{snoozeTitle}</Text>
         </Pressable>
         {snoozing.map((choice, index) =>
           choice.separator === true ? (
@@ -1423,7 +1448,10 @@ export function WorkMenuList({
           key={row.label}
           accessibilityRole="button"
           onPress={() => {
-            if (row.snooze !== undefined) setSnoozing(row.snooze);
+            if (row.snooze !== undefined) {
+              setSnoozeTitle(row.label === 'Snooze' ? 'Snooze for' : row.label);
+              setSnoozing(row.snooze);
+            }
             else if (row.rows !== undefined) setInside(row);
             else if (row.local !== undefined) {
               pageRows.run(row.local);
@@ -1440,7 +1468,11 @@ export function WorkMenuList({
           }}
           style={({ pressed }) => [styles.menuRow, pressed && styles.menuRowPressed]}
         >
-          {row.icon !== undefined ? <Glyph name={row.icon} size={15} color={P.cardMuted} /> : null}
+          {row.agent !== undefined && row.agent.length > 0 ? (
+            <AgentMark icon={row.agent} size={15} />
+          ) : row.icon !== undefined ? (
+            <Glyph name={row.icon} size={15} color={P.cardMuted} />
+          ) : null}
           {row.hint !== undefined && row.hint.length > 0 ? (
             <View style={[styles.flex, styles.menuWords]}>
               <Text style={styles.menuText}>{row.label}</Text>
