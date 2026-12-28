@@ -46,11 +46,13 @@ export type OnlineCopy = {
   problem?: string | null;
   /** The computer can't be reached, so answers wait in the visitor's browser. */
   answersWait?: boolean;
+  /** Answers wait on our relay while the computer is off (older computers never say so). */
+  answersViaRelay?: boolean;
 };
 
 /** Where a copy online would go (`onlineAccount`), or why there can be none. */
 export type OnlineAccount =
-  | { available: true; repository: string; first: boolean }
+  | { available: true; repository: string; first: boolean; answersViaRelay?: boolean }
   | { available: false; reason?: string };
 
 export type SharingConfig = {
