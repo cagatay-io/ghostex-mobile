@@ -148,6 +148,7 @@ import {
 } from '../../machines/store';
 import { AchievementsCopy } from '../../copy/achievements';
 import { GxAirCopy } from '../../copy/gxAir';
+import { SessionsMenuCopy } from '../../copy/sessionsMenu';
 import { useGxAirShown } from '../../gxAir/store';
 import { useSettingsStore } from '../../settings/store';
 import { openNoProjectFolder } from '../../settings/openOnComputer';
@@ -1658,7 +1659,7 @@ export function useSessionsScreenMenus({
       {
         kind: 'item',
         key: 'recent',
-        label: 'Recent Projects',
+        label: SessionsMenuCopy.recentProjects,
         icon: <RefreshGlyph size={14} color={menuIconColor} />,
         onPress: () => setOverlay({ kind: 'recentProjects', machine: target }),
       },
@@ -1866,7 +1867,7 @@ export function useSessionsScreenMenus({
     const settings: ContextMenuItem = {
       kind: 'item',
       key: 'settings',
-      label: 'Settings',
+      label: SessionsMenuCopy.settings,
       icon: <SettingsGlyph size={14} color={menuIconColor} />,
       onPress: () => {
         setOverlay(NONE);
@@ -1899,7 +1900,7 @@ export function useSessionsScreenMenus({
         {
           kind: 'item',
           key: 'devices',
-          label: 'Devices',
+          label: SessionsMenuCopy.devices,
           icon: <MachinesGlyph size={14} color={menuIconColor} />,
           onPress: () => {
             setOverlay(NONE);
@@ -1914,7 +1915,7 @@ export function useSessionsScreenMenus({
       items.push({
         kind: 'item',
         key: 'sessions-list',
-        label: 'Sessions',
+        label: SessionsMenuCopy.sessions,
         icon: <ListGlyph size={14} color={menuIconColor} />,
         onPress: () => {
           setOverlay(NONE);
@@ -1949,7 +1950,7 @@ export function useSessionsScreenMenus({
     items.push({
       kind: 'item',
       key: 'search-prompts',
-      label: 'Search Prompts',
+      label: SessionsMenuCopy.searchPrompts,
       icon: <SearchGlyph size={14} color={menuIconColor} />,
       disabled: target === null,
       onPress: () => {
@@ -1976,7 +1977,7 @@ export function useSessionsScreenMenus({
       items.push({
         kind: 'item',
         key: 'recent-projects',
-        label: 'Recent Projects',
+        label: SessionsMenuCopy.recentProjects,
         icon: <ClockGlyph size={14} color={menuIconColor} />,
         onPress: () => setOverlay({ kind: 'recentProjects', machine: target }),
       });
@@ -1986,7 +1987,7 @@ export function useSessionsScreenMenus({
     items.push({
       kind: 'item',
       key: 'more',
-      label: 'More',
+      label: SessionsMenuCopy.more,
       icon: <DotsGlyph size={14} color={menuIconColor} />,
       submenu: true,
       onPress: () => setOverlay({ kind: 'appMenuMore', anchor }),
@@ -2017,7 +2018,7 @@ export function useSessionsScreenMenus({
             {
               kind: 'item' as const,
               key: 'new-space',
-              label: 'New Space',
+              label: SessionsMenuCopy.newSpace,
               icon: <PlusGlyph size={14} color={menuIconColor} />,
               onPress: () => {
                 setOverlay(NONE);
