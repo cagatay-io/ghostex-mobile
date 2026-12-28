@@ -139,10 +139,13 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "keywords": []
   },
   "autopilotHardLimits": {
-    "title": "Hard limits",
+    "title": "Steps you allow",
     "subtitle": "Each off until you turn it on: push a branch, finish a release you asked for, push main, merge pull requests, delete outside the project, change files outside the project, post publicly. They count while Autopilot answers permission cards. Sign-ins, 2FA, identity checks and payments are never done.",
     "options": [],
-    "keywords": []
+    "keywords": [
+      "hard limits",
+      "guardrails"
+    ]
   },
   "autopilotLog": {
     "title": "Summary and log",
