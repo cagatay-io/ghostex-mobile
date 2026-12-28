@@ -13,6 +13,7 @@
 
 import { isAutopilotProject, withoutGbots } from '../contract/gbotsFilter';
 import { showsBackgroundWork } from '../contract/grouping';
+import { homeChatsOf } from '../contract/homeChats';
 import { hasQuestion, type GhostexMobileSummary, type GhostexSession } from '../contract/mobileSummary';
 import { isSidebarSpaceProject } from './otherSpace';
 import { orderedSpaces } from './spaceFilter';
@@ -88,12 +89,13 @@ export function activeRuleSession(session: GhostexSession, awaitingAnswer: boole
 export function activeProjectIds(summary: GhostexMobileSummary, context: ActiveProjectsContext): Set<string> {
   const parentOf = new Map(summary.projects.map((project) => [project.projectId, project.worktreeParentProjectId]));
   const active = new Set<string>();
+  const { placeOf } = homeChatsOf(summary);
   for (const session of summary.sessions) {
     const keeps =
       session.sessionId === context.focusedSessionId ||
       sessionKeepsActive(activeRuleSession(session, summary.capabilities.awaitingAnswer), context.nowMs);
     if (!keeps) continue;
-    active.add(session.projectId);
+    active.add(placeOf(session));
     const parent = parentOf.get(session.projectId);
     if (parent !== undefined && parent.length > 0) active.add(parent);
   }
@@ -169,9 +171,11 @@ export function filterSummaryForActiveProjects(
     .sort((left, right) => left.rank - right.rank || left.index - right.index)
     .map((entry) => entry.projectId);
   const keptIds = new Set(order);
+  const homeChats = homeChatsOf(summary);
   const includeAutopilot = homeProject !== undefined && keptIds.has(homeProject.projectId) && autopilotProjects.length > 0;
   return {
     ...summary,
+    homeChatProjectIds: [...homeChats.projectIds],
     projects: [
       ...order.flatMap((projectId) => {
         const project = projectById.get(projectId);
@@ -183,7 +187,7 @@ export function filterSummaryForActiveProjects(
     workspaceGroups:
       summary.workspaceGroups == null ? summary.workspaceGroups : { ...summary.workspaceGroups, projectOrder: order },
     sessions: [
-      ...summary.sessions.filter((session) => keptIds.has(session.projectId)),
+      ...summary.sessions.filter((session) => keptIds.has(homeChats.placeOf(session))),
       ...(includeAutopilot ? autopilotSessions : []),
     ],
   };

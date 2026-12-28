@@ -21,6 +21,7 @@ import { Animated, Pressable, StyleSheet, Text, View, type ViewInstance } from '
 import { AGENT_ICONS } from '../../assets/agentIcons.generated';
 import { useWasmMaskedTexts } from '../../broadcast/wasmMask';
 import { sessionLinkSummary, type SessionLinksDisplay } from '../../chat/native/sessionLinks';
+import { CHIEF_LABEL } from '../../contract/chief';
 import { isWorker, showsWorkerWorkingDot, type CoordinatorBadge } from '../../contract/coordinatorTree';
 import { gitHostTerms, resolveGitHostProvider } from '../../contract/gitProvider';
 import type { SessionItem } from '../../contract/grouping';
@@ -50,6 +51,7 @@ import {
   CoordinatorGlyph,
   CrewGlyph,
   CrownGlyph,
+  FlowerGlyph,
   HeadsetGlyph,
   PencilGlyph,
   PinGlyph,
@@ -197,12 +199,14 @@ function ChatRow(props: ChatRowProps) {
    * more than one computer is connected (2026-11-12, machines/computerIcons.ts).
    */
   const look = useComputerTabIcon(machineId) ?? PLAIN_COMPUTER;
+  /** What the row reads in place of its chat's title. */
+  const fixedName = item.chiefRow === true ? CHIEF_LABEL : item.machineFold?.machineLabel;
   const elsewhere = item.machineFold === undefined && usual !== null && usual !== machineId;
   const shortName = useComputerShortName(machineId, '');
   const computer = elsewhere ? shortName : '';
 
   const name =
-    item.machineFold?.machineLabel ??
+    fixedName ??
     (session.displayTitle.length > 0 ? session.displayTitle : SessionCopy.fallbackTitle);
   // Its links in the badge's words whatever the setting says of a line, since there is one line for everything.
   const links = useMemo(() => {
@@ -221,11 +225,11 @@ function ChatRow(props: ChatRowProps) {
   const age = idle && showAge ? shortAge(session.lastInteractionAt, nowMs) : null;
   const box = session.cloudBox?.boxName ?? session.agentbox?.boxName ?? '';
   const maskInputs = useMemo(
-    () => [...(item.machineFold === undefined ? [name] : []), ...(link !== null ? [link.label] : [])],
-    [name, link?.label, item.machineFold],
+    () => [...(fixedName === undefined ? [name] : []), ...(link !== null ? [link.label] : [])],
+    [name, link?.label, fixedName],
   );
   const mask = useWasmMaskedTexts(maskInputs);
-  const shownName = item.machineFold === undefined ? mask(name) : name;
+  const shownName = fixedName === undefined ? mask(name) : name;
 
   const tag = resolveSessionTag(session, props.customSessionTags);
   const iconId = resolveAgentArtId(session.agentIcon, session.agentName.length > 0 ? session.agentName : session.agent);
@@ -237,7 +241,9 @@ function ChatRow(props: ChatRowProps) {
     iconId !== 'browser';
   const asleep = looksAsleep(session);
   const lead: ReactNode =
-    item.machineFold !== undefined ? (
+    item.chiefRow === true ? (
+      <FlowerGlyph size={LIST_ICON} color={ink.muted} />
+    ) : item.machineFold !== undefined ? (
       <ComputerIconGlyph look={look} size={17} color={ink.muted} />
     ) : clock !== null ? (
       <ClockGlyph
@@ -394,7 +400,7 @@ function ChatRow(props: ChatRowProps) {
           {badge.count > 0 ? <Text style={[styles.small, { color: crewTint(badge.tone) }]}>{badge.count}</Text> : null}
         </View>
       ) : null}
-      {props.showPin && session.isPinned && threads === 0 && (nesting?.depth ?? 0) === 0 ? (
+      {props.showPin && item.chiefRow !== true && session.isPinned && threads === 0 && (nesting?.depth ?? 0) === 0 ? (
         <PinGlyph size={13} color={ink.muted} />
       ) : null}
     </>

@@ -20,7 +20,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useWasmMaskedText } from '../../broadcast/wasmMask';
 import type { GlyphName } from '../../chat/native/cards/icons';
 import { sessionLinksDisplay } from '../../chat/native/sessionLinks';
-import { HOME_LABEL } from '../../contract/chief';
+import { CHATS_LABEL, CHATS_SPOKEN_LABEL } from '../../contract/chief';
 import type {
   CollectionHeaderItem,
   GroupHeaderItem,
@@ -33,7 +33,6 @@ import type {
 import type { GhostexAgentLauncher, GhostexMobileSummary } from '../../contract/mobileSummary';
 import { SessionsPageCopy } from '../../copy/sessionsPage';
 import { t } from '../../i18n';
-import { machineDisplayLabel, useMachinesStore } from '../../machines/store';
 import SessionTile from '../../screens/wall/SessionTile';
 import WallTileRow from '../../screens/wall/WallTileRow';
 import { useSettingsStore, useWordsInUse } from '../../settings/store';
@@ -47,7 +46,6 @@ import type { MenuAnchor } from './ContextMenu';
 import type { DrawerBlock } from './drawerModel';
 import {
   ChevronRightGlyph,
-  FlowerGlyph,
   FolderGlyph,
   LaptopOffGlyph,
   MessageGlyph,
@@ -85,12 +83,10 @@ export type ProjectListActions = {
   folderMark: (machineId: string, header: ProjectHeaderItem) => void;
   /** A press on one of a project's folder rows (ProjectFolders.tsx): its menu; null is the main folder. */
   folderMenu: (machineId: string, header: ProjectHeaderItem, folder: string | null) => void;
-  /** Main Hub's "Ask anything" row: starts the computer's Chief of Staff on its default agent. */
-  openHomeChief: (machineId: string, header: ProjectHeaderItem) => void;
-  /** Main Hub's "Ask anything" row long press: opens Earlier Chats even while no chat is open. */
-  openHomeChiefMenu: (machineId: string, header: ProjectHeaderItem) => void;
-  /** Main Hub's long press: what it is, Start Chief of Staff before its first open, the project's options. */
-  homeMenu: (machineId: string, header: ProjectHeaderItem) => void;
+  /** Ghostex AI's "Ask anything" row: starts the computer's Ghostex AI on its default agent. */
+  openHomeChief: (machineId: string) => void;
+  /** Its long press: opens Earlier Chats even while no chat is open. */
+  openHomeChiefMenu: (machineId: string) => void;
   /** A state card's main button (its label is the item's `actionHint`). */
   stateCard: (machineId: string, item: StateCardItem) => void;
   /** An empty list's Try again: reads the computer again. */
@@ -173,15 +169,24 @@ export function useProjectList(input: ProjectListInput): {
       const { actions, summaryOf, groupsOpacityPercent } = latest.current;
       const drawn = ((): ReactElement | null => {
         switch (row.kind) {
+          case 'chief':
           case 'chat': {
             const { item } = row;
+            if (item === null) {
+              return (
+                <ChiefPlaceholderRow
+                  onPress={() => actions.openHomeChief(row.machineId)}
+                  onLongPress={() => actions.openHomeChiefMenu(row.machineId)}
+                />
+              );
+            }
             const key = `${item.machineId}:${item.session.sessionId}`;
             const summary = summaryOf(item.machineId);
             return (
               <ChatRow
                 item={item}
                 active={selectedSessionKey === key || item.nesting?.containsActive === true}
-                usual={row.usual}
+                usual={row.kind === 'chat' ? row.usual : null}
                 surface={appearance.background}
                 customSessionTags={summary?.customSessionTags}
                 linksDisplay={sessionLinksDisplay(summary?.sidebarSessionLinks)}
@@ -316,6 +321,7 @@ function HeaderButton({ label, onPress, children }: { label: string; onPress: ()
 /** What a project, a session group and a project group share: an icon, the name, what stands at its right. */
 function HeaderRow({
   title,
+  spoken,
   lead,
   collapsed,
   containsActive,
@@ -332,6 +338,8 @@ function HeaderRow({
   buttons,
 }: {
   title: string;
+  /** What a screen reader says in place of the title. */
+  spoken?: string;
   lead: ReactNode;
   collapsed: boolean;
   /** Closed with the open session inside. */
@@ -355,7 +363,7 @@ function HeaderRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={shownTitle}
+      accessibilityLabel={spoken ?? shownTitle}
       accessibilityValue={value}
       accessibilityState={{ expanded: !collapsed }}
       onPress={onToggle}
@@ -407,19 +415,16 @@ function ProjectHeader({
   const { actions, hideProjectIcons, appearance, blocks } = input.current;
   const ink = useSidebarInk();
   const showIcons = useSettingsStore((state) => state.settings.sessionsShowProjectIcons);
-  const home = header.isHome === true;
-  const title = home ? HOME_LABEL : header.title;
+  const chats = header.isNoProject === true;
+  const title = chats ? t(CHATS_LABEL) : header.title;
   const shownTitle = useWasmMaskedText(title);
-  const menu = (): void =>
-    home ? actions.homeMenu(machineId, header) : actions.projectMenu(...acting(machineId, header));
-  const problem = home ? undefined : header.folderProblem;
+  const menu = (): void => actions.projectMenu(...acting(machineId, header));
+  const problem = header.folderProblem;
   // An open project's chats say it themselves.
   const computers = header.chatsOn ?? header.machineIds ?? [acting(machineId, header)[0]];
   const notLive = useAllAway(computers) && (header.collapsed || header.sessionCount === 0);
   const awayValue = useAwayValue(computers[0], notLive);
-  const lead = hideProjectIcons ? null : home ? (
-    <FlowerGlyph size={LIST_ICON} color={ink.muted} />
-  ) : header.isNoProject === true ? (
+  const lead = hideProjectIcons ? null : chats ? (
     <MessageGlyph size={LIST_ICON} color={ink.muted} />
   ) : showIcons ? (
     <ProjectIcon icon={header.icon} title={shownTitle} size={LIST_ICON} />
@@ -428,6 +433,7 @@ function ProjectHeader({
   return (
     <HeaderRow
       title={title}
+      spoken={chats ? t(CHATS_SPOKEN_LABEL) : undefined}
       lead={lead}
       muted={header.muted}
       value={awayValue}
@@ -442,7 +448,7 @@ function ProjectHeader({
       onMenu={menu}
       beside={
         <>
-          {home || header.isNoProject === true ? null : <ProjectFoldersChip machineId={machineId} header={header} />}
+          {chats ? null : <ProjectFoldersChip machineId={machineId} header={header} />}
           {notLive ? <NotLive machineId={computers[0]!} /> : null}
           {problem === undefined ? null : (
             <HeaderButton
@@ -460,18 +466,12 @@ function ProjectHeader({
           <HeaderButton label={SessionsPageCopy.options(shownTitle)} onPress={menu}>
             <MoreGlyph size={18} color={ink.muted} />
           </HeaderButton>
-          {/*
-            CDXC:Chief 2026-11-27 DECISION: User (Q5299): the Ghostex AI header keeps only what belongs to Ghostex AI:
-            nothing to start a terminal or an agent with, and its ⋯ opens the same menu as the long press.
-          */}
-          {home ? null : (
-            <HeaderButton
-              label={SessionsPageCopy.startIn(shownTitle)}
-              onPress={() => actions.agentMenu(...acting(machineId, header))}
-            >
-              <PlusGlyph size={20} color={ink.text} />
-            </HeaderButton>
-          )}
+          <HeaderButton
+            label={SessionsPageCopy.startIn(shownTitle)}
+            onPress={() => actions.agentMenu(...acting(machineId, header))}
+          >
+            <PlusGlyph size={20} color={ink.text} />
+          </HeaderButton>
         </>
       }
     />
@@ -546,7 +546,7 @@ function CollectionHeader({
   );
 }
 
-/** Ghostex AI's row before its first open, and a project's folders while their chip is open. */
+/** A project's folders while their chip is open. */
 function UnderHeader({
   row,
   actions,
@@ -555,17 +555,6 @@ function UnderHeader({
   actions: ProjectListActions;
 }) {
   const { header, machineId } = row;
-  const record = useMachinesStore((state) => state.machines.find((machine) => machine.id === machineId));
-  if (header.isHome === true && header.chief === null) {
-    return (
-      <ChiefPlaceholderRow
-        onPress={() => actions.openHomeChief(machineId, header)}
-        onLongPress={() => actions.openHomeChiefMenu(machineId, header)}
-        machineId={machineId}
-        machineLabel={record === undefined ? undefined : machineDisplayLabel(record)}
-      />
-    );
-  }
   // The folders are this list's own copy's, so their menu acts there, not on `actionTarget`.
   return (
     <ProjectFolderRows
