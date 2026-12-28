@@ -133,6 +133,7 @@ import {
   StripCopy,
   WebPreviewCopy,
 } from '../../copy';
+import { LivePagesCopy } from '../../copy/livePages';
 import { isDemoMachine } from '../../demo/identity';
 import { Glyph } from '../../chat/native/cards/icons';
 import { currentInbox } from '../../inbox/store';
@@ -1947,6 +1948,16 @@ export function useSessionsScreenMenus({
         },
       });
     }
+    items.push({
+      kind: 'item',
+      key: 'live-pages',
+      label: LivePagesCopy.title,
+      icon: <Glyph name="file-type-html" size={14} color={menuIconColor} />,
+      onPress: () => {
+        setOverlay(NONE);
+        navigation.navigate('LivePages');
+      },
+    });
     items.push({
       kind: 'item',
       key: 'search-prompts',

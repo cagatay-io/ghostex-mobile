@@ -234,6 +234,12 @@ export default function SearchPanel({
     />
   ) : !byDay && search.building !== null ? (
     <Text style={styles.footer}>{SearchCopy.building(search.building.checked, search.building.total)}</Text>
+  ) : search.pagesBuilding !== null ? (
+    <Text style={styles.footer}>{SearchCopy.pagesBuilding(search.pagesBuilding.checked, search.pagesBuilding.total)}</Text>
+  ) : search.pagesMore > 0 ? (
+    <Text style={styles.footer}>{SearchCopy.pagesMore(search.pagesMore)}</Text>
+  ) : search.pagesOlder.length > 0 ? (
+    <Text style={styles.footer}>{SearchCopy.pagesOlder(maskText(search.pagesOlder.join(', ')))}</Text>
   ) : undefined;
 
   const historyTitle = projectHistory === null ? '' : maskText(projectHistory.title);
@@ -330,7 +336,7 @@ export default function SearchPanel({
               appearance={appearance}
               styles={rowStyles}
               onPress={openRow}
-              onPreview={item.target.kind === 'chat' ? showPreview : null}
+              onPreview={item.target.kind === 'chat' && item.target.found === undefined ? showPreview : null}
             />
           )}
           renderSectionHeader={({ section }) =>
