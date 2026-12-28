@@ -548,7 +548,7 @@ function ClosedAnswers({
           {str(answer, 'label')}
         </Text>
       )}
-      {isTrue(answer, 'recommended') && !isTrue(answer, 'picked') ? <RecommendedStar /> : null}
+      {isTrue(answer, 'recommended') && !isTrue(answer, 'picked') ? <RecommendedStar color={P.foreground} /> : null}
     </Pressable>
   );
   const replySegment = (target: Record<string, unknown>) => (

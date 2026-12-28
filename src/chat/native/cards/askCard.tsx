@@ -285,7 +285,7 @@ export function AskOption({
       </View>
       {recommended === true ? (
         <View style={styles.optionStar}>
-          <RecommendedStar />
+          <RecommendedStar color={P.foreground} />
         </View>
       ) : null}
       {keyLabel !== undefined ? <Keycap label={keyLabel} lit={picked} /> : null}
@@ -294,7 +294,8 @@ export function AskOption({
 }
 
 /**
- * The mark of the answer the agent recommends: a small star in the asking colour, never the word. `corner` puts it in
+ * The mark of the answer the agent recommends: a small star, never the word. `color` is the colour of
+ * the answer's own text. `corner` puts it in
  * the top right corner of a tall answer button, whose words keep `RECOMMENDED_STAR_ROOM` free at their end.
  *
  * CDXC:SessionChat 2026-11-02 DECISION:
@@ -302,12 +303,12 @@ export function AskOption({
  *
  * CDXC:Inbox 2026-12-28 DECISION:
  * User, of Catch up's answers on the phone: "I don't like how "recommended" looks here. Just put a star on the top right of the button, please, not write "recommended" on a second line. This looks ugly." On the phone every recommended answer has the star alone; a screen reader still says the word (`spokenAnswer`).
+ * Then, of the star in the questions' pink: "i dont like the color pls just make it match the color of the text itself". It takes the text's colour exactly, never a dimmed or tinted one; for this star that supersedes the pink of 2026-11-11 (`askColor`).
  */
-export function RecommendedStar({ corner = false }: { corner?: boolean }) {
+export function RecommendedStar({ color, corner = false }: { color: string; corner?: boolean }) {
   const styles = useStyles();
-  const P = useTranscriptTheme();
   // The glyph fills two thirds of its box.
-  const star = <Glyph name="star" size={corner ? 16 : 13} color={askColor(P.light)} />;
+  const star = <Glyph name="star" size={corner ? 16 : 13} color={color} />;
   return (
     <View pointerEvents="none" style={corner ? styles.cornerStar : styles.inlineStar}>
       {star}

@@ -195,7 +195,7 @@ export default function RunFoot({
           {more.length > 0 && more !== label ? <Text style={[styles.hint, { color: muted }]}>{more}</Text> : null}
         </View>
       )}
-      {best === true ? <RecommendedStar corner /> : null}
+      {best === true ? <RecommendedStar corner color={foreground} /> : null}
     </Pressable>
   );
   const answers = inChat
