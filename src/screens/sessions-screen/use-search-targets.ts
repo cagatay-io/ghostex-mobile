@@ -145,6 +145,9 @@ export function useSearchTargets({
       case 'prompt':
         receiveShared([{ kind: 'text', text: target.content }]);
         return navigation.navigate('ShareToChat');
+      case 'feedback':
+        // As the ☰ menu's row: the computer whose list shows gathers the details.
+        return navigation.navigate('Feedback', shownMachineId === null ? undefined : { machineId: shownMachineId });
     }
   };
   return { openTarget, onSearchDismissed };
