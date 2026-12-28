@@ -94,6 +94,7 @@ import { ScreenArtBackdrop, useHasScreenArtBackdrop } from '../theme/ScreenArtBa
 import { readableSecondaryText } from '../theme/sidebarAppearance';
 import { useAppearance, useAppearanceIsLight, type Appearance } from '../theme/useAppearance';
 import { InboxCounts, InboxProjectIcon, SuggestionsTile, UrgentTile } from './inbox/parts';
+import { approvalMenuItems } from './inbox/approvalMenuItems';
 import StartSheet from './inbox/StartSheet';
 import { useAppearanceHeader } from './settings/useAppearanceHeader';
 
@@ -526,11 +527,7 @@ export default function InboxScreen({ navigation }: Props) {
       items.push({ kind: 'separator', key: 'answer-line' });
     }
     if (item.allows !== null) {
-      const { code, path, more, why } = item.allows;
-      for (const [key, words] of Object.entries({ path, code, more, why })) {
-        if (words.length > 0) items.push({ kind: 'note', key, label: masked(words) });
-      }
-      items.push({ kind: 'separator', key: 'allows-line' });
+      items.push(...approvalMenuItems(item.allows, masked));
     }
     if (!item.finished && !item.busy && item.answers !== null) {
       item.answers.forEach((answer, index) => {

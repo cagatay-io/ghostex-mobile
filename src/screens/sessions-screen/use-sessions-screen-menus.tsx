@@ -7,6 +7,8 @@
  * launchAgent) run in their original relative order.
  */
 
+import { muteProject } from '../../inbox/store';
+import { muteSpace } from '../../spaces/spacesClient';
 import { staysUnderCoordinator } from '../../contract/coordinatorTree';
 import { filteredNewSessionTarget, unifiedNewSessionTarget, type ActiveProject } from '../../contract/unified/choices';
 import { pickSnoozeEnd } from '../../components/common/dialog/pickSnoozeEnd';
@@ -109,6 +111,7 @@ import { GbotGhost } from '../../components/sessions/GbotFace';
 import { noProjectIdIn } from '../../contract/chief';
 import { projectHeaderOf, type ProjectHeaderItem } from '../../contract/grouping';
 import {
+  type GhostexMobileSummary,
   agentIconColor,
   agentIconTint,
   displayStatus,
@@ -251,6 +254,19 @@ function projectFoldersOf(header: ProjectHeaderItem): ProjectFoldersInput | null
  * (server/src/ghostex_cli/coordinator/command.rs): the coordinator exists, so the phone opens it rather than making
  * another. Null for any other refusal.
  */
+/** The muted Space a project is in, itself or through its Project Group. */
+function mutedSpaceOf(summary: GhostexMobileSummary | null | undefined, projectId: string) {
+  const collection = collectionIdForProject(summary?.projectCollectionsState ?? null, projectId);
+  return (
+    Object.values(summary?.sidebarSpaces.spaces ?? {}).find(
+      (space) =>
+        space.muted === true &&
+        (space.memberProjectIds.includes(projectId) ||
+          (collection !== null && space.memberCollectionIds.includes(collection))),
+    ) ?? null
+  );
+}
+
 export function createdButNotStartedSessionId(reason: string): string | null {
   const reference = /Created coordinator ([^\s,]+), but its agent did not start/.exec(reason)?.[1];
   const sessionId = reference?.split(':').pop();
@@ -1222,6 +1238,29 @@ export function useSessionsScreenMenus({
           autopilotByMachineId[ctx.machine.id]?.[header.projectId] !== true,
         );
         return;
+      case 'mute': {
+        setOverlay(NONE);
+        const own = summaryFor(ctx.machine.id);
+        const project = own?.projects.find((entry) => entry.projectId === header.projectId);
+        const space = project?.mutedBySpace === true ? mutedSpaceOf(own, header.projectId) : null;
+        if (space === null) {
+          // Each computer keeps its own mute, and the list shows its copies as one project.
+          const here = [header.projectId, ...(header.copies ?? []).map((copy) => copy.projectId)];
+          const copies = header.everyCopy ?? [];
+          const targets = [...here.map((projectId) => ({ machineId: ctx.machine.id, projectId })), ...copies].filter(
+            (copy, index, all) =>
+              all.findIndex((other) => other.machineId === copy.machineId && other.projectId === copy.projectId) ===
+              index,
+          );
+          for (const copy of targets) muteProject(copy.machineId, copy.projectId, header.muted !== true);
+          for (const machine of useMachinesStore.getState().machines) {
+            if (targets.some((copy) => copy.machineId === machine.id)) void refreshMachine(machine);
+          }
+        } else {
+          void muteSpace(ctx.machine, space.spaceId, false).then(() => refreshMachine(ctx.machine));
+        }
+        return;
+      }
       case 'projectDetails':
         setOverlay({ kind: 'projectDetails', ctx });
         return;
@@ -1317,6 +1356,15 @@ export function useSessionsScreenMenus({
         ownDisabled,
         autopilot: home || bot === true ? null : (autopilotByMachineId[ctx.machine.id]?.[header.projectId] ?? null),
         folders: home || bot === true ? null : projectFoldersOf(header),
+        mute:
+          home || bot === true || header.projectId.length === 0 || summary?.capabilities.mutes !== true
+            ? null
+            : {
+                muted: header.muted === true,
+                spaceName: summary?.projects.some((p) => p.projectId === header.projectId && p.mutedBySpace)
+                  ? (mutedSpaceOf(summary, header.projectId)?.name ?? null)
+                  : null,
+              },
       },
       sessionMenuLayout,
     );
