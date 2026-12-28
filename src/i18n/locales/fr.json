@@ -4802,7 +4802,6 @@
  "Do it": "Le faire",
  "Remove {name} from all your computers?": "Retirer {name} de tous vos ordinateurs ?",
  "It can use none of them until you approve it again.": "Il ne pourra en utiliser aucun tant que vous ne l'aurez pas approuvé de nouveau.",
- "This goes to the agent as one message about a minute after the last one you queued, once it isn't busy.": "Cela part à l’agent en un seul message environ une minute après le dernier ajout à la file, dès qu’il n’est pas occupé.",
  "This phone loses its access to all of them. To use them again, show a code on one of them and pair again.": "Ce téléphone perd l'accès à tous. Pour les utiliser de nouveau, affichez un code sur l'un d'eux et jumelez à nouveau.",
  "{phone} is removed. Still open on: {computers}.": "{phone} est retiré. Encore ouvert sur : {computers}.",
  "{phone} is removed. Maybe still open on: {computers}.": "{phone} est retiré. Peut-être encore ouvert sur : {computers}.",
