@@ -12,7 +12,6 @@ import { CatchUpSeats, type CatchUpSeat, type SeatColors } from '../../chat/nati
 import { Glyph } from '../../chat/native/cards/icons';
 import { answerLines, answersPerLine, ReadOn, shortAnswersPerLine, useLowWindow } from '../../chat/native/cards/ReadOn';
 import { MenuSheet } from '../../chat/native/composer/MenuSheet';
-import { inWords } from '../../chat/native/cards/answers';
 import { UndoNotice } from '../../components/common/UndoNotice';
 import { InboxCopy } from '../../copy';
 import { suggestionDismiss, type InboxAnswer, type InboxItem } from '../../inbox/list';
@@ -140,11 +139,12 @@ export default function RunFoot({
   // What is ticked, what is written, or both: words beside ticks are the note that goes with them.
   const send = (): void => {
     const picks = [...ticks].sort((a, b) => a - b).flatMap((at) => only?.choices[at]?.label ?? []);
-    const extra =
-      picks.length > 0 && words.length > 0 && only?.takesNote !== true
-        ? // An older Ghostex on its computer keeps only the ticks, so both go as words.
-          { text: inWords(picks, words) }
-        : { ...(words.length > 0 ? { text: words } : {}), ...(picks.length > 0 ? { picks } : {}) };
+    const extra = {
+      ...(words.length > 0 ? { text: words } : {}),
+      ...(picks.length > 0 ? { picks } : {}),
+      // An older Ghostex on its computer keeps only the ticks, so both go as words.
+      ...(picks.length > 0 && words.length > 0 && only?.takesNote !== true ? { asWords: true } : {}),
+    };
     onAnswer({
       mark: 'answered',
       label: picks.length > 0 ? InboxCopy.answered : InboxCopy.replied,

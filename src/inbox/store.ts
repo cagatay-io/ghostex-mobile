@@ -10,6 +10,7 @@
 import { useMemo } from 'react';
 import { create } from 'zustand';
 
+import { inWords } from '../chat/native/cards/answers';
 import { obj, str } from '../chat/native/cards/json';
 import { answerUndoMs } from '../settingsSync/unsend';
 import { answeredApproval } from '../chat/rust/host';
@@ -389,6 +390,16 @@ async function sendOwnerAnswer(
 /** What the reader wrote and ticked, which an answer that was taken back or did not go through gives back to its item. */
 export type InboxWritten = { reply?: string; picks?: string[] };
 
+/**
+ * A command as its computer gets it. `asWords` marks a reply for an older Ghostex, which takes ticks or words but not
+ * both: until it goes out, the command keeps the two apart for an Undo (desktop gx_store/inbox `as_sent`).
+ */
+function asSent(command: unknown): unknown {
+  type Reply = { asWords?: boolean; picks?: string[]; text?: string };
+  const { asWords, picks = [], text = '', ...own } = (command ?? {}) as Reply;
+  return asWords === true ? { ...own, text: inWords(picks, text) } : command;
+}
+
 /** What an answer that did not go through is called on its item, and what goes back in its box. */
 export type InboxWords = InboxWritten & { label: string };
 
@@ -414,7 +425,7 @@ export async function sendInboxAnswer(
     own === null
       ? await keepChanging(
           machineId,
-          { op: 'answer', projectId, sessionId, item: item.id, offer, command, answerId, waitMs },
+          { op: 'answer', projectId, sessionId, item: item.id, offer, command: asSent(command), answerId, waitMs },
           () => !takenBack.has(answerId),
         )
       : await sendOwnerAnswer(machineId, item, own);
