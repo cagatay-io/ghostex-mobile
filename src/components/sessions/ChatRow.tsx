@@ -445,7 +445,13 @@ function ChatRow(props: ChatRowProps) {
             {lead}
           </View>
           {session.sessionNote.length > 0 ? <View style={[styles.noteDot, { backgroundColor: ink.noteDot }]} /> : null}
-          {unsentLabel !== null ? <View accessible accessibilityLabel={unsentLabel} style={styles.draftDot} /> : null}
+          {unsentLabel !== null ? (
+            <View
+              accessible
+              accessibilityLabel={unsentLabel}
+              style={[styles.draftDot, { backgroundColor: ink.unsentDot }]}
+            />
+          ) : null}
         </View>
         {nameText}
         <View style={styles.end}>
@@ -530,7 +536,6 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 4,
-    backgroundColor: '#B9D8FA',
   },
   name: { flex: 1, minWidth: 0, fontSize: 17, lineHeight: 22, fontWeight: '400' },
   nameBold: { fontWeight: '600' },

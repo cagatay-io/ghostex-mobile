@@ -809,7 +809,7 @@ export default function SessionRow({
             <View pointerEvents="none" style={[styles.noteDot, inkStyle.noteDot, { left: iconLeft - ds(5) }]} />
           ) : null}
           {/*
-            The unsent dot: 6dp #b9d8fa at the icon's top right, for a draft or a message that still waits.
+            The unsent dot: 6dp at the icon's top right, for a draft or a message that still waits.
           */}
           {unsentLabel !== null ? (
             <View
@@ -818,6 +818,7 @@ export default function SessionRow({
               pointerEvents="none"
               style={[
                 styles.composerDraftDot,
+                inkStyle.composerDraftDot,
                 { left: iconLeft + ds(10), top: ds(8.5) + LINE_SHIFT },
               ]}
             />
@@ -1134,13 +1135,11 @@ const styles = StyleSheet.create({
     height: ds(4),
     borderRadius: ds(2),
   },
-  /* The desktop's composer-draft color (decorations.rs), #B9D8FA in both themes by the user's 2026-09-21 decision there. */
   composerDraftDot: {
     position: 'absolute',
     width: ds(6),
     height: ds(6),
     borderRadius: 999,
-    backgroundColor: '#B9D8FA',
   },
   title: {
     flex: 1,
@@ -1228,6 +1227,7 @@ const inkStyles = inkStyleSheets((ink) =>
     threadLineAcross: { backgroundColor: ink.threadLine },
     containsActiveRing: { borderColor: ink.activeRing },
     noteDot: { backgroundColor: ink.noteDot },
+    composerDraftDot: { backgroundColor: ink.unsentDot },
     title: { color: ink.text },
     titleActive: { color: ink.selectedText },
     titleCoordinator: { color: ink.selectedText },
