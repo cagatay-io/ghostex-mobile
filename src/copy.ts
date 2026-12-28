@@ -2401,6 +2401,10 @@ export const PageAnswersCopy = localized({
     t('Nothing was sent. “{page}” has the same answers as before.').replace('{page}', () => page),
   /** Why the words of a change request are back in the page’s box. */
   youCancelled: 'You cancelled it.',
+  sent: 'Sent',
+  askedForChanges: 'Asked for changes',
+  archived: 'Archived',
+  tooLate: 'Your answer was already sent.',
 } as const);
 
 /** The Inbox of every project: its row on the Sessions screen and the page it opens (`inbox/`). */

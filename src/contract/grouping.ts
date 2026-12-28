@@ -313,6 +313,7 @@ export type SessionKindLabelItem = {
   section: SessionKindSection;
   /** Collapse key: `${projectKey}|${section}` (persisted per machine). */
   kindCollapseKey: string;
+  /** In English: the heading says it through `t`, since the grouped rows are kept when the language changes. */
   label: string;
   collapsed: boolean;
   /** What the heading draws while collapsed. */
@@ -387,7 +388,8 @@ export type SessionKindSection =
   | 'working'
   | 'snoozed';
 
-export const SESSION_KIND_LABELS: Readonly<Record<SessionKindSection, string>> = {
+/** The headings' words in English (`SessionKindLabelItem.label`): read here at start, before a language is in use. */
+const SESSION_KIND_LABELS: Readonly<Record<SessionKindSection, string>> = {
   browser: SessionCopy.browserKindLabel,
   pinned: SessionCopy.pinnedKindLabel,
   autopilot: SessionCopy.autopilotKindLabel,
