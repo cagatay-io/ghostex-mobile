@@ -4965,5 +4965,9 @@
  "Please shorten {file}. {agent} reads only {limit} bytes of rules files in all, and {others} count too, so part of {file} never reaches it. Bring them under {limit} bytes together.": "Tolong persingkat {file}. {agent} hanya membaca total {limit} byte file aturan, dan {others} ikut dihitung, jadi sebagian {file} tidak pernah sampai kepadanya. Buat ukuran semuanya di bawah {limit} byte.",
  "Keep what every task needs, with the most important rules first. Move rules for one area into files of their own, and say in {file} when to read each one. Don't drop a rule or change what it means without asking me: show me first what you want to cut.": "Pertahankan yang dibutuhkan setiap tugas, dengan aturan terpenting di awal. Pindahkan aturan untuk satu bidang ke file tersendiri, dan tulis di {file} kapan masing-masing harus dibaca. Jangan hapus aturan atau ubah maknanya tanpa bertanya kepada saya: tunjukkan dulu apa yang ingin kamu potong.",
  "This project isn't in your project list on that computer.": "Proyek ini tidak ada di daftar proyek Anda di komputer itu.",
- "Couldn't start the new chat. Try again.": "Tidak bisa memulai chat baru. Coba lagi."
+ "Couldn't start the new chat. Try again.": "Tidak bisa memulai chat baru. Coba lagi.",
+ "Swipe left to go to the next space": "Geser ke kiri untuk pindah ke Space berikutnya",
+ "Swipe right to go to the previous space": "Geser ke kanan untuk pindah ke Space sebelumnya",
+ "Next space: {space}": "Space berikutnya: {space}",
+ "Previous space: {space}": "Space sebelumnya: {space}"
 }
