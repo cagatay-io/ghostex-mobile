@@ -35,7 +35,7 @@ const CONNECT_TIMEOUT_MS = 30_000;
 const PROBE_FRESH_MS = 2 * 60_000;
 
 /** How an agent reaches a service: through the hub, its Claude login's claude.ai connector, or its own settings. */
-export type ConnectorWay = 'hub' | 'claudeAi' | 'own';
+export type ConnectorWay = 'hub' | 'claudeAi' | 'own' | 'signedIn';
 
 export type ConnectorsMapAgent = {
   id: string;
@@ -129,7 +129,20 @@ export type ConnectorsMain = { name: string; thisComputer: boolean; state: strin
 
 /** Read the computer's own recommendations. Older builds may not send a catalog. */
 export type ConnectorGuide = { id: string; name: string; path: string; why: string; composioApp: string };
+/**
+ * A Claude account's sign-in to the workspace's Slack (`claudeSlack.accounts` in `/api/readConnectors`, computers from
+ * 2026-12-28).
+ */
+export type ClaudeSlackAccount = {
+  accountId: string;
+  label: string;
+  state: 'none' | 'waiting' | 'signedIn';
+  signInUrl: string;
+  error: string;
+};
 export type ConnectorsHub = {
+  /** Per workspace id; no entry from an older computer. */
+  claudeSlack: Record<string, ClaudeSlackAccount[]>;
   codexMcpFailures: { name: string; reason: string }[];
   catalog: ConnectorGuide[];
   /** Per workspace id. */
@@ -169,7 +182,7 @@ function ruleOf(value: unknown): ConnectorRule {
   return value === 'allow' || value === 'never' ? value : 'ask';
 }
 
-const WAYS: readonly ConnectorWay[] = ['hub', 'claudeAi', 'own'];
+const WAYS: readonly ConnectorWay[] = ['hub', 'claudeAi', 'own', 'signedIn'];
 
 function parseCell(value: unknown): ConnectorsMapCell {
   const cell = record(value) ?? {};
@@ -263,6 +276,7 @@ export async function readConnectorsHub(
     const servers: Record<string, ServerConnection[]> = {};
     const rules: Record<string, ConnectorRules> = {};
     const cli: Record<string, { gh: CliSignIn | null; gws: CliSignIn | null }> = {};
+    const claudeSlack: Record<string, ClaudeSlackAccount[]> = {};
     for (const workspace of list(result.workspaces)) {
       const id = text(workspace.workspaceId);
       servers[id] = list(record(workspace.servers)?.connections)
@@ -275,6 +289,16 @@ export async function readConnectorsHub(
           error: text(connection.error),
         }))
         .filter((connection) => connection.id.length > 0);
+      const slack = record(workspace.claudeSlack);
+      if (slack !== null) {
+        claudeSlack[id] = list(slack.accounts).map((account) => ({
+          accountId: text(account.accountId),
+          label: text(account.label),
+          state: account.state === 'waiting' || account.state === 'signedIn' ? account.state : 'none',
+          signInUrl: text(account.signInUrl),
+          error: text(account.error),
+        }));
+      }
       const workspaceRules = record(workspace.rules);
       if (workspaceRules !== null) {
         rules[id] = {
@@ -316,6 +340,7 @@ export async function readConnectorsHub(
     const main = record(result.connectorsMain);
     const executor = record(result.executor);
     return {
+      claudeSlack,
       composio,
       servers,
       rules,
@@ -376,6 +401,25 @@ export async function startConnect(
     return { kind: 'open', url };
   } catch (error) {
     return { kind: 'failed', message: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/** Claude on the computer adds Slack and prints its page first. */
+const CLAUDE_SLACK_TIMEOUT_MS = 100_000;
+
+/** One of the Slack calls for a Claude account; the page to open, `''` for none, or why it failed. */
+export async function changeClaudeSlack(
+  machine: MachineConnectionTarget,
+  call: 'signInClaudeSlack' | 'finishClaudeSlackSignIn' | 'cancelClaudeSlackSignIn' | 'signOutClaudeSlack',
+  params: { workspaceId: string; accountId: string; address?: string },
+): Promise<{ url: string; error: string | null }> {
+  try {
+    const answer = await chatMachineLink(machine).rpc(call, params, CLAUDE_SLACK_TIMEOUT_MS);
+    if (answer.error !== null) return { url: '', error: answer.error.message };
+    const url = text(record(answer.result)?.signInUrl);
+    return { url: url.startsWith('https://slack.com/') ? url : '', error: null };
+  } catch (error) {
+    return { url: '', error: error instanceof Error ? error.message : String(error) };
   }
 }
 
