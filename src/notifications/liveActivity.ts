@@ -16,6 +16,7 @@ import { AppState, Platform } from 'react-native';
 import { GhostexLiveActivity } from '../../modules/ghostex-live-activity/src/GhostexLiveActivity';
 import { logAppEvent } from '../app/appLog';
 import { useInventoryStore, type MachineInventory } from '../inventory/store';
+import { currentComputersOnce } from '../machines/computersInUse';
 import {
   enabledMachines,
   machineDisplayLabel,
@@ -116,7 +117,7 @@ function sourcesOf(
 
 /** The enabled computers' summaries that were read; the widgets use the same (`widgets.ts`). */
 export function currentSources(): ActivitySource[] {
-  return sourcesOf(enabledMachines(useMachinesStore.getState()), useInventoryStore.getState().inventoriesByMachineId);
+  return sourcesOf(currentComputersOnce(), useInventoryStore.getState().inventoriesByMachineId);
 }
 
 /**

@@ -5,10 +5,17 @@ import { SessionGroupsCopy } from '../../copy';
 import type { RootStackParamList } from '../../navigation/types';
 import { useInventoryStore } from '../../inventory/store';
 import { machineNameById, useMachinesStore } from '../../machines/store';
-import { SIDEBAR_SURFACE_OPACITY_MAX, SIDEBAR_SURFACE_OPACITY_MIN, useSettingsStore } from '../../settings/store';
+import {
+  SIDEBAR_SURFACE_OPACITY_MAX,
+  SIDEBAR_SURFACE_OPACITY_MIN,
+  useSettingsStore,
+  type SessionsPageTop,
+} from '../../settings/store';
 import { setGroupSessionsByTags } from '../../settingsSync/groupingSwitch';
 import { setSidebarSetting } from '../../settingsSync/settingsSync';
+import { spaceRowItems } from '../../spaces/spaceFilter';
 import {
+  organizeSummary,
   takesProjectSessionOrder,
   useSidebarOrganization,
   type SidebarOrganization,
@@ -35,6 +42,11 @@ import { sessionTagsOnIn } from '../../sessions/sessionTagsSwitch';
 const VIEW_OPTIONS: { value: SidebarOrganization['sidebarView']; label: string }[] = [
   { value: 'project', label: 'Project sidebar' },
   { value: 'unified', label: 'Unified sidebar' },
+];
+
+const PAGE_TOP_OPTIONS: { value: SessionsPageTop; label: string }[] = [
+  { value: 'title', label: 'One title' },
+  { value: 'icons', label: 'Icon row' },
 ];
 
 const PINNED_ORDER_OPTIONS: { value: SidebarOrganization['pinnedSessionOrder']; label: string }[] = [
@@ -78,6 +90,9 @@ export default function SessionsListPage() {
   );
   const carrying = useSettingsStore((state) => state.settings.settingsSyncThroughPhone);
   const oneLineCards = useSettingsStore((state) => state.settings.sessionsUnifiedOneLineCards);
+  const spacesShown =
+    selectedSummary !== null && spaceRowItems(organizeSummary(selectedSummary).sidebarSpaces).length > 0;
+  const pageTop = useSettingsStore((state) => state.settings.sessionsPageTop);
   const groupsOpacity = useSettingsStore((state) => state.settings.sidebarGroupsOpacityPercent);
   const setSetting = useSettingsStore((state) => state.setSetting);
   const unified = organization.sidebarView === 'unified';
@@ -93,6 +108,25 @@ export default function SessionsListPage() {
 
   return (
     <SettingsScreenLayout>
+      {/* The Unified sidebar and a list without Spaces have no Space to name or to show as an icon. */}
+      {!unified && spacesShown ? (
+        <SettingsSection name="settings:sessions-list:page">
+          <SectionHeader title="Look" />
+          <SettingsGroup>
+            <SegmentedRow
+              label="Sessions page"
+              options={PAGE_TOP_OPTIONS}
+              value={pageTop}
+              onChange={(next) => setSetting('sessionsPageTop', next)}
+            />
+          </SettingsGroup>
+          <Caption>
+            {pageTop === 'title'
+              ? "The open Space's name on top. Tap it for the others, or swipe sideways."
+              : 'Every Space as an icon in a row on top.'}
+          </Caption>
+        </SettingsSection>
+      ) : null}
       <SettingsSection name="settings:sessions-list:sidebar">
         <SectionHeader title="Layout" />
         <FromPrimaryLine category="spaces" />
