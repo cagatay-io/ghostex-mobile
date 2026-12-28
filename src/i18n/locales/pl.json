@@ -5014,6 +5014,12 @@
  "Your chats are safe and update when you're online again.": "Twoje czaty są bezpieczne i zaktualizują się, gdy znów będziesz online.",
  "{count} min ago": "{count} min temu",
  "No internet on this phone": "Brak internetu w tym telefonie",
+ "Rating": "Ważność",
+ "P0: broken or unsafe now": "P0: teraz zepsute lub niebezpieczne",
+ "P1: worth doing soon": "P1: warto zrobić wkrótce",
+ "P2: good, no hurry": "P2: dobre, bez pośpiechu",
+ "P3: nice to have": "P3: miły dodatek",
+ "Rating not saved": "Nie zapisano ważności",
  "Copy Path on {computer}": "Kopiuj ścieżkę na {computer}",
  "Copy path on {computer}": "Kopiuj ścieżkę na {computer}",
  "Copied path on {computer}": "Skopiowano ścieżkę na {computer}"

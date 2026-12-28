@@ -5013,6 +5013,12 @@
  "Your chats are safe and update when you're online again.": "Seus chats estão seguros e serão atualizados quando você voltar a ficar online.",
  "{count} min ago": "há {count} min",
  "No internet on this phone": "Sem internet neste celular",
+ "Rating": "Prioridade",
+ "P0: broken or unsafe now": "P0: quebrado ou inseguro agora",
+ "P1: worth doing soon": "P1: vale fazer em breve",
+ "P2: good, no hurry": "P2: bom, sem pressa",
+ "P3: nice to have": "P3: seria bom ter",
+ "Rating not saved": "Prioridade não salva",
  "Copy Path on {computer}": "Copiar caminho em {computer}",
  "Copy path on {computer}": "Copiar caminho em {computer}",
  "Copied path on {computer}": "Caminho em {computer} copiado"

@@ -53,6 +53,7 @@ const KNOWN_GLYPHS = new Set<string>([
   'terminal-2',
   'arrow-up',
   'arrow-up-right',
+  'arrows-sort',
   'refresh',
   'pencil',
   'trash',

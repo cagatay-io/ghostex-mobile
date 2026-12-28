@@ -5014,6 +5014,12 @@
  "Your chats are safe and update when you're online again.": "チャットは安全です。オンラインに戻ると更新されます。",
  "{count} min ago": "{count} 分前",
  "No internet on this phone": "このスマートフォンはオフラインです",
+ "Rating": "重要度",
+ "P0: broken or unsafe now": "P0: 今壊れている、または危険",
+ "P1: worth doing soon": "P1: 早めにやる価値あり",
+ "P2: good, no hurry": "P2: 良い提案、急ぎではない",
+ "P3: nice to have": "P3: あるとうれしい",
+ "Rating not saved": "重要度を保存できませんでした",
  "Copy Path on {computer}": "{computer} のパスをコピー",
  "Copy path on {computer}": "{computer} のパスをコピー",
  "Copied path on {computer}": "{computer} のパスをコピーしました"
