@@ -14,8 +14,6 @@ import type {
   LayoutChangeEvent,
   NativeScrollEvent,
   NativeSyntheticEvent,
-  ViewabilityConfig,
-  ViewToken,
 } from 'react-native';
 import { FlatList as GestureFlatList } from 'react-native-gesture-handler';
 
@@ -27,7 +25,7 @@ import { roomAfter } from './steadyEnd';
 export type SessionListProps<ItemT> = Omit<FlatListProps<ItemT>, 'renderScrollComponent' | 'ref'>;
 
 /** A row counts as in view from half its height on. */
-const IN_VIEW: ViewabilityConfig = { itemVisiblePercentThreshold: 50, minimumViewTime: 50 };
+const IN_VIEW: SessionListProps<unknown>['viewabilityConfig'] = { itemVisiblePercentThreshold: 50, minimumViewTime: 50 };
 
 /**
  * Keeps the rows on screen still when something in view is closed: a list scrolled to its end would otherwise slide
@@ -82,7 +80,7 @@ function useSteadyEnd<T>({ data, keyExtractor }: SessionListProps<T>, shows: str
       onContentSizeChange: (_: number, height: number): void => {
         at.current.content = height;
       },
-      onViewableItemsChanged: ({ viewableItems }: { viewableItems: ViewToken[] }): void => {
+      onViewableItemsChanged: ({ viewableItems }: { viewableItems: { key: string }[] }): void => {
         inView.current = new Set(viewableItems.map((row) => row.key));
       },
     };
