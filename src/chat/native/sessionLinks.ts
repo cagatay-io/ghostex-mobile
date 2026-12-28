@@ -232,9 +232,10 @@ export function sessionLinkSummary(link: GhostexSessionLink): string {
 export type SessionLinksDisplay = 'always' | 'selected' | 'badge' | 'open' | 'openBadge' | 'off';
 
 /**
- * CDXC:SessionLinks 2026-10-27 DECISION:
- * User: "and also please make the sidebar show as badge by default". Badge is the default (the
- * computer's summary leaves the key out then); a computer set to another option sends it.
+ * CDXC:SessionLinks 2026-12-28 WHY:
+ * Off is the computer's default since 2026-12-28 (the user's decision, in gx-core's
+ * `SessionLinksDisplay`), and such a computer always sends its value. Only an older one leaves the
+ * key out, and there that means Badge, its default.
  */
 export function sessionLinksDisplay(value: unknown): SessionLinksDisplay {
   return value === 'always' || value === 'selected' || value === 'open' || value === 'openBadge' || value === 'off'
