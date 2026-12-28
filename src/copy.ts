@@ -2438,6 +2438,8 @@ export const InboxCopy = localized({
   suggestions: 'Suggestions',
   /** The ⋯ of the whole Inbox and of a project. */
   allActions: 'More for the whole Inbox',
+  collapseAll: 'Collapse All',
+  expandPrevious: 'Expand Previous',
   projectActions: (name: string) => `More for ${name}`,
   suggestionActions: 'More for Suggestions',
   /** What the two check marks of Finished say to a screen reader, and the rows of a section's ⋯ (`inbox/clearAll.ts`). */

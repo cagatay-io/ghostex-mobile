@@ -114,6 +114,7 @@ import { BeingBuiltGroup, dockBeingBuilt } from './BeingBuilt';
 import { nextSuggestion, queuesAny, useKeptListHeight } from './SuggestionQueue';
 import { useQueueListHeight } from '../composer/QueueList';
 import { DockStick, StickyDockScroll, type DockArtPlace } from './DockStick';
+import { foldAll, foldAllLook, type FoldSection } from '../../../inbox/foldAll';
 import { DOCK_HEADER_PAD_R, DockHeaderEnd, PingsHeader, dockPings, pingsOpen } from './InboxPings';
 import { InboxRowIcon, inboxRow } from './InboxRow';
 import {
@@ -606,6 +607,8 @@ export function WorkDock({
   const catchUpButton = dockCatchUpButton(document);
   const finishedCatchUp = dockFinishedCatchUp(document);
   const [headMenu, setHeadMenu] = useState(false);
+  /** The sections that were open when all were folded. */
+  const openBefore = useRef<readonly string[]>([]);
   // The bar's height as drawn: the rows give up what it takes, so the dock stays within its cap.
   const [headHeight, setHeadHeight] = useState(DOCK_HEAD_HEIGHT);
   const kept = useKeptListHeight(queuesAny(arr(obj(dock?.statuses)?.rows)), useQueueListHeight(document));
@@ -741,12 +744,48 @@ export function WorkDock({
     }));
     dispatch(actionFor(nextOpen) as never);
   };
+  const togglePings = () =>
+    toggleSection('pings', corePingsOpen, (nextOpen) => ({ type: 'inboxPings', op: nextOpen ? 'unfold' : 'fold' }));
+  const toggleStatuses = () =>
+    toggleSection('statuses', coreStatusesOpen, (nextOpen) => ({
+      type: 'inboxStatuses',
+      op: nextOpen ? 'unfold' : 'fold',
+    }));
+  const toggleBeingBuilt = () =>
+    toggleSection('beingBuilt', coreBeingBuiltOpen, (nextOpen) => ({
+      type: 'beingBuilt',
+      op: nextOpen ? 'open' : 'close',
+    }));
   // An approval the agent waits on (or one just answered) keeps the dock open while typing: it is
   // drawn nowhere else (gx-chat-core extras/dock_approvals.rs; desktop `render_work_dock`).
   const stays = rows.some((row) => isTrue(row, 'stays'));
+  // The open Inbox's sections for Collapse All (inbox/foldAll.ts). A single one folds by its own title.
+  const foldSections: (FoldSection & { press: () => void })[] = [
+    ...(pings !== null ? [{ key: 'pings', open: showPings, press: togglePings }] : []),
+    ...(statuses !== null && statusSections.length === 0
+      ? [{ key: 'statuses', open: showStatuses, press: toggleStatuses }]
+      : statusSections.map((section) => {
+          const id = str(section, 'id');
+          const open = !isTrue(section, 'folded');
+          const command = { type: 'inboxStatuses', op: open ? 'fold' : 'unfold', section: id };
+          return { key: `statuses:${id}`, open, press: () => dispatch(command as never) };
+        })),
+    ...(beingBuilt !== null ? [{ key: 'beingBuilt', open: showBeingBuilt, press: toggleBeingBuilt }] : []),
+    ...(snoozed.length > 0
+      ? [{ key: 'snoozed', open: snoozedOpen, press: () => setSnoozedOpen((was) => !was) }]
+      : []),
+    ...(recent.length > 0 ? [{ key: 'recent', open: recentOpen, press: () => setRecentOpen((was) => !was) }] : []),
+  ];
+  const foldAllSections = () => {
+    const { flip, previous } = foldAll(foldSections, openBefore.current);
+    openBefore.current = previous;
+    animateNextFold();
+    for (const section of foldSections) if (flip.includes(section.key)) section.press();
+  };
   const collapsed = !collapsible || hiddenInCore || (errorShown && !errorPeek) || (typing && !peek && !stays);
   if (shownCollapsed.current !== null && shownCollapsed.current !== collapsed) animateNextFold();
   shownCollapsed.current = collapsed;
+  const canFoldAll = !collapsed && foldSections.length > 1;
   const limit = typeof dock?.phoneLimit === 'number' ? dock.phoneLimit : 3;
   const listRows = heldPings.rows;
   const hidden = Math.max(0, listRows.length - limit);
@@ -831,7 +870,7 @@ export function WorkDock({
               }
               catchUp={catchUpButton}
               onCatchUp={(command) => dispatch(command as never)}
-              onMore={clearInbox !== null ? () => setHeadMenu(true) : undefined}
+              onMore={clearInbox !== null || canFoldAll ? () => setHeadMenu(true) : undefined}
               onHeight={setHeadHeight}
               onOpenWork={
                 onOpenWork ?? (() => dispatch({ type: 'showCoordinatorBoardGroup', group: 'needs' } as never))
@@ -872,12 +911,7 @@ export function WorkDock({
                         value={pings}
                         dispatch={dispatch}
                         openOverride={showPings}
-                        onToggle={() =>
-                          toggleSection('pings', corePingsOpen, (nextOpen) => ({
-                            type: 'inboxPings',
-                            op: nextOpen ? 'unfold' : 'fold',
-                          }))
-                        }
+                        onToggle={togglePings}
                       />
                     </DockStick>
                   ) : null}
@@ -986,12 +1020,7 @@ export function WorkDock({
                         scope={scope}
                         part="header"
                         openOverride={showStatuses}
-                        onToggle={() =>
-                          toggleSection('statuses', coreStatusesOpen, (nextOpen) => ({
-                            type: 'inboxStatuses',
-                            op: nextOpen ? 'unfold' : 'fold',
-                          }))
-                        }
+                        onToggle={toggleStatuses}
                       />
                     </DockStick>
                   ) : null}
@@ -1013,12 +1042,7 @@ export function WorkDock({
                         scope={scope}
                         part="header"
                         openOverride={showBeingBuilt}
-                        onToggle={() =>
-                          toggleSection('beingBuilt', coreBeingBuiltOpen, (nextOpen) => ({
-                            type: 'beingBuilt',
-                            op: nextOpen ? 'open' : 'close',
-                          }))
-                        }
+                        onToggle={toggleBeingBuilt}
                       />
                     </DockStick>
                   ) : null}
@@ -1186,10 +1210,11 @@ export function WorkDock({
         {/* The Inbox header menu (desktop `work_dock_header_menu`): Clear Inbox with the line saying
             what it marks and that nothing is deleted (gx-chat-core `clear_inbox_hint`). Catch up is
             the bar's own ▶ (Q1146 A), so it is not repeated here. */}
-        {clearInbox !== null ? (
+        {clearInbox !== null || canFoldAll ? (
           <Sheet visible={headMenu} onClose={() => setHeadMenu(false)} title={INBOX_NAME}>
             <WorkMenuList
               rows={[
+                ...(canFoldAll ? [{ ...foldAllLook(foldSections), command: FOLD_ALL }] : []),
                 ...(clearInbox !== null
                   ? [
                       {
@@ -1203,7 +1228,8 @@ export function WorkDock({
               ]}
               onPick={(command) => {
                 setHeadMenu(false);
-                dispatch(command as never);
+                if (command === FOLD_ALL) foldAllSections();
+                else dispatch(command as never);
               }}
             />
           </Sheet>
@@ -1212,6 +1238,9 @@ export function WorkDock({
     </TranscriptFlagsProvider>
   );
 }
+
+/** The menu's own row for Collapse All, which no core knows. */
+const FOLD_ALL: JsonRecord = { type: 'foldAll' };
 
 /** The Inbox bar's gap between its items, and the padding inside each count and the Inbox label:
  * together one even space between everything on the bar (desktop `HEAD_GAP`, `HEAD_CHIP_PAD`). */
