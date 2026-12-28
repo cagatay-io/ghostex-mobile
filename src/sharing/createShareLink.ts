@@ -124,7 +124,7 @@ async function create(order: ShareLinkOrder) {
   const passcode = answer.result?.share?.passcode;
   // CDXC:ScreenshotMode SEE-ALSO: src/broadcast/mask.ts (drop share passcodes from toasts while broadcasting; Copy still copies the real link).
   const showsPasscode = Boolean(passcode) && !isBroadcastModeOn();
-  const ready = showToast(sentences(safeSubject, showsPasscode ? `Passcode ${passcode}.` : ''), {
+  const ready = showToast(showsPasscode ? sentences(safeSubject, `Passcode ${passcode}.`) : safeSubject, {
     title: copied ? 'Link copied' : 'Share link ready',
     // The passcode stays until it was read.
     lasting: !copied || Boolean(passcode),
