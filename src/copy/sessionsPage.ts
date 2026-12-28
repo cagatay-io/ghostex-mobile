@@ -27,6 +27,12 @@ export const SessionsPageCopy = localized({
   spaces: 'Spaces',
   titleHint: 'Shows your other Spaces',
   spaceMenuHint: "Touch and hold for the Space's menu",
+  /** The line under the list until the first swipe between Spaces (SpaceSwipeLine.tsx). */
+  swipeLeft: 'Swipe left to go to the next space',
+  swipeRight: 'Swipe right to go to the previous space',
+  /** The same line for screen readers, which can't swipe there: what its double tap opens. */
+  nextSpace: (space: string) => fill('Next space: {space}', { space }),
+  previousSpace: (space: string) => fill('Previous space: {space}', { space }),
   /** A project header's +: the agents, a terminal and a coordinator to start in it. */
   startIn: (project: string) => fill('Start something in {project}', { project }),
   options: (project: string) => fill('{project} options', { project }),
