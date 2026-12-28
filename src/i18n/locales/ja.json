@@ -2853,6 +2853,7 @@
  "Reply-length check": "返信の長さチェック",
  "Replying, Stop and typing from this phone go through now.": "このスマートフォンからの返信、停止、入力は、すぐに通ります。",
  "Replying, Stop and typing from this phone still wait for approval there each time.": "このスマートフォンからの返信、停止、入力は、引き続きそのつどそこで承認を待ちます。",
+ "Report a Bug with AI": "AI でバグを報告",
  "Report text": "レポートのテキスト",
  "Report to": "報告先",
  "Reports with details from an agent on a good model get fixed within 1 day and help Ghostex improve faster. What the agent gathers stays completely private until you edit and confirm the post.": "性能の良いモデルのエージェントが詳細を集めたレポートは1日以内に修正され、Ghostex の改善も早まります。エージェントが集めた内容は、あなたが編集して投稿を確認するまで完全に非公開です。",
