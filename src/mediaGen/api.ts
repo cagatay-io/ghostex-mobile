@@ -102,6 +102,10 @@ export type MediaGenSnapshot = {
   providers: MediaProviderStatus[];
   models: MediaCatalogModel[];
   todaySpendUsd: number;
+  /** What each service cost today, by its id. A computer on an older Ghostex leaves it out, like `madeCount`. */
+  todayByProvider?: Record<string, number>;
+  /** How many pictures, videos and sounds there are. */
+  madeCount?: number;
   totalCount: number;
   effectiveOutputDir?: string;
   computerName?: string;
