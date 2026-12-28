@@ -1439,23 +1439,28 @@ function useChatViewRequests(
     },
     [machineId, navigation, sessionId, show],
   );
-  // Back on a new chat that got its worktree while another chat was on screen: it goes on there, and this tab, whose
-  // draft the computer closed meanwhile, goes.
+  // This new chat goes on in the chat its first message started (a worktree, a cloud box). The computer closes the
+  // draft, so its tab goes as soon as the other one is there.
+  const goOnThere = useCallback(
+    (params: unknown): void => {
+      const onBox = typeof (params as { machineId?: unknown }).machineId === 'string';
+      const opening = onBox ? openOnItsBox(params) : openForkBranch(machine, params).then(() => true);
+      void opening.then(
+        (done) => (done ? useTerminalStore.getState().closeWarmSessionFor(machineId, sessionId) : undefined),
+        () => {
+          keepChatMove(attachSessionKey(machineId, sessionId), params);
+          show('Open it from your chat list.', true, "Couldn't open that chat");
+        },
+      );
+    },
+    [machine, machineId, openOnItsBox, sessionId, show],
+  );
+  // Back on a new chat that went on elsewhere while another chat was on screen.
   useEffect(() => {
     if (parked) return;
-    const key = attachSessionKey(machineId, sessionId);
-    const params = takeChatMove(key);
-    if (params === undefined) return;
-    const onBox = typeof (params as { machineId?: unknown }).machineId === 'string';
-    const opening = onBox ? openOnItsBox(params) : openForkBranch(machine, params).then(() => true);
-    void opening.then(
-      (done) => (done ? useTerminalStore.getState().closeWarmSessionFor(machineId, sessionId) : undefined),
-      () => {
-        keepChatMove(key, params);
-        show('Open it from your chat list.', true, "Couldn't open that chat");
-      },
-    );
-  }, [machine, machineId, openOnItsBox, parked, sessionId, show]);
+    const params = takeChatMove(attachSessionKey(machineId, sessionId));
+    if (params !== undefined) goOnThere(params);
+  }, [goOnThere, machineId, parked, sessionId]);
   useEffect(
     () =>
       chat.onViewRequest((request: ChatViewRequest) => {
@@ -1556,13 +1561,13 @@ function useChatViewRequests(
               );
             } else if (
               request.action === 'openAgentSession' &&
-              (request.params as { inPlace?: unknown } | null)?.inPlace === true &&
-              isParked.current
+              (request.params as { inPlace?: unknown } | null)?.inPlace === true
             ) {
               // The first message of this new chat made its worktree while another chat is on screen: that one stays,
               // and the chat goes on there once the user is back on it. As on the desktop (CDXC:FocusRouting
               // 2026-12-28 in gx_store/create/asked_from.rs).
-              keepChatMove(attachSessionKey(machineId, sessionId), request.params);
+              if (isParked.current) keepChatMove(attachSessionKey(machineId, sessionId), request.params);
+              else goOnThere(request.params);
               return;
             } else if (
               request.action === 'openAgentSession' &&
@@ -1720,6 +1725,7 @@ function useChatViewRequests(
       }),
     [
       chat.onViewRequest,
+      goOnThere,
       machine,
       machineId,
       navigation,
@@ -1730,6 +1736,7 @@ function useChatViewRequests(
       onCoreSwitchToTerminal,
       onSwitchToTerminal,
       openMachineLink,
+      openOnItsBox,
       projectId,
       sessionId,
       show,
