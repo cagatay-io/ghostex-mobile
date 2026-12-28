@@ -240,6 +240,8 @@ function senderOf(row: Fields): InboxSender | null {
   const sender = fields(row.sender);
   const title = text(sender.title) || text(row.chat);
   const worker = text(thread.sessionId).length > 0;
+  // A worker that was deleted can't be opened, and the chat that lists its item isn't it.
+  if (!worker && sender.own === false) return null;
   // An approval of Ghostex's own, or an answer whose chat was deleted, has no chat to open.
   if (title.length === 0 || (!worker && (row.kind === 'savedAnswer' || row.approvalRequest !== undefined))) return null;
   return {
