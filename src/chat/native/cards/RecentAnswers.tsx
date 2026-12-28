@@ -151,6 +151,7 @@ export function RecentRow({ row, chat, onPress }: { row: JsonRecord; chat: RustC
             accessibilityRole="button"
             accessibilityLabel={`More actions: ${str(row, 'title')}`}
             hitSlop={{ top: 10, bottom: 10, left: 6, right: 10 }}
+            style={{ alignSelf: 'center' }}
             onPress={(event) => {
               event.stopPropagation?.();
               setMenu(true);
