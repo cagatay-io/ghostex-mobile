@@ -18,7 +18,7 @@ import { chatActionRow, resolveChatAction, runChatAction } from './chatProjectAc
 
 const originalNative = { ...(await import('../../../../modules/ghostex-native/src')) };
 const secureStore = { ...(await import('expo-secure-store')) };
-const hello = { ...(await import('../../../analytics/clientHello')) };
+const expoConstants = { ...(await import('expo-constants')) };
 const cache = { ...(await import('../../../inventory/cacheStorage')) };
 const sent = [];
 const opened = [];
@@ -51,12 +51,12 @@ const transport = {
 };
 mock.module('../../../../modules/ghostex-native/src', () => ({ ...originalNative, GhostexNative: transport }));
 mock.module('expo-secure-store', () => ({ getItemAsync: async () => null }));
-mock.module('../../../analytics/clientHello', () => ({ ...hello, reportClientHello: () => {} }));
+mock.module('expo-constants', () => ({ ...expoConstants, default: { expoConfig: { version: '1.0' } } }));
 mock.module('../../../inventory/cacheStorage', () => ({ ...cache, schedulePersistCachedInventory: () => {} }));
 afterAll(() => {
   mock.module('../../../../modules/ghostex-native/src', () => originalNative);
   mock.module('expo-secure-store', () => secureStore);
-  mock.module('../../../analytics/clientHello', () => hello);
+  mock.module('expo-constants', () => expoConstants);
   mock.module('../../../inventory/cacheStorage', () => cache);
 });
 
@@ -93,7 +93,9 @@ async function selectedChat(data, check) {
   refresh = () =>
     ok({ sessions: [session, { ...session, sessionId: 'output', kind: 'terminal' }], projects: [project] });
   setPushedListsAllowed(false);
+  const constants = Object.getOwnPropertyDescriptor(Platform, 'constants');
   try {
+    Platform.constants = { Release: '16', osVersion: '27.0' };
     useMachinesStore.setState({ machines: [machine] });
     useTerminalStore.setState({
       selectedSessionKey,
@@ -103,6 +105,7 @@ async function selectedChat(data, check) {
     useSettingsStore.setState(({ settings }) => ({
       settings: {
         ...settings,
+        analyticsEnabled: false,
         chatMenuTiles: ['projectActions', 'files', 'attach', 'note', 'view', 'copy', 'skills', 'rename'],
       },
     }));
@@ -111,6 +114,8 @@ async function selectedChat(data, check) {
       runChatAction(target, command, (preview) => shown.push(preview), open);
     await check({ run, commands, shown, selectedSessionKey, machine });
   } finally {
+    if (constants) Object.defineProperty(Platform, 'constants', constants);
+    else Reflect.deleteProperty(Platform, 'constants');
     setPushedListsAllowed(true);
     if (useTerminalStore.getState().tabs.some((tab) => tab.sessionKey === 'm:output'))
       await useTerminalStore.getState().closeTab('m:output');
@@ -297,6 +302,7 @@ test('opening a new action terminal selects its output without saving a view', a
   });
 });
 
+const refreshed = { hasLoaded: true, lastError: null };
 test('leaving and coming back or starting a different opening prevents a late jump to the output', async () => {
   for (const move of [() => noteNavigation('m:elsewhere'), () => noteNavigation(), () => beginOpening('m:elsewhere')]) {
     for (const phase of ['start', 'refresh']) {
@@ -315,6 +321,7 @@ test('leaving and coming back or starting a different opening prevents a late ju
           return answer();
         };
         await run(commands[0]);
+        expect(useInventoryStore.getState().inventoriesByMachineId.m).toMatchObject(refreshed);
         expect(sent).toHaveLength(1);
         expect(opened).toEqual([]);
         expect(useTerminalStore.getState().selectedSessionKey).toBe(selectedSessionKey);
@@ -335,7 +342,7 @@ test('a missing id or a failed refresh never starts a second command or opens an
         const notice = toastStack().at(-1).notice;
         expect(notice.title).toBeUndefined();
         expect(notice.message).toBe(useInventoryStore.getState().inventoriesByMachineId.m.lastError);
-      }
+      } else expect(useInventoryStore.getState().inventoriesByMachineId.m).toMatchObject(refreshed);
     });
   }
 });
