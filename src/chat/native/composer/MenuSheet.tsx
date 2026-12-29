@@ -127,6 +127,7 @@ const KNOWN_GLYPHS = new Set<string>([
   'terminal',
   'file-down',
   'file-up',
+  'send',
   'reload',
   'alarm-off',
 ]);
