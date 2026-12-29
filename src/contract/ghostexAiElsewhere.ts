@@ -28,7 +28,8 @@ export const GHOSTEX_AI_STATUS_WORDS: Record<GhostexAiStatus, string> = {
 };
 
 function statusOf(session: GhostexSession, capabilities: GhostexSummaryCapabilities): Status | null {
-  const counts = countTileStatus([session], capabilities);
+  // No working crews: a working Ghostex AI shows no dot here, and working ranks below everything this dot says.
+  const counts = countTileStatus([session], capabilities, new Set());
   return ORDER.find((status) => counts[`${status}Count`] > 0) ?? null;
 }
 
