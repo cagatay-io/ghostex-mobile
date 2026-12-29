@@ -83,9 +83,10 @@ export function PageFindBar({ find }: { find: PageFind }) {
     }
     // Android shows no keyboard while the menu that opened the bar still has the window, and a field that has
     // the focus already doesn't ask for it again: so it asks until the keyboard is there.
-    const timers = KEYBOARD_TRIES_MS.map((after) =>
+    // Once the reader went elsewhere it stops.
+    const timers = KEYBOARD_TRIES_MS.map((after, index) =>
       setTimeout(() => {
-        if (Keyboard.isVisible()) return;
+        if (Keyboard.isVisible() || (index > 0 && inputRef.current?.isFocused() !== true)) return;
         inputRef.current?.blur();
         inputRef.current?.focus();
       }, after),

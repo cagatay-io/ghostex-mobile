@@ -173,7 +173,7 @@ const DEFINE_FIND = String.raw`(() => {
   // The first match from the current one on, else from the top of the screen on.
   const nearest = (from) => {
     const index = from && from.startContainer.isConnected
-      ? hits.findIndex((hit) => hit.compareBoundaryPoints(Range.START_TO_START, from) >= 0)
+      ? hits.findIndex((hit) => hit.startContainer.getRootNode() === from.startContainer.getRootNode() && hit.compareBoundaryPoints(Range.START_TO_START, from) >= 0)
       : hits.findIndex((hit) => { const r = hit.getClientRects()[0]; return !!r && r.bottom > 0; });
     return hits.length ? Math.max(0, index) : -1;
   };

@@ -1140,7 +1140,7 @@ export function PageSheet({
         const { x, y, height } = event.nativeEvent.layout;
         setPageBottom(y + height);
         setMeasuredPageOrigin((prev) => (prev?.x === x && prev.y === y ? prev : { x, y }));
-        if (changeBox === null) setPageHeight(height);
+        if (changeBox === null && !finding) setPageHeight(height);
       }}
     >
       <View testID="page-area" style={[styles.page, pageInset > 0 && { marginBottom: pageInset }]}>
@@ -1263,8 +1263,9 @@ export function PageSheet({
     </View>
   );
   const findBar = finding ? <PageFindBar find={find} /> : null;
-  // With the find bar the page ends above the keyboard on both systems, so no match is behind it.
-  const avoidsKeyboard = finding || (changeBox !== null && Platform.OS === 'android');
+  // With the find bar the page ends above the keyboard on both systems, so no match is behind it. On iOS the box
+  // lifts itself (`useKeyboardInset`) and the page above it with it, so only one of the two makes room there.
+  const avoidsKeyboard = Platform.OS === 'android' ? finding || changeBox !== null : finding && changeBox === null;
   const changeBoxUnder = changeBox !== null ? (
       <PageChangeBox
         key={changeBox.pageId}
