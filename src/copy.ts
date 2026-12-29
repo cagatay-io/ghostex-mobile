@@ -388,6 +388,7 @@ export const SessionCopy = localized({
   workingKindLabel: 'Working',
   snoozedKindLabel: 'Snoozed',
   sessionsKindLabel: 'Sessions',
+  terminalsKindLabel: 'Terminals',
   unknownRecency: 'Unknown',
   attachCommandCopied: 'Attach command copied',
 } as const);
