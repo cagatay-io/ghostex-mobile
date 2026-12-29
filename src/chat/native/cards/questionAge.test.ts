@@ -1,6 +1,8 @@
-import { expect, test } from 'bun:test';
-
 import { noteAge } from './questionAge';
+
+// The globals `bun test` gives a test file, typed here for `bunx tsc --noEmit` (the repo has no test types).
+declare const test: (name: string, body: () => void) => void;
+declare const expect: (value: unknown) => { toBe(expected: unknown): void };
 
 const HOUR = 3_600_000;
 const NOW = 1_800_000_000_000;
