@@ -444,8 +444,9 @@ function applySnapshot(machineId: string, snapshot: FeedSnapshot): void {
   notePageAnswers(machineId, tellsPageAnswers() ? snapshot.pageAnswers : [], closePageAnswers);
 }
 
-/** The notice about a visitor's answers follows the person's choice for questions, as a Ping does. */
+/** The notice about a visitor's answers follows the person's choice for questions, as a Ping does. Android has no such choice while its agent alerts are off (androidAlerts.ts); the notice makes no sound, so it shows there. */
 function tellsPageAnswers(): boolean {
+  if (!NOTIFICATIONS_SUPPORTED) return true;
   const settings = useSettingsStore.getState().settings.notifications;
   return settings.enabled && alertChoiceFor('question', settings) !== 'off';
 }
