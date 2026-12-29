@@ -5136,5 +5136,11 @@
  "No app on this phone opens this file.": "このファイルを開けるアプリがこのスマホにありません。",
  "The computer did not send the file.": "パソコンからファイルが届きませんでした。",
  "This computer is not on the phone any more.": "このパソコンはもうスマホに登録されていません。",
- "{name} is saved on this phone.": "{name}をこのスマホに保存しました。"
+ "{name} is saved in {folder}.": "{name}を{folder}に保存しました。",
+ "Where should downloads go?": "ダウンロードの保存先は?",
+ "Android gives apps no access to Downloads itself, only to a folder in it. Make or pick one there, then tap Use this folder. Ghostex saves every download in it from then on.": "Androidでは、アプリは「ダウンロード」そのものではなく、その中のフォルダにだけ保存できます。そこでフォルダを作るか選んで「このフォルダを使用」をタップしてください。以後のダウンロードはすべてそこに保存されます。",
+ "Choose folder": "フォルダを選ぶ",
+ "Download folder": "ダウンロード先フォルダ",
+ "Where Download saves files on this phone.": "「ダウンロード」がこのスマホでファイルを保存する場所です。",
+ "Not chosen yet": "未選択"
 }

@@ -5136,5 +5136,11 @@
  "No app on this phone opens this file.": "На этом телефоне нет приложения, которое открывает этот файл.",
  "The computer did not send the file.": "Компьютер не прислал файл.",
  "This computer is not on the phone any more.": "Этого компьютера больше нет на телефоне.",
- "{name} is saved on this phone.": "Файл {name} сохранён на этом телефоне."
+ "{name} is saved in {folder}.": "Файл {name} сохранён в {folder}.",
+ "Where should downloads go?": "Куда сохранять загрузки?",
+ "Android gives apps no access to Downloads itself, only to a folder in it. Make or pick one there, then tap Use this folder. Ghostex saves every download in it from then on.": "Android не даёт приложениям доступ к самой папке «Загрузки», только к папке внутри неё. Создайте или выберите её там и нажмите «Использовать эту папку». Дальше Ghostex будет сохранять все загрузки в неё.",
+ "Choose folder": "Выбрать папку",
+ "Download folder": "Папка загрузок",
+ "Where Download saves files on this phone.": "Куда «Скачать» сохраняет файлы на этом телефоне.",
+ "Not chosen yet": "Ещё не выбрана"
 }

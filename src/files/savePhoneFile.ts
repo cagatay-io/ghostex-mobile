@@ -1,8 +1,8 @@
 /**
- * Download: a file of the computer saved on the phone. Android asks where with its own save screen, which opens in
- * Downloads and numbers a name that is there already, then the file comes straight from the computer. The iPhone has no
- * Downloads folder apps may write to: the file comes first and the share sheet offers Save to Files, Save Video, AirDrop
- * and the rest. Progress, Cancel and failures are the app's one toast.
+ * Download: a file of the computer saved on the phone. Android saves it in the folder picked for downloads
+ * (`downloadFolder.ts`), where a name that is there already gets a number. The iPhone has no Downloads folder apps may
+ * write to: the share sheet offers Save to Files, Save Video, AirDrop and the rest. Either way the file is whole in the
+ * cache first, so nothing half stays behind. Progress, Cancel and failures are the app's one toast.
  *
  * CDXC:SessionChat 2026-12-29 DECISION:
  * User: "make sure for all videos/images/audio/pdf etc media we have button to download (to download on another machine if
@@ -24,11 +24,10 @@ import { baseName } from '../docs/paths';
 import { useMachinesStore } from '../machines/store';
 import { mimeTypeForFileName, safeTransferFileName } from '../remoteScreen/filesApi';
 import { gxserverPhoneOrigin } from '../webPreview/machineLinks';
+import { downloadFolder, downloadFolderName } from './downloadFolder';
 
 /** `Intent.FLAG_GRANT_READ_URI_PERMISSION`: lets the opening app read the saved file. */
 const FLAG_GRANT_READ_URI_PERMISSION = 0x00000001;
-/** `Activity.RESULT_OK`. */
-const RESULT_OK = -1;
 const COPY_FOLDER = 'saved-files';
 /** How much of a file is in memory while it goes to the place picked on Android. */
 const PART_BYTES = 4 * 1024 * 1024;
@@ -84,31 +83,24 @@ export async function savePhoneFile(key: string, fileName: string, address: () =
 }
 
 async function saveOnAndroid(name: string, address: () => Promise<string>): Promise<void> {
+  const folder = await downloadFolder();
+  if (folder === null) return;
+  const copy = await fetchCopy(name, address);
+  if (copy === null) return;
   const type = mimeTypeForFileName(name);
-  const picked = await IntentLauncher.startActivityAsync('android.intent.action.CREATE_DOCUMENT', {
-    category: 'android.intent.category.OPENABLE',
-    type,
-    extra: { 'android.intent.extra.TITLE': name },
-  });
-  if (picked.resultCode !== RESULT_OK || picked.data === undefined) return;
-  const place = new File(picked.data);
-  let whole = false;
-  const copy = await fetchCopy(name, address).catch((failure: unknown) => {
-    dropFile(place);
-    throw failure;
-  });
-  if (copy === null) {
-    dropFile(place);
-    return;
-  }
+  let place: File;
   try {
-    await copyInto(copy.file, place);
-    whole = true;
+    place = folder.createFile(name, type);
+    try {
+      await copyInto(copy.file, place);
+    } catch (failure) {
+      dropFile(place);
+      throw failure;
+    }
   } finally {
     copy.drop();
-    if (!whole) dropFile(place);
   }
-  showToast(SaveFileCopy.saved(name), {
+  showToast(SaveFileCopy.saved(name, downloadFolderName(folder.uri)), {
     action: {
       label: SaveFileCopy.open,
       onPress: () => {
@@ -187,7 +179,7 @@ async function fetchCopy(
   return null;
 }
 
-/** Writes the copy into the file Android's save screen made, a part at a time. */
+/** Writes the copy into the new file in the picked folder, a part at a time. */
 async function copyInto(copy: File, place: File): Promise<void> {
   const from = copy.open(FileMode.ReadOnly);
   try {
@@ -206,7 +198,7 @@ async function copyInto(copy: File, place: File): Promise<void> {
   }
 }
 
-/** Takes away the empty file the save screen made when nothing came for it. */
+/** Takes away a file that was not written whole. */
 function dropFile(file: File): void {
   try {
     file.delete();

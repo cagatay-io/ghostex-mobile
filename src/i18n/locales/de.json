@@ -5135,5 +5135,11 @@
  "No app on this phone opens this file.": "Keine App auf diesem Handy öffnet diese Datei.",
  "The computer did not send the file.": "Der Computer hat die Datei nicht gesendet.",
  "This computer is not on the phone any more.": "Dieser Computer ist nicht mehr auf dem Handy.",
- "{name} is saved on this phone.": "{name} ist auf diesem Handy gespeichert."
+ "{name} is saved in {folder}.": "{name} ist in {folder} gespeichert.",
+ "Where should downloads go?": "Wohin mit den Downloads?",
+ "Android gives apps no access to Downloads itself, only to a folder in it. Make or pick one there, then tap Use this folder. Ghostex saves every download in it from then on.": "Android gibt Apps keinen Zugriff auf Downloads selbst, nur auf einen Ordner darin. Leg dort einen an oder wähl einen aus und tippe auf „Diesen Ordner verwenden“. Ghostex speichert ab dann jeden Download darin.",
+ "Choose folder": "Ordner wählen",
+ "Download folder": "Download-Ordner",
+ "Where Download saves files on this phone.": "Wo Herunterladen Dateien auf diesem Handy speichert.",
+ "Not chosen yet": "Noch nicht gewählt"
 }

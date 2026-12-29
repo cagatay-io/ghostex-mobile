@@ -5136,5 +5136,11 @@
  "No app on this phone opens this file.": "Bu telefonda bu dosyayı açan bir uygulama yok.",
  "The computer did not send the file.": "Bilgisayar dosyayı göndermedi.",
  "This computer is not on the phone any more.": "Bu bilgisayar artık telefonda yok.",
- "{name} is saved on this phone.": "{name} bu telefona kaydedildi."
+ "{name} is saved in {folder}.": "{name}, {folder} klasörüne kaydedildi.",
+ "Where should downloads go?": "İndirilenler nereye kaydedilsin?",
+ "Android gives apps no access to Downloads itself, only to a folder in it. Make or pick one there, then tap Use this folder. Ghostex saves every download in it from then on.": "Android, uygulamalara İndirilenler klasörünün kendisine değil, yalnızca içindeki bir klasöre erişim verir. Orada bir klasör oluştur veya seç, sonra Bu klasörü kullan'a dokun. Ghostex bundan sonra her indirmeyi oraya kaydeder.",
+ "Choose folder": "Klasör seç",
+ "Download folder": "İndirme klasörü",
+ "Where Download saves files on this phone.": "İndir'in dosyaları bu telefonda kaydettiği yer.",
+ "Not chosen yet": "Henüz seçilmedi"
 }
