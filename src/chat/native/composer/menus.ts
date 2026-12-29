@@ -9,8 +9,8 @@ import { arr, isTrue, obj, str } from './json';
 import { GRID_COLUMNS, rowsOf, type MenuRow } from './MenuSheet';
 import { SWITCH_TO_NATIVE_INFO } from './switchInfo';
 import { sessionDetailsRingOf } from '../cards/SessionDetailsSheet';
+import { chatMenuLayout, placeChatTiles } from './chatMenuTiles';
 import {
-  assembleSessionMenu,
   entryDanger,
   entryIcon,
   entryLabel,
@@ -55,6 +55,8 @@ export type MoreActionsInput = {
   document: ChatDocument;
   /** The one session menu (session-menu/layout.ts), whose `phoneChat` spot this menu is. */
   layout: SessionMenuLayout;
+  chatMenuTiles?: readonly string[];
+  projectActions?: MenuRow;
   /**
    * The places this chat shares with the long-press menu (Coordinator, Mark Thread Done, Copy, Tag As, Link to…),
    * filled for its session (`sessionMenuRows` of sidebar-menus.ts `sessionMenuPlaces`); absent while the screen runs
@@ -431,7 +433,9 @@ const HOST_ACTION_FOR: Record<string, string> = {
 
 export function moreActionsRows({
   document,
-  layout,
+  layout: source,
+  chatMenuTiles,
+  projectActions,
   available,
   serves,
   sessionRows,
@@ -443,6 +447,7 @@ export function moreActionsRows({
   delayedSend = true,
   expanded,
 }: MoreActionsInput): MenuRow[] {
+  const layout = chatMenuLayout(source, chatMenuTiles !== undefined);
   const folded = (id: string): boolean => allFolded || overflowed(document, id);
   const actions = document.hostActions ?? [];
   const label = (id: string, alt = false): string => entryLabel(layout, id, alt);
@@ -454,7 +459,7 @@ export function moreActionsRows({
   const layoutRow = (id: string, command: MenuRow, extra: MenuRow = {}, alt = false): MenuRow => ({
     label: label(id, alt),
     iconPath: icon(id, alt),
-    tileLabel: layout.entries[id]?.tileLabel,
+    tileLabel: id === 'searchConversation' ? undefined : layout.entries[id]?.tileLabel,
     ...(entryDanger(layout, id) ? { destructive: true } : {}),
     ...extra,
     command,
@@ -529,6 +534,7 @@ export function moreActionsRows({
          */
         if (expanded !== undefined) {
           rows.push({
+            id: 'expand',
             label: expanded ? 'Collapse' : 'Expand',
             iconPath: expanded ? 'titlebar/minimize.svg' : 'titlebar/maximize.svg',
             command: { type: 'composerHost', action: 'toggleExpanded' },
@@ -548,6 +554,7 @@ export function moreActionsRows({
         if (document.nonCliMode !== true && (allFolded || rowFolded(document, 'terminal')) && available('terminal')) {
           const issue = terminalIssue(document);
           rows.push({
+            id: 'terminalView',
             label: 'Terminal View',
             iconPath: 'titlebar/terminal-2.svg',
             ...(issue === null ? {} : { description: issue }),
@@ -697,8 +704,8 @@ export function moreActionsRows({
         return [];
     }
   };
-  const list = withoutLoneSearch(layout, (id) => fill(id).length > 0);
-  return assembleSessionMenu(list, 'phoneChat', fill, attachTile ? FOUR_TILE_MAKE : CHAT_MENU_MAKE);
+  const list = chatMenuTiles === undefined ? withoutLoneSearch(layout, (id) => fill(id).length > 0) : layout;
+  return placeChatTiles(list, fill, attachTile ? FOUR_TILE_MAKE : CHAT_MENU_MAKE, chatMenuTiles, projectActions);
 }
 
 /**
