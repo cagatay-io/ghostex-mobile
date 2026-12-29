@@ -1253,8 +1253,8 @@ export function NativeComposer({
   }, [dictation, machineLabel, voiceInMic, voiceLit]);
 
   /**
-   * CDXC:ContextMenus 2026-12-29 DECISION:
-   * Use this phone's eight places in every chat and update offers while the menu is open, keeping valid submenus.
+   * CDXC:ContextMenus 2026-12-29 WHY:
+   * A snapshot would go stale, but resetting the menu on every update would close a still-valid submenu.
    */
   const layout = useSessionMenuLayout();
   const slots = useSettingsStore((state) => (moreTarget ? state.settings.chatMenuTiles : undefined));
