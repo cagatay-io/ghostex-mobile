@@ -130,6 +130,8 @@ export type UnifiedSessionWork = {
 export type UnifiedProjectInput = {
   projectId: string;
   title: string;
+  /** What the list calls it in place of its repository's or folder's name (No project's "Chats"). */
+  listLabel?: string;
   path: string;
   gitRemoteOriginUrl: string | null;
   /**
@@ -481,6 +483,7 @@ export function buildUnifiedList<S>(
     for (const [projectIndex, project] of machine.projects.entries()) {
       const repo = identities[machineIndex]![projectIndex]!;
       const entry = repoMachines.get(repo.key) ?? { label: repo.label, machines: new Set<string>() };
+      if (project.listLabel !== undefined) entry.label = project.listLabel;
       entry.machines.add(machine.label);
       repoMachines.set(repo.key, entry);
       const spaceKey =

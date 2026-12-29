@@ -7,6 +7,11 @@
  * actually"), with the icon row, cleaned up, kept as the other choice of the setting. So a Space's name can be read
  * without trying icons, which supersedes the icon-only tiles of 2026-11-12 for this look.
  *
+ * CDXC:Spaces 2026-12-28 DECISION: User (Q3464, picked "Yes, and the list shows only my order"; before it "allow me to
+ * adjust the order in the list too"): with many Spaces the list has a search and is in the user's own order, which a
+ * drag changes. With fewer than seven the sheet stays as it was.
+ * SEE-ALSO: apps/desktop/src/app/native_sidebar/space_row_fit.rs (the desktop's row and list).
+ *
  * CDXC:Spaces 2026-12-28 DECISION: No row of coloured dots, one for each Space, under the buttons: "i dont like the dots
  * thing at the top right with colors etc just remove it". The sheet still says which Space needs the user.
  *
@@ -15,17 +20,21 @@
  * phone's text size only as far as the whole name fits (`titleScale`); only a name too long at its own size is cut.
  */
 
-import { useState, type ReactElement, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { useWasmMaskedTexts } from '../../broadcast/wasmMask';
 import { tileStatusLines, type TileStatusCounts } from '../../contract/grouping';
-import { SessionCopy } from '../../copy';
+import { SessionCopy, SessionGroupsCopy } from '../../copy';
 import { SessionsPageCopy } from '../../copy/sessionsPage';
 import { useComputerShortName } from '../../machines/computerIcons';
 import type { SpaceRowItem } from '../../spaces/spaceFilter';
+import { dropPosition, foundSpaces, MANY_SPACES, movedTo } from '../../spaces/spaceOrder';
+import { GhostexRadii } from '../../theme/palette';
 import { useAppearance } from '../../theme/useAppearance';
 import BottomSheet from '../common/BottomSheet';
+import { ReorderHandle } from '../common/ReorderHandle';
 import type { DrawerBlock } from './drawerModel';
 import { ChevronDownGlyph } from './icons';
 import { cardsShown, chatsShown, usualComputer } from './projectListRows';
@@ -95,6 +104,10 @@ export type SpacesTitleProps = {
   countsBySpaceId: Readonly<Record<string, TileStatusCounts>>;
   onSelect: (spaceId: string) => void;
   onSpaceMenu: (space: SpaceRowItem) => void;
+  /** Whether the user can put this Space in another place: one of the computer's own, on a computer that answers. */
+  canMove: (space: SpaceRowItem) => boolean;
+  /** The movable Spaces in the order the user dragged them into. */
+  onOrder: (spaceIds: readonly string[]) => void;
   /** The names of a Space's projects, for the line under it in the sheet; asked only while the sheet is open. */
   projectsIn: (spaceId: string) => string;
   autopilot?: { shown: boolean; counts: TileStatusCounts; onPress: () => void };
@@ -115,6 +128,25 @@ export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
   const [open, setOpen] = useState(false);
   const [titleRoom, setTitleRoom] = useState(0);
   const [, setMeasured] = useState(0);
+  const [typed, setTyped] = useState('');
+  const [drag, setDrag] = useState<{ id: string; dy: number } | null>(null);
+  const frames = useRef(new Map<string, { y: number; height: number }>());
+  const show = (): void => {
+    setTyped('');
+    setOpen(true);
+  };
+  const many = spaces.length >= MANY_SPACES;
+  const movable = many && typed.trim().length === 0 ? spaces.filter(props.canMove).map((space) => space.spaceId) : [];
+  const move = (spaceId: string, position: number): void => {
+    const next = movedTo(movable, spaceId, position);
+    if (next !== movable) props.onOrder(next);
+  };
+  const drop = (spaceId: string, dy: number): void => {
+    setDrag(null);
+    const frame = frames.current.get(spaceId);
+    if (frame === undefined) return;
+    move(spaceId, dropPosition(movable, spaceId, frame.y + frame.height / 2 + dy, frames.current));
+  };
   const projectsBySpace = new Map(open ? spaces.map((space) => [space.spaceId, props.projectsIn(space.spaceId)]) : []);
   const mask = useWasmMaskedTexts(
     spaces.flatMap((space) => [
@@ -125,6 +157,7 @@ export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
   );
   const selected = spaces.find((space) => space.spaceId === selectedSpaceId);
   const title = autopilot?.shown === true ? SessionCopy.autopilotKindLabel : mask(selected?.name ?? '');
+  const found = open && many ? foundSpaces(spaces, typed) : spaces;
   const colorOf = (counts: TileStatusCounts | undefined): string | null =>
     counts === undefined ? null : tileStatusColor(counts);
   const row = (
@@ -136,6 +169,8 @@ export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
     counts: TileStatusCounts | undefined,
     onPress: () => void,
     onLongPress: (() => void) | undefined,
+    /** The row has a handle beside it, and the two share one highlight. */
+    withHandle = false,
   ): ReactElement => {
     const color = colorOf(counts);
     return (
@@ -159,7 +194,7 @@ export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
                 onLongPress();
               }
         }
-        style={({ pressed }) => [styles.sheetRow, shown || pressed ? { backgroundColor: appearance.cardActive } : null]}
+        style={({ pressed }) => [styles.sheetRow, (shown && !withHandle) || (pressed && !shown) ? { backgroundColor: appearance.cardActive } : null]}
       >
         <View style={styles.lead}>{icon}</View>
         <View style={styles.words}>
@@ -187,7 +222,7 @@ export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
           accessibilityLabel={title}
           accessibilityHint={SessionsPageCopy.titleHint}
           accessibilityState={{ expanded: open }}
-          onPress={() => setOpen(true)}
+          onPress={show}
           onLongPress={props.onMenu}
           onLayout={(event) => setTitleRoom(event.nativeEvent.layout.width)}
           style={styles.title}
@@ -224,15 +259,42 @@ export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
         )}
       </View>
       <View style={styles.second}>{props.line}</View>
-      <BottomSheet visible={open} onClose={() => setOpen(false)}>
-        <View style={styles.sheet}>
+      <BottomSheet visible={open} onClose={() => setOpen(false)} scrollEnabled={drag === null}>
+        {/* Android's windows are outside the app's own gesture root. */}
+        <GestureHandlerRootView style={styles.sheet}>
           <View style={styles.sheetHead}>
             <Text style={[styles.sheetTitle, { color: appearance.foreground }]} accessibilityRole="header">
               {SessionsPageCopy.spaces}
             </Text>
             {workspace}
           </View>
-          {autopilot === undefined
+          {many ? (
+            <TextInput
+              accessibilityLabel={SessionsPageCopy.findSpace}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardAppearance={appearance.light ? 'light' : 'dark'}
+              onChangeText={setTyped}
+              onSubmitEditing={() => {
+                const first = typed.trim().length > 0 ? found[0] : undefined;
+                if (first === undefined) return;
+                setOpen(false);
+                onSelect(first.spaceId);
+              }}
+              placeholder={SessionsPageCopy.findSpace}
+              placeholderTextColor={appearance.muted}
+              returnKeyType="go"
+              style={[
+                styles.search,
+                { backgroundColor: appearance.input, borderColor: appearance.border, color: appearance.foreground },
+              ]}
+              value={typed}
+            />
+          ) : null}
+          {found.length === 0 ? (
+            <Text style={[styles.under, styles.none, { color: ink.muted }]}>{SessionsPageCopy.noSpaceFound}</Text>
+          ) : null}
+          {autopilot === undefined || typed.trim().length > 0
             ? null
             : row(
                 'autopilot',
@@ -244,15 +306,16 @@ export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
                 autopilot.onPress,
                 undefined,
               )}
-          {spaces.map((space) => {
+          {found.map((space) => {
             const shown = space.spaceId === selectedSpaceId && autopilot?.shown !== true;
+            const at = movable.indexOf(space.spaceId);
             const name = mask(space.name);
             const projects = mask(projectsBySpace.get(space.spaceId) ?? '');
             const from = space.joinedWorkspaceName === undefined ? '' : mask(space.joinedWorkspaceName);
             const under = [from, projects.toLowerCase() === name.toLowerCase() ? '' : projects]
               .filter((part) => part.length > 0)
               .join(' · ');
-            return row(
+            const line = row(
               space.spaceId,
               shown,
               <SpaceIcon item={space} size={LEAD} />,
@@ -261,9 +324,44 @@ export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
               countsBySpaceId[space.spaceId],
               () => onSelect(space.spaceId),
               () => props.onSpaceMenu(space),
+              at >= 0,
+            );
+            if (at < 0) return line;
+            const dy = drag !== null && drag.id === space.spaceId ? drag.dy : null;
+            return (
+              // A view of its own from the start: one Android only makes once the row lifts takes the touch away.
+              <View
+                key={space.spaceId}
+                collapsable={false}
+                onLayout={(event) => {
+                  const { y, height } = event.nativeEvent.layout;
+                  frames.current.set(space.spaceId, { y, height });
+                }}
+                style={[
+                  styles.movable,
+                  dy === null
+                    ? shown
+                      ? { backgroundColor: appearance.cardActive }
+                      : null
+                    : [styles.lifted, { backgroundColor: appearance.cardActive, transform: [{ translateY: dy }] }],
+                ]}
+              >
+                <View style={styles.words}>{line}</View>
+                <ReorderHandle
+                  label={SessionGroupsCopy.tags.handleLabel(name, at + 1, movable.length)}
+                  color={ink.muted}
+                  onAccessibilityAction={(event) =>
+                    move(space.spaceId, at + (event.nativeEvent.actionName === 'moveUp' ? -1 : 1))
+                  }
+                  onLift={() => setDrag({ id: space.spaceId, dy: 0 })}
+                  onMove={(moved) => setDrag({ id: space.spaceId, dy: moved })}
+                  onDrop={(moved) => drop(space.spaceId, moved)}
+                  onCancel={() => setDrag(null)}
+                />
+              </View>
             );
           })}
-        </View>
+        </GestureHandlerRootView>
       </BottomSheet>
     </>
   );
@@ -293,6 +391,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 8,
   },
+  search: {
+    marginHorizontal: 20,
+    marginBottom: 8,
+    height: 44,
+    paddingHorizontal: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: GhostexRadii.input,
+    fontSize: 16,
+  },
+  none: { paddingHorizontal: 20, paddingVertical: 12 },
+  movable: { flexDirection: 'row', alignItems: 'center', paddingRight: 8 },
+  lifted: { zIndex: 1, opacity: 0.92 },
   lead: { width: LEAD, alignItems: 'center' },
   words: { flex: 1, minWidth: 0 },
   name: { fontSize: 17, lineHeight: 22 },

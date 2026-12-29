@@ -36,6 +36,7 @@ export type SearchTargetsDeps = {
   shownMachineId: string | null;
   selectMachine: (machineId: string) => void;
   selectWorkspace: (machineId: string, workspaceId: string) => void;
+  selectSpace: (machineId: string, spaceId: string) => void;
   setOverlay: (overlay: Overlay) => void;
   restoreRecentProject: (target: MachineRecord, projectId: string, title: string) => Promise<void>;
   openBot: (machineId: string, bot: { botId: string; name: string }) => void;
@@ -50,6 +51,7 @@ export function useSearchTargets({
   shownMachineId,
   selectMachine,
   selectWorkspace,
+  selectSpace,
   setOverlay,
   restoreRecentProject,
   openBot,
@@ -132,6 +134,10 @@ export function useSearchTargets({
         return openInboxItem({ machineId: target.machineId }, target.item);
       case 'page':
         return openMachineLink(target.machineId, target.url);
+      case 'space':
+        if (shownMachineId !== target.machineId) selectMachine(target.machineId);
+        if (target.workspaceId !== null) selectWorkspace(target.machineId, target.workspaceId);
+        return selectSpace(target.machineId, target.space.spaceId);
       case 'setting':
         return openSetting(target.result);
       case 'file':

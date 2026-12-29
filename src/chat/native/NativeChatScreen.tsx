@@ -129,8 +129,10 @@ import {
   runCommandInTerminal,
   takeComposerInsert,
   takeLaunchDraft,
-  takeChatMoment,
+  returnToInboxItem,
+  takeChatVisit,
   takeSessionChatSearch,
+  type ChatVisit,
 } from './sessionShell';
 import {
   DictatedFormBoxes,
@@ -142,6 +144,7 @@ import {
   useTranscriptTheme,
 } from './transcript';
 import { ForkFromMessageProvider, OpenAutopilotSettingsProvider } from './transcript/context';
+import { openWaitingCard } from './transcript/replyCardStore';
 import { SaveMarkdownDialog } from './transcript/SaveMarkdownDialog';
 import type { ToastKind } from '../../components/common/toastLook';
 import { extensionNotice } from './extensionNotice';
@@ -755,12 +758,24 @@ export default function NativeChatScreen({
     const { query, messageId } = pending;
     chat.dispatch({ type: 'searchOpen', query, ...(messageId.length > 0 ? { messageId } : {}) });
   }, [chat, machine.id, projectId, screenFocused, sessionId, visible]);
-  // Open chat on a card in Recent: to the moment it was asked, once this chat is shown.
+  // Opened for an Inbox item it sent: to where that was, marked for a moment, with the way back.
+  const [wayBack, setWayBack] = useState<ChatVisit['back']>(null);
+  const [landAt, setLandAt] = useState<number | null>(null);
   useEffect(() => {
     if (!visible || !screenFocused || chat.state === null) return;
-    const at = takeChatMoment(machine.id, projectId, sessionId);
-    if (at !== null) chat.dispatch({ type: 'sentHistoryJump', messageId: '', timestamp: at });
+    const visit = takeChatVisit(machine.id, projectId, sessionId);
+    if (visit === null) return;
+    setLandAt(visit.at);
+    setWayBack(visit.back);
+    if (visit.card !== undefined) openWaitingCard(visit.card);
   }, [chat, machine.id, projectId, screenFocused, sessionId, visible]);
+  // In a chat this phone never showed, the core drops the jump until it has read its store: it waits for the first rows.
+  const hasRows = chat.painted !== null || (chat.state?.items.length ?? 0) > 0;
+  useEffect(() => {
+    if (landAt === null || !hasRows) return;
+    setLandAt(null);
+    chat.dispatch({ type: 'sentHistoryJump', messageId: '', timestamp: landAt, mark: true });
+  }, [chat, hasRows, landAt]);
   const handledNote = useRef(openSessionNoteRequestId);
   useEffect(() => {
     if (openSessionNoteRequestId === handledNote.current) return;
@@ -1165,6 +1180,20 @@ export default function NativeChatScreen({
                                 armed={armed}
                                 links={links}
                                 hiddenPages={hiddenPages}
+                                {...(wayBack !== null
+                                  ? {
+                                      wayBack: {
+                                        title: wayBack.title,
+                                        onPress: () => {
+                                          setWayBack(null);
+                                          void returnToInboxItem(machine, wayBack).catch(() =>
+                                            show('Open it from your chat list.', true, "Couldn't go back"),
+                                          );
+                                        },
+                                        onClose: () => setWayBack(null),
+                                      },
+                                    }
+                                  : {})}
                                 {...(dockShown && air === null ? { omitPills: PILLS_IN_DOCK_BAR } : {})}
                                 onShowPage={showHiddenPage}
                                 onClosePage={closeHiddenPage}
@@ -1667,7 +1696,7 @@ function useChatViewRequests(
               }
               // A coordinator's thread opens like a fork branch, as its tab. gxserver already resumed it when it was
               // closed (`openCoordinatorThread`), so the action carries no lifecycleState and nothing is woken here.
-              void openForkBranch(machine, request.params).catch(() =>
+              void openForkBranch(machine, request.params, undefined, { projectId, sessionId }).catch(() =>
                 show(
                   'Open it from your chat list.',
                   true,

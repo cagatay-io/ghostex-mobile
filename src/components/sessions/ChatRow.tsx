@@ -21,6 +21,7 @@ import { Animated, I18nManager, Pressable, StyleSheet, Text, View, type ViewInst
 
 import { AGENT_ICONS } from '../../assets/agentIcons.generated';
 import { useWasmMaskedText } from '../../broadcast/wasmMask';
+import { CHIEF_LABEL } from '../../contract/chief';
 import { isWorker, showsWorkerWorkingDot } from '../../contract/coordinatorTree';
 import { resolveGitHostProvider } from '../../contract/gitProvider';
 import type { SessionItem } from '../../contract/grouping';
@@ -48,6 +49,7 @@ import {
   CoordinatorGlyph,
   CrewGlyph,
   CrownGlyph,
+  FlowerGlyph,
   HeadsetGlyph,
   PencilGlyph,
 } from './icons';
@@ -175,8 +177,10 @@ function ChatRow(props: ChatRowProps) {
   const quota = !quiet && !question && !approval && folded === undefined ? quotaCountdownBadge(session, nowMs) : null;
 
   const look = useComputerTabIcon(machineId) ?? PLAIN_COMPUTER;
+  /** What the row reads in place of its chat's title. */
+  const fixedName = item.chiefRow === true ? CHIEF_LABEL : item.machineFold?.machineLabel;
   const name =
-    item.machineFold?.machineLabel ??
+    fixedName ??
     (session.displayTitle.length > 0 ? session.displayTitle : SessionCopy.fallbackTitle);
   const merged =
     !session.linksHidden &&
@@ -190,8 +194,8 @@ function ChatRow(props: ChatRowProps) {
     !question && !approval && indicator === null && folded === undefined && quota === null && timer === null;
   const age = idle && showAge ? shortAge(session.lastInteractionAt, nowMs) : null;
   const maskedName = useWasmMaskedText(name);
-  // A computer's own row reads the computer's name, which stays real.
-  const shownName = item.machineFold === undefined ? maskedName : name;
+  // Ghostex AI's name and a computer's own name stay real.
+  const shownName = fixedName === undefined ? maskedName : name;
 
   const tag = resolveSessionTag(session, props.customSessionTags);
   const iconId = resolveAgentArtId(session.agentIcon, session.agentName.length > 0 ? session.agentName : session.agent);
@@ -203,7 +207,9 @@ function ChatRow(props: ChatRowProps) {
     iconId !== 'browser';
   const asleep = looksAsleep(session);
   const lead: ReactNode =
-    item.machineFold !== undefined ? (
+    item.chiefRow === true ? (
+      <FlowerGlyph size={LIST_ICON} color={ink.muted} />
+    ) : item.machineFold !== undefined ? (
       <ComputerIconGlyph look={look} size={17} color={ink.muted} />
     ) : clock !== null ? (
       <ClockGlyph

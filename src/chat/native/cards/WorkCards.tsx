@@ -58,6 +58,7 @@ import { useAnswerGuard } from './AnswerGuard';
 import { ApprovalSpansText, hasApprovalSpans, omittedApprovalChars } from './ApprovalText';
 import { ASKS_GROUP_NAME, ASKS_GROUP_PLURAL, ASKS_GROUP_SINGULAR, INBOX_NAME, asksCountWords } from './inboxLabels';
 import { arr, isTrue, obj, realStr, str, type JsonRecord } from './json';
+import { SenderLine } from './SenderLine';
 import { nextOptimisticToggle, reconcileOptimisticToggle, type OptimisticToggle } from './optimisticToggle';
 import { usePageCountRefresh } from './pageCounts';
 import { ToneButton } from './ToneCard';
@@ -115,6 +116,8 @@ import { nextSuggestion, queuesAny, useKeptListHeight } from './SuggestionQueue'
 import { useQueueListHeight } from '../composer/QueueList';
 import { DockStick, StickyDockScroll, type DockArtPlace } from './DockStick';
 import { foldAll, foldAllLook, type FoldSection } from '../../../inbox/foldAll';
+import { ratingMark } from '../../../inbox/rating';
+import { restMark } from '../../../inbox/restMark';
 import { DOCK_HEADER_PAD_R, DockHeaderEnd, PingsHeader, dockPings, pingsOpen } from './InboxPings';
 import { InboxRowIcon, inboxRow } from './InboxRow';
 import {
@@ -131,6 +134,7 @@ import {
   SuggestionFoundBy,
   WhatToCheck,
   suggestionWord,
+  RestMark,
 } from './InboxStatuses';
 import { SuggestionReports } from './SuggestionReports';
 import { InboxHoldArea, heldKeys, holdRows, onlyDrawn, type InboxHold } from './InboxHold';
@@ -2011,7 +2015,6 @@ function DockRow({
         details={details}
         iconOnly={!opened && !isThreadWait}
         replyIconOnly={opened}
-        context={obj(row.context)}
       />
     ) : null;
   const answerButtons = answerButtonsFor();
@@ -2132,6 +2135,11 @@ function DockRow({
               {opened && suggestionWord(row).length > 0 ? (
                 <Text style={styles.suggestionWord}>{suggestionWord(row)}</Text>
               ) : null}
+              {opened && ratingMark(row.priority).word.length > 0 ? (
+                <Text style={[styles.suggestionWord, ratingMark(row.priority).first && { color: P.foreground }]}>
+                  {ratingMark(row.priority).word}
+                </Text>
+              ) : null}
               {opened && str(row, 'availability').trim().length > 0 ? (
                 <StatusAvailabilityPill text={str(row, 'availability')} inline />
               ) : null}
@@ -2187,6 +2195,7 @@ function DockRow({
               the age (desktop `dock_row_look`; CDXC:Coordinators 2026-11-20: the user wants it on
               the right side of the row, not after the title). */}
           {direct && count.length > 0 ? <Text style={styles.pageCount}>{count}</Text> : null}
+          {opened || settled ? null : <RestMark words={restMark(row)} />}
           {age.length > 0 ? <Text style={styles.dockAge}>{age}</Text> : null}
           {hasAgentsText && showMenu !== undefined ? (
             <Pressable accessibilityRole="button" accessibilityLabel="More" hitSlop={12} onPress={showMenu}>
@@ -2195,6 +2204,15 @@ function DockRow({
           ) : null}
         </View>
         {opened ? titleLine : null}
+        {opened ? (
+          <SenderLine
+            row={row}
+            onOpen={(command) => {
+              onClose?.();
+              dispatch(command as never);
+            }}
+          />
+        ) : null}
         {/* CDXC:Coordinators 2026-11-25 DECISION:
                 User, of Inbox rows above the composer drawing a second, dimmer preview line under
                 the title: "sir showing 2 lines here is NOT A THING. please only show the title line

@@ -76,6 +76,7 @@ import { CardMoreMenu, joinMenus, pageMenuRows } from './CardMoreMenu';
 import { PageFindBar, usePageFind } from './PageFindBar';
 import type { MenuRow } from '../composer/MenuSheet';
 import { useMachineShares, useShareLinksSupported } from '../../../sharing/api';
+import { canSendToClaude, sendPageToClaude } from '../../../sharing/sendToClaude';
 import { ShareLinkSheet } from '../../../sharing/ShareLinkSheet';
 import { useHeldLinkMenu } from '../../../webPreview/HeldLinkMenu';
 import { LINK_LONG_PRESS_SCRIPT } from '../../../webPreview/linkLongPress';
@@ -1104,6 +1105,7 @@ export function PageSheet({
               askForChanges: canAskForChanges && !askInPage,
               answer,
               reload: true,
+              claude: canSendToClaude(machine),
             }),
           )}
           onTheme={(theme) => {
@@ -1129,6 +1131,10 @@ export function PageSheet({
           color={P.primary}
           onSnoozed={close}
           onShare={canShare ? () => setShareOpen(true) : undefined}
+          onSendToClaude={() => {
+            close();
+            void sendPageToClaude(machine, pageId, title);
+          }}
         />
       ) : null}
     </>

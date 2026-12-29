@@ -88,7 +88,7 @@ function isSpaceGray(color: string): boolean {
 }
 
 /** The color a Space's icon draws in (selectors.rs): its own, the Gray Space in the list's muted ink. */
-export function spaceIconColor(color: string, ink: SidebarInk): string {
+export function spaceIconColor(color: string, ink: Pick<SidebarInk, 'muted'>): string {
   return isSpaceGray(color) ? ink.muted : color;
 }
 
@@ -99,7 +99,7 @@ function spaceLineColor(item: SpaceRowItem, ink: SidebarInk): string {
 }
 
 /** A Space's icon at a menu row's 14 (the Space menu's Show Space row). */
-export function spaceMenuIcon(item: SpaceRowItem, ink: SidebarInk): ReactElement {
+export function spaceMenuIcon(item: SpaceRowItem, ink: Pick<SidebarInk, 'muted'>): ReactElement {
   if (item.spaceId === ACTIVE_SPACE_ID) return <StarGlyph size={14} color={ACTIVE_SPACE_COLOR} filled />;
   if (item.icon === SPACE_COLOR_TILE_ICON) return <SpaceColorTile size={14} color={spaceIconColor(item.color, ink)} />;
   const Icon = COMMAND_ICONS[item.icon] ?? COMMAND_ICONS.stack;

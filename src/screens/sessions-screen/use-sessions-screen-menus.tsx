@@ -133,6 +133,7 @@ import {
   StripCopy,
   WebPreviewCopy,
 } from '../../copy';
+import { LivePagesCopy } from '../../copy/livePages';
 import { isDemoMachine } from '../../demo/identity';
 import { Glyph } from '../../chat/native/cards/icons';
 import { currentInbox } from '../../inbox/store';
@@ -1294,11 +1295,9 @@ export function useSessionsScreenMenus({
   ): { subtitle?: string; items: ContextMenuItem[] } => {
     const { header } = ctx;
     /*
-     * CDXC:Projects 2026-11-27 DECISION:
-     * User (Q5282 A): No project's menu is New Chat and Hide only (gx-core sidebar_menu/project.rs). The phone hides
-     * no project, so it keeps New Chat alone.
-     * CDXC:Projects 2026-12-15 DECISION: User (Q1605 notes): No project's menu also has Configure, which opens the
-     * folder its chats start in. That field is on the computer only, so Configure opens it there (screens/settings/search/computerOnlySettings.ts).
+     * CDXC:Projects 2026-12-28 DECISION: User (Q3448 B): the menu of Chats (No project) is New Chat and Configure,
+     * without Hide, since the group shows whenever it holds a chat. Supersedes New Chat and Hide (Q5282 A, 2026-11-27)
+     * and Hide beside Configure (Q1605 notes, 2026-12-15). Configure opens the folder its chats start in. That field is on the computer only, so Configure opens it there (screens/settings/search/computerOnlySettings.ts).
      */
     if (header.isNoProject === true) {
       return {
@@ -1949,6 +1948,16 @@ export function useSessionsScreenMenus({
         },
       });
     }
+    items.push({
+      kind: 'item',
+      key: 'live-pages',
+      label: LivePagesCopy.title,
+      icon: <Glyph name="file-type-html" size={14} color={menuIconColor} />,
+      onPress: () => {
+        setOverlay(NONE);
+        navigation.navigate('LivePages');
+      },
+    });
     items.push({
       kind: 'item',
       key: 'search-prompts',

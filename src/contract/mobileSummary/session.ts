@@ -157,6 +157,8 @@ export type GhostexSession = {
   isMainCoordinator: boolean;
   /** The computer's Chief: drawn as the Chief row under the Spaces tabs (contract/chief.ts). */
   isChief: boolean;
+  /** One of Ghostex AI's earlier chats, which Earlier Chats lists (contract/homeChats.ts). */
+  chiefEarlier?: true;
   /** gxserver is switching it between Native and Terminal-based (`switchingHostMode`): its chat keeps its view and says so above the chat box. */
   switchingHostMode?: boolean;
   /**
@@ -366,6 +368,11 @@ export type GhostexMobileSummary = {
   /** Only zmx-backed sessions with a non-empty sessionId, wire order preserved. */
   sessions: GhostexSession[];
   projects: GhostexProject[];
+  /**
+   * The projects whose chats stand in Chats (contract/homeChats.ts), kept by a filter that can leave out the home
+   * project they are read from. Absent on a computer's own summary.
+   */
+  homeChatProjectIds?: readonly string[];
   recentProjects: GhostexRecentProject[];
   moreRecentProjects?: boolean;
   agents: GhostexAgentLauncher[];

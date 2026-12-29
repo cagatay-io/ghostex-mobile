@@ -1342,7 +1342,6 @@ function CoordinatorBoardList({ chat, document, onDone, afterSheet, focus = null
                                     setMenuFor(null);
                                     chat.dispatch(asJson(toggle) as unknown as UserAction);
                                   }}
-                                  context={obj(actions?.context)}
                                   afterSheet={afterSheet}
                                   before={(kind) => (kind === 'reply' ? onDone() : undefined)}
                                 />
@@ -1471,7 +1470,6 @@ function CoordinatorBoardList({ chat, document, onDone, afterSheet, focus = null
                             dispatch={dispatchFromLine as never}
                             afterSheet={afterSheet}
                             before={(kind) => (kind === 'reply' ? onDone() : undefined)}
-                            context={obj(actions?.context)}
                           />
                           <View style={styles.cardButtons}>
                             <View style={styles.flex} />
