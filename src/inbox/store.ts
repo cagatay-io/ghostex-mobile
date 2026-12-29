@@ -40,7 +40,17 @@ import {
   type InboxProject,
   type InboxSnoozed,
 } from './list';
-import { endAnswer, keptAnswer, markUndone, putOnRecord, readRecord, triedFor, type KeptAnswer } from './onRecord';
+import {
+  asSent,
+  endAnswer,
+  keptAnswer,
+  markUndone,
+  putOnRecord,
+  readRecord,
+  triedFor,
+  type InboxWritten,
+  type KeptAnswer,
+} from './onRecord';
 import { withRating } from './rating';
 
 const READ_TIMEOUT_MS = 15_000;
@@ -429,8 +439,8 @@ async function sendOwnerAnswer(
   }
 }
 
-/** What an answer that did not go through is called on its item, and the reply that goes back in its box. */
-export type InboxWords = { label: string; reply?: string };
+/** What an answer that did not go through is called on its item, and what goes back in its box. */
+export type InboxWords = InboxWritten & { label: string };
 
 /**
  * Sends an item's own command; `waitMs` is how long the computer holds it for an Undo (`takeBackInboxAnswer`). The item
@@ -461,7 +471,7 @@ export async function sendInboxAnswer(
     own === null
       ? await keepChanging(
           machineId,
-          { op: 'answer', projectId, sessionId, item: item.id, offer, command, answerId, waitMs },
+          { op: 'answer', projectId, sessionId, item: item.id, offer, command: asSent(command), answerId, waitMs },
           () => !takenBack.has(answerId),
         )
       : await sendOwnerAnswer(machineId, item, own);
@@ -491,9 +501,12 @@ function notThrough(
     wasTaken(key);
   } else {
     comesBack(key);
-    const unsent = words.reply;
+    const { reply: unsent, picks } = words;
     useInboxStore.setState((state) => ({
-      notSent: { ...state.notSent, [key]: { line: unsure ? why : InboxCopy.notSent(unsent ?? words.label, why), unsent } },
+      notSent: {
+        ...state.notSent,
+        [key]: { line: unsure ? why : InboxCopy.notSent(unsent ?? words.label, why), unsent, picks },
+      },
     }));
   }
   // The row may have changed under the tap: what it is now.
@@ -572,7 +585,7 @@ async function seeThrough(given: KeptAnswer, key: string, again: boolean): Promi
     }
     const began = Date.now();
     const waitMs = Math.max(untilMs - began, 0);
-    const params = { op: 'answer', projectId, sessionId, item, offer, command, answerId: id, waitMs };
+    const params = { op: 'answer', projectId, sessionId, item, offer, command: asSent(command), answerId: id, waitMs };
     const answer = await change(machineId, params);
     if (!wanted()) return true;
     const had = !answer.ok && answer.message === ALREADY_ANSWERED && triedMs !== null;
@@ -655,8 +668,7 @@ export async function takeBackInboxAnswer(
   machineId: string,
   item: InboxItem | InboxSnoozed,
   answerId: string,
-  /** What was written, when it was a reply: its box has it again. */
-  reply?: string,
+  { reply, picks }: InboxWritten = {},
 ): Promise<void> {
   const key = keyOf(machineId, item);
   if (keptAnswer(answerId) === undefined) takenBack.add(answerId);
@@ -671,8 +683,8 @@ export async function takeBackInboxAnswer(
   endAnswer(answerId, 'known');
   if (answer.ok) {
     // Now that the list has its item again: words for one it lacks are let go. Unless it was answered again meanwhile.
-    if (reply !== undefined && useInboxStore.getState().gone[key] === undefined)
-      useInboxStore.setState((state) => ({ notSent: { ...state.notSent, [key]: { line: '', unsent: reply } } }));
+    if ((reply !== undefined || picks !== undefined) && useInboxStore.getState().gone[key] === undefined)
+      useInboxStore.setState((state) => ({ notSent: { ...state.notSent, [key]: { line: '', unsent: reply, picks } } }));
     return;
   }
   void refreshInbox(machineId);

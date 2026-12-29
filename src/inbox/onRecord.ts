@@ -16,12 +16,26 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { inWords } from '../chat/native/cards/answers';
 import type { UserAction } from '../chat/rust/actions';
 import { onRustChatHostStarted, openRustChatHostsForMachine, type RustChatHost } from '../chat/rust/host';
 
+/** What the reader wrote and ticked, which an answer that was taken back or did not go through gives back to its item. */
+export type InboxWritten = { reply?: string; picks?: string[] };
+
+/**
+ * A command as its computer gets it. `asWords` marks a reply for an older Ghostex, which takes ticks or words but not
+ * both: until it goes out, the command keeps the two apart for an Undo (desktop gx_store/inbox `as_sent`).
+ */
+export function asSent(command: unknown): unknown {
+  type Reply = { asWords?: boolean; picks?: string[]; text?: string };
+  const { asWords, picks = [], text = '', ...own } = (command ?? {}) as Reply;
+  return asWords === true ? { ...own, text: inWords(picks, text) } : command;
+}
+
 const STORAGE_KEY = 'ghostex.mobile.inboxAnswers.v1';
 
-export type KeptAnswer = {
+export type KeptAnswer = InboxWritten & {
   id: string;
   machineId: string;
   projectId: string;
@@ -31,7 +45,6 @@ export type KeptAnswer = {
   command: unknown;
   /** What the item is called with when the answer did not go through (`InboxWords`). */
   label: string;
-  reply?: string;
   pressedMs: number;
   /** When it can no longer be undone. */
   untilMs: number;
@@ -54,9 +67,12 @@ function save(next: readonly KeptAnswer[]): void {
 
 export const keptAnswer = (id: string): KeptAnswer | undefined => kept.find((one) => one.id === id);
 
-/** How long after its Undo an answer is still tried. */
-export const triedFor = ({ reply }: Pick<KeptAnswer, 'reply'>): number =>
-  reply === undefined ? 60_000 : 12 * 60 * 60_000;
+/**
+ * How long after its Undo an answer is still tried. Words beside a pick go back to their box with it: a pick, such as
+ * Merge, is not wanted hours later.
+ */
+export const triedFor = ({ reply, picks = [] }: InboxWritten): number =>
+  reply === undefined || picks.length > 0 ? 60_000 : 12 * 60 * 60_000;
 
 /** The session of a chat's host; none for a page's "Ask for changes" box. */
 function sessionOf(host: RustChatHost): string | null {
@@ -76,7 +92,7 @@ const waits = ({ id, item, command, untilMs }: KeptAnswer): Record<string, unkno
   op: 'waits',
   answerId: id,
   item,
-  command,
+  command: asSent(command),
   leftMs: Math.max(untilMs - Date.now(), 0),
 });
 
