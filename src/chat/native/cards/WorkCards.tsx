@@ -114,7 +114,7 @@ import { FoldChevron } from '../transcript/foldChevron';
 import { BeingBuiltGroup, dockBeingBuilt } from './BeingBuilt';
 import { nextSuggestion, queuesAny, useKeptListHeight } from './SuggestionQueue';
 import { useQueueListHeight } from '../composer/QueueList';
-import { DockStick, StickyDockScroll, type DockArtPlace } from './DockStick';
+import { DockStick, StickyDockScroll, revealInDock, type DockArtPlace } from './DockStick';
 import { foldAll, foldAllLook, type FoldSection } from '../../../inbox/foldAll';
 import { ratingMark } from '../../../inbox/rating';
 import { restMark } from '../../../inbox/restMark';
