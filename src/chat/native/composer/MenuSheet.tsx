@@ -12,7 +12,7 @@
  * open.
  */
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { AGENT_ICONS } from '../../../assets/agentIcons.generated';
@@ -247,6 +247,7 @@ export function menuRows(rows: { [key: string]: unknown }[] | null | undefined):
 export type MenuSheetProps = {
   /** Null closes the sheet. */
   rows: MenuRow[] | null;
+  liveChat?: boolean;
   title?: string;
   onClose: () => void;
   /** Runs a row's command. Return true to keep the sheet open. */
@@ -261,7 +262,17 @@ export type MenuSheetProps = {
   onOpenSubmenu?: (title: string) => void;
 };
 
-export function MenuSheet({ rows, title, onClose, onCommand, header, onDismissed, search, onOpenSubmenu }: MenuSheetProps) {
+export function MenuSheet({
+  rows,
+  liveChat,
+  title,
+  onClose,
+  onCommand,
+  header,
+  onDismissed,
+  search,
+  onOpenSubmenu,
+}: MenuSheetProps) {
   const styles = useStyles();
   const P = useTranscriptTheme();
   const [path, setPath] = useState<SubmenuStep[]>([]);
@@ -293,6 +304,13 @@ export function MenuSheet({ rows, title, onClose, onCommand, header, onDismissed
 
   // The `confirm` row or tile waiting for its second tap; any other tap in the sheet, or the sheet closing, ends it.
   const confirm = useConfirmInPlace(page !== null);
+  // A withdrawn offer must not come back armed. A tile becoming a lone row is still the same offer.
+  useLayoutEffect(() => {
+    if (!liveChat) return;
+    const armed = (row: MenuRow) =>
+      isTrue(row, 'confirm') && !isTrue(row, 'disabled') && confirm.isArmed(confirmKey(row));
+    if (!page?.rows.some((row) => armed(row) || rowsOf(row.tiles ?? row.grid).some(armed))) confirm.disarm();
+  }, [liveChat, page, confirm]);
   const run = (command: MenuRow, keepOpen: boolean): void => {
     confirm.disarm();
     const keep = onCommand(command) === true || keepOpen;

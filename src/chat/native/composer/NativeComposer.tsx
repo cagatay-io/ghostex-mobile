@@ -18,7 +18,7 @@
  */
 
 import * as Clipboard from 'expo-clipboard';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AppState,
   Platform,
@@ -50,7 +50,14 @@ import { useInventoryStore } from '../../../inventory/store';
 import { useChatAutoList } from '../../../settingsSync/chatAutoList';
 import { useWasmMaskedText } from '../../../broadcast/wasmMask';
 import { useChatEnterSends } from '../../../settingsSync/chatEnterSends';
-import { entryLabel, sessionMenuLayoutNow } from '../../../session-menu/layout';
+import { entryLabel, sessionMenuLayoutNow, useSessionMenuLayout } from '../../../session-menu/layout';
+import { useSettingsStore } from '../../../settings/store';
+import { lastActionKey, useLauncherStore } from '../../../components/sessions/launcherStore';
+import { onPairingChanged } from '../../../machines/pairingEpoch';
+import { chatMenuLayout } from './chatMenuTiles';
+import { chatActionRow, resolveChatAction } from './chatProjectActions';
+import { ChatMenuCopy } from '../../../copy';
+import { showToast } from '../../../components/common/toastStore';
 import {
   prefetchCoordinatorDetails,
   prefetchCoordinatorPlaybook,
@@ -106,7 +113,7 @@ import {
 import { carriedWhere, draftWhere, wherePart, type DraftWhere } from './draftWhere';
 import { FIRST_LINE } from '../../../screens/sessions-screen/NewCoordinatorSheet';
 import { chatBoxFocused } from '../../../components/common/keyboard/letGoOfKeyboard';
-import { attachSessionKey } from '../../../terminal/sessions';
+import { attachSessionKey, useTerminalStore } from '../../../terminal/sessions';
 import { CoordinatorControl, type CoordinatorDraft } from './CoordinatorControl';
 import { sessionChatRpc } from '../../rust/transport';
 import { markDraftTouched } from '../untouchedDrafts';
@@ -118,7 +125,7 @@ import { addListedWorktrees, type UnifiedProjectChoice } from '../../../contract
 import { useComputerShortName } from '../../../machines/computerIcons';
 import { enabledMachines, machineDisplayLabel, useMachinesStore } from '../../../machines/store';
 import { WorktreeTray } from './WorktreeTray';
-import { useOptionalNativeChatUi } from '../transcript/context';
+import { useChatInView, useOptionalNativeChatUi } from '../transcript/context';
 import { useChatGlassFills } from '../transcript/glassFills';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { LIST_GAP, QueueList } from './QueueList';
@@ -344,7 +351,9 @@ const CONTROL_GLYPHS: Record<ComposerControlId, GlyphName> = {
   terminal: 'terminal-2',
 };
 
+type MoreTarget = { machineId: string; sessionId: string; projectId: string; known: boolean };
 type OpenMenu =
+  | { kind: 'more'; target: MoreTarget; afterDismiss?: MenuRow }
   | { kind: 'rows'; title?: string; rows: MenuRow[]; pasteImage?: boolean; search?: MenuSearch | null }
   | { kind: 'model' }
   | null;
@@ -619,6 +628,10 @@ export function NativeComposer({
   const [text, setText] = useState(model?.text ?? '');
   const [caret, setCaret] = useState(0);
   const [menu, setMenu] = useState<OpenMenu>(null);
+  const inView = useChatInView();
+  const moreTarget = menu?.kind === 'more' ? menu.target : null;
+  const afterDismiss = menu?.kind === 'more' ? menu.afterDismiss : undefined;
+  const activeMore = useRef<MoreTarget | null>(null);
   /**
    * A picture or file that could not be added, said on a card above the chat box until dismissed.
    *
@@ -813,6 +826,69 @@ export function NativeComposer({
     },
     [onHostAction],
   );
+
+  // A parked chat stays mounted. Even a switch away and back ends its menu and any outstanding choice.
+  const showingChat = inView && fieldShown && document !== null;
+  useLayoutEffect(() => {
+    if (!moreTarget) return;
+    const cancel = () => {
+      activeMore.current = null;
+      setMenu((open) => (open?.kind === 'more' && open.target === moreTarget ? null : open));
+    };
+    if (
+      !showingChat ||
+      machineId !== moreTarget.machineId ||
+      sessionId !== moreTarget.sessionId ||
+      projectId !== moreTarget.projectId
+    ) {
+      cancel();
+      return;
+    }
+    activeMore.current = moreTarget;
+    const stopTabs = useTerminalStore.subscribe((next, previous) => {
+      if (next.selectedSessionKey !== previous.selectedSessionKey) cancel();
+    });
+    const stopPairing = onPairingChanged((id) => {
+      if (id === machineId) cancel();
+    });
+    const action = afterDismiss?.action === 'runChatAction' ? afterDismiss : null;
+    const withdraw = () => {
+      if (activeMore.current !== moreTarget) return;
+      cancel();
+      showToast(ChatMenuCopy.missingAction, { error: true });
+    };
+    const stopChoice = action
+      ? useSettingsStore.subscribe((next) => {
+          if (!next.settings.chatMenuTiles?.includes('projectActions')) withdraw();
+        })
+      : undefined;
+    const stopInventory = useInventoryStore.subscribe((next, previous) => {
+      const current = next.inventoriesByMachineId[machineId]?.summary;
+      const before = previous.inventoriesByMachineId[machineId]?.summary;
+      if (current === before) return;
+      if (action && !resolveChatAction(moreTarget, current, action)) return withdraw();
+      const session = current?.sessions.find((entry) => entry.sessionId === sessionId);
+      const known = moreTarget.known || before?.sessions.some((entry) => entry.sessionId === sessionId);
+      if (session ? session.projectId !== projectId : known) cancel();
+    });
+    return () => {
+      activeMore.current = null;
+      stopTabs();
+      stopPairing();
+      stopInventory();
+      stopChoice?.();
+    };
+  }, [afterDismiss, machineId, moreTarget, projectId, sessionId, showingChat]);
+
+  const finishMore = useCallback(() => {
+    if (!moreTarget || !afterDismiss || activeMore.current !== moreTarget) return;
+    activeMore.current = null;
+    setMenu(null);
+    host(str(afterDismiss, 'action'), afterDismiss);
+  }, [afterDismiss, host, moreTarget]);
+  useLayoutEffect(() => {
+    if (Platform.OS !== 'ios') finishMore();
+  }, [finishMore]);
 
   /** The sheet that sets up Hex on the chat's computer; its Voice settings when its Ghostex predates that. */
   const chatMachine = chat.machine;
@@ -1095,6 +1171,7 @@ export function NativeComposer({
     else launchPick(source);
   }, [launchPick]);
   const onMenuDismissed = useCallback(() => {
+    finishMore();
     typeTrigger();
     if (focusOnDismiss.current) {
       focusOnDismiss.current = false;
@@ -1103,7 +1180,7 @@ export function NativeComposer({
     const source = pickAfterDismiss.current;
     pickAfterDismiss.current = null;
     if (source !== null) launchPick(source);
-  }, [launchPick, typeTrigger]);
+  }, [finishMore, launchPick, typeTrigger]);
 
   const openPill = useCallback(
     (kind: PillKind) => {
@@ -1176,58 +1253,75 @@ export function NativeComposer({
   }, [dictation, machineLabel, voiceInMic, voiceLit]);
 
   /**
-   * More actions: the `phoneChat` spot of the one session menu (session-menu/layout.ts: the core's, else the bundled
-   * copy). Its shared places are the long-press menu's rows for this chat's session, run by the screen (`sessionMenu`).
+   * CDXC:ContextMenus 2026-12-29 DECISION:
+   * Use this phone's eight places in every chat and update offers while the menu is open, keeping valid submenus.
    */
+  const layout = useSessionMenuLayout();
+  const slots = useSettingsStore((state) => (moreTarget ? state.settings.chatMenuTiles : undefined));
+  const summary = useInventoryStore((state) =>
+    moreTarget ? state.inventoriesByMachineId[moreTarget.machineId]?.summary : undefined,
+  );
+  const lastAction = useLauncherStore((state) =>
+    moreTarget && slots?.includes('projectActions')
+      ? state.lastActionByProject[lastActionKey(moreTarget.machineId, moreTarget.projectId)]
+      : undefined,
+  );
+  let moreRows: MenuRow[] | null = null;
+  if (moreTarget && !afterDismiss && document !== null && inView) {
+    const session = summary?.sessions.find((entry) => entry.sessionId === sessionId);
+    const menuLayout = chatMenuLayout(layout, slots !== undefined);
+    const places =
+      session && serves('sessionMenu')
+        ? sessionMenuPlaces(sessionMenuInputFromSummary(summary, session), menuLayout)
+        : null;
+    const target = { machineId: moreTarget.machineId, sessionId };
+    moreRows = moreActionsRows({
+      document,
+      layout: menuLayout,
+      chatMenuTiles: slots,
+      projectActions: slots?.includes('projectActions')
+        ? chatActionRow({ ...target, projectId }, summary, lastAction)
+        : undefined,
+      available,
+      serves,
+      ...(places !== null ? { sessionRows: (id: string) => sessionMenuRows(places(id), target) } : {}),
+      draft: model?.text ?? '',
+      voiceCallTitle,
+      voiceCallGbotName,
+      allFolded: compact,
+      sleeping,
+      delayedSend: delayedSendOnIn(summary),
+      ...(onExpandedChange !== undefined ? { expanded: expanded === true } : {}),
+    });
+  }
+
   const openMore = useCallback(() => {
-    if (document === null) return;
-    const layout = sessionMenuLayoutNow();
-    const machineId = chat.machine?.id ?? null;
-    const summary = machineId === null ? null : useInventoryStore.getState().inventoriesByMachineId[machineId]?.summary;
-    const session = summary?.sessions.find((entry) => entry.sessionId === sessionId) ?? null;
-    if (chat.machine !== null && session !== null && (session.isCoordinator || session.isChief)) {
+    if (document === null || !inView || machineId === null) return;
+    if (activeMore.current) {
+      setMenu(null);
+      return;
+    }
+    const current = useInventoryStore.getState().inventoriesByMachineId[machineId]?.summary;
+    const session = current?.sessions.find((entry) => entry.sessionId === sessionId);
+    if (chat.machine && session && (session.isCoordinator || session.isChief)) {
       prefetchCoordinatorDetails(chat.machine, {
         projectId: session.projectId,
         sessionId: session.sessionId,
         globalRef: session.globalRef,
       });
     }
-    const places =
-      machineId !== null && session !== null && serves('sessionMenu')
-        ? sessionMenuPlaces(sessionMenuInputFromSummary(summary, session), layout)
-        : null;
-    const target = { machineId: machineId ?? '', sessionId };
-    setMenu({
-      kind: 'rows',
-      rows: moreActionsRows({
-        document,
-        layout,
-        available,
-        serves,
-        ...(places !== null ? { sessionRows: (id: string) => sessionMenuRows(places(id), target) } : {}),
-        draft: model?.text ?? '',
-        voiceCallTitle,
-        voiceCallGbotName,
-        allFolded: compact,
-        sleeping,
-        delayedSend: delayedSendOnIn(summary),
-        ...(onExpandedChange !== undefined ? { expanded: expanded === true } : {}),
-      }),
-    });
-  }, [
-    available,
-    chat.machine,
-    compact,
-    document,
-    expanded,
-    onExpandedChange,
-    model,
-    serves,
-    sessionId,
-    sleeping,
-    voiceCallGbotName,
-    voiceCallTitle,
-  ]);
+    setMenu({ kind: 'more', target: { machineId, sessionId, projectId, known: !!session } });
+  }, [chat.machine, document, inView, machineId, projectId, sessionId]);
+
+  function runMoreCommand(command: MenuRow) {
+    if (!moreTarget || activeMore.current !== moreTarget || afterDismiss) return true;
+    if (command.type === 'host' && (command.action === 'customizeMenu' || command.action === 'runChatAction')) {
+      // Keep the origin until the native window is gone, not just until the panel slides out.
+      setMenu({ kind: 'more', target: moreTarget, afterDismiss: command });
+      return true;
+    }
+    return runCommand(command);
+  }
 
   /**
    * Send held: the `/` `@` `+` pickers, then Queue (Interrupt & Send while the agent works, Compact & Send while
@@ -2057,10 +2151,11 @@ export function NativeComposer({
             ) : null}
           </View>
           <MenuSheet
-            rows={menu?.kind === 'rows' ? menu.rows : null}
+            rows={menu?.kind === 'rows' ? menu.rows : moreRows}
+            liveChat={moreTarget !== null}
             {...(menu?.kind === 'rows' && menu.title !== undefined ? { title: menu.title } : {})}
             onClose={closeMenu}
-            onCommand={runCommand}
+            onCommand={moreTarget ? runMoreCommand : runCommand}
             onDismissed={onMenuDismissed}
             onOpenSubmenu={(submenuTitle) => {
               if (
