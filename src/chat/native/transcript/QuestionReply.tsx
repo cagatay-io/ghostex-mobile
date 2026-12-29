@@ -336,7 +336,7 @@ export function QuestionReplyHost({ chat }: { chat: RustChat }) {
           addToChatBox(chat, target, text, scope, row);
           return;
         }
-        if (text.length === 0 && target.sendLabel === undefined) return;
+        if (text.length === 0 && target.picks === undefined && target.sendLabel === undefined) return;
         // Sent: the draft has done its job.
         if (self !== null) reasons.delete(reasonKey(self, target));
         if (scope !== null && row !== null) dropReplyDrafts(scope, [row]);

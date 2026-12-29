@@ -302,7 +302,7 @@ export default function RunFoot({
             <RunButton
               label={InboxCopy.send}
               primary
-              disabled={words.length === 0}
+              disabled={words.length === 0 && ticks.size === 0}
               appearance={appearance}
               onPress={() => {
                 // Or it stays up over the next item.
