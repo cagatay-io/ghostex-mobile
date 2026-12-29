@@ -143,7 +143,8 @@ import {
   useSubagentRowRenderer,
   useTranscriptTheme,
 } from './transcript';
-import { ForkFromMessageProvider, OpenAutopilotSettingsProvider } from './transcript/context';
+import { ForkFromMessageProvider, OpenAutopilotSettingsProvider, chatLookOf } from './transcript/context';
+import { rowGapOf } from './transcript/messageSpacing';
 import { openWaitingCard } from './transcript/replyCardStore';
 import { SaveMarkdownDialog } from './transcript/SaveMarkdownDialog';
 import type { ToastKind } from '../../components/common/toastLook';
@@ -1057,7 +1058,12 @@ export default function NativeChatScreen({
                     {document === null ? null : <LoneScrollBottom />}
                   </TabSwipeView>
                   {composerShown && !composerExpanded && document?.savedCopy ? (
-                    <SavedCopyLine notice={document.savedCopy} dispatch={chat.dispatch} />
+                    <SavedCopyLine
+                      notice={document.savedCopy}
+                      rowGap={rowGapOf(chatLookOf(document))}
+                      roomBelow={columnFrame.between === 0 ? COMPOSER_TOP_PADDING : 0}
+                      dispatch={chat.dispatch}
+                    />
                   ) : null}
                   {/* The chat's toast, just above its controls (ChatToast.tsx). */}
                   <ChatToast toast={toast} active={visible && !parked && screenFocused} />
