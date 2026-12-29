@@ -22,7 +22,8 @@ const DEFINE_FIND = String.raw`(() => {
       ? { top: v.offsetTop, left: v.offsetLeft, bottom: v.offsetTop + v.height, right: v.offsetLeft + Math.min(v.width, root.clientWidth) }
       : { top: 0, left: 0, bottom: innerHeight, right: root.clientWidth };
   };
-  const tallness = () => { const view = seen(); return view.bottom - view.top; };
+  // Its height as if the page were not zoomed: a pinch is no keyboard.
+  const tallness = () => (window.visualViewport ? visualViewport.height * visualViewport.scale : innerHeight);
 
   // As it is compared: no capitals, no accents, straight quotes.
   const folded = (ch) => {
@@ -104,10 +105,10 @@ const DEFINE_FIND = String.raw`(() => {
       layer = { host, root: host.attachShadow({ mode: 'closed' }) };
     }
     if (!layer.host.isConnected) document.documentElement.appendChild(layer.host);
-    const boxes = [];
+    const boxes = [], low = Math.max(innerHeight, seen().bottom);
     hits.forEach((hit, index) => {
       for (const r of hit.getClientRects()) {
-        if (r.bottom < 0 || r.top > innerHeight || !r.width) continue;
+        if (r.bottom < 0 || r.top > low || !r.width) continue;
         const box = document.createElement('i');
         box.style.cssText = 'position:absolute;border-radius:2px;left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px;background:' + (index === here ? 'rgba(255,130,20,.6)' : 'rgba(255,214,0,.38)');
         boxes.push(box);
@@ -149,19 +150,32 @@ const DEFINE_FIND = String.raw`(() => {
     const root = document.scrollingElement || document.documentElement;
     const settle = (scroller, view, above, below) => {
       const r = boxOf(hit);
-      const top = r.top < view.top + above || r.bottom > view.bottom - below ? (r.top + r.bottom - view.top - view.bottom) / 2 : 0;
+      const out = r.top < view.top + above || r.bottom > view.bottom - below;
+      // In a very low part the match stands at its top, never cut off there.
+      const top = out ? Math.min((r.top + r.bottom - view.top - view.bottom) / 2, r.top - view.top - 8) : 0;
       const left = r.left < view.left + 8 || r.right > view.right - 8 ? (r.left + r.right - view.left - view.right) / 2 : 0;
       if (top || left) scroller.scrollTo({ top: scroller.scrollTop + top, left: scroller.scrollLeft + left, behavior: 'instant' });
     };
-    for (let el = hit.startContainer.parentElement; el && el !== root && el !== document.body; el = parentOf(el)) {
-      const look = getComputedStyle(el);
-      const scrolls = /auto|scroll/.test(look.overflowX + look.overflowY) && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1);
-      if (scrolls) settle(el, el.getBoundingClientRect(), 4, 4);
-      if (look.position === 'fixed') return;
-    }
+    // Of a scroller only what shows counts: its lower part can be behind the keyboard. True where a fixed part ends it.
+    const inner = () => {
+      for (let el = hit.startContainer.parentElement; el && el !== root && el !== document.body; el = parentOf(el)) {
+        const look = getComputedStyle(el);
+        const scrolls = /auto|scroll/.test(look.overflowX + look.overflowY) && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1);
+        if (scrolls) {
+          const box = el.getBoundingClientRect(), view = seen();
+          const top = Math.max(box.top, view.top), bottom = Math.min(box.bottom, view.bottom);
+          settle(el, bottom - top > 40 ? { top, bottom, left: box.left, right: box.right } : box, 4, 4);
+        }
+        if (look.position === 'fixed') return true;
+      }
+      return false;
+    };
+    if (inner()) return;
     // The page's own bar floats at the bottom.
     const view = seen(), high = view.bottom - view.top;
-    settle(root, view, high * 0.12, high * 0.3);
+    const bar = parseFloat(getComputedStyle(root).getPropertyValue('--gx-bar-bottom')) || 0;
+    settle(root, view, high * 0.12, Math.max(high * 0.3, bar + 8));
+    inner();
   };
   const tell = () => {
     try { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'found', query, count: hits.length, at: here + 1 })); } catch (_) {}
@@ -205,7 +219,7 @@ const DEFINE_FIND = String.raw`(() => {
   });
   // The keyboard came up: the match stays above it.
   const resized = () => {
-    const now = tallness(), smaller = now < tall;
+    const now = tallness(), smaller = now < tall - 1;
     tall = now;
     if (smaller && here >= 0) bring(hits[here]);
     moved();
@@ -220,7 +234,10 @@ const DEFINE_FIND = String.raw`(() => {
         changes.observe(document.documentElement, { childList: true, characterData: true, subtree: true });
         addEventListener('resize', resized);
         if (window.visualViewport) visualViewport.addEventListener('resize', resized);
-        if (!drawn) document.addEventListener('scroll', moved, { capture: true, passive: true });
+        if (!drawn) {
+          document.addEventListener('scroll', moved, { capture: true, passive: true });
+          if (window.visualViewport) visualViewport.addEventListener('scroll', moved);
+        }
       }
       const from = here < 0 ? null : hits[here];
       query = words;
@@ -239,7 +256,10 @@ const DEFINE_FIND = String.raw`(() => {
       timer = 0;
       changes.disconnect();
       removeEventListener('resize', resized);
-      if (window.visualViewport) visualViewport.removeEventListener('resize', resized);
+      if (window.visualViewport) {
+        visualViewport.removeEventListener('resize', resized);
+        visualViewport.removeEventListener('scroll', moved);
+      }
       document.removeEventListener('scroll', moved, { capture: true });
       query = needle = '';
       hits = [];
