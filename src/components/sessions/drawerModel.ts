@@ -24,9 +24,10 @@ import {
   type SessionItem,
   type TileStatusCounts,
 } from '../../contract/grouping';
-import { CHIEF_LABEL } from '../../contract/chief';
+import { chiefComputer, chiefSessionIn } from '../../contract/chief';
 import { computerShortName } from '../../machines/computerShortNames';
-import { coordinatorRowKey } from '../../contract/coordinatorTree';
+import { chiefCrew, coordinatorRowKey } from '../../contract/coordinatorTree';
+import { homeChatsOf } from '../../contract/homeChats';
 import { creatingCopy, mergeComputers, type MergedComputers, type SessionOrigin } from '../../contract/mergedComputers';
 import { matchesTagFilters } from '../../contract/sessionTagList';
 import { effectiveSessionTag } from '../../contract/sessionTags';
@@ -74,6 +75,8 @@ export type DrawerListInput = {
   machines: MachineRecord[];
   /** The machine whose content the drawer renders; null falls back to the first. */
   selectedMachineId: string | null;
+  /** The main computer (settingsSync/primary.ts), whose Ghostex AI the one list of every computer shows. */
+  mainMachineId?: string | null;
   inventoriesByMachineId: Record<string, MachineInventory>;
   /** Resolved Space id for the selected machine (a Space id, or "other"). */
   selectedSpaceId: string;
@@ -101,8 +104,12 @@ export function withTagFilter(
   filters: readonly string[] | undefined,
 ): GhostexMobileSummary {
   if (filters === undefined || filters.length === 0) return summary;
-  const sessions = summary.sessions.filter((session) => matchesTagFilters(effectiveSessionTag(session), filters));
-  const withSessions = new Set(sessions.map((session) => session.projectId));
+  const homeChats = homeChatsOf(summary);
+  const sessions = summary.sessions.filter(
+    (session) =>
+      matchesTagFilters(effectiveSessionTag(session), filters) && !homeChats.onlyInEarlierChats(session),
+  );
+  const withSessions = new Set(sessions.map(homeChats.placeOf));
   const parentOf = new Map(summary.projects.map((project) => [project.projectId, project.worktreeParentProjectId]));
   for (const projectId of [...withSessions]) {
     const parent = parentOf.get(projectId);
@@ -110,6 +117,7 @@ export function withTagFilter(
   }
   return {
     ...summary,
+    homeChatProjectIds: [...homeChats.projectIds],
     sessions,
     projects: summary.projects.filter((project) => withSessions.has(project.projectId)),
   };
@@ -242,7 +250,6 @@ function machineBlocks(
   selectedSessionKey: string | null,
   tagFilters?: readonly string[],
   tagFilterLabel?: string,
-  pickedShortNames?: DrawerListInput['pickedShortNames'],
 ): DrawerBlock[] {
   if (inventory === undefined || (inventory.summary === null && !inventory.hasLoaded)) return [connectingBlock(machine)];
   if (inventory.summary === null) return [failureBlock(machine, inventory)];
@@ -284,9 +291,13 @@ function machineBlocks(
       ),
     ];
   }
-  // One computer: its Ghostex AI and Autopilot rows still read the computer's name (`nameHomeMachineRows`).
-  // GBots have their own list since 2026-12-10 (contract/gbots.ts), so Main Hub carries none.
-  return nameHomeMachineRows(blocksFromItems(machine.id, items), machine.id, [machine], pickedShortNames);
+  return withOneChiefRow(blocksFromItems(machine.id, items), {
+    leadMachineId: machine.id,
+    mainMachineId: null,
+    summaryOf: () => inventory.summary,
+    merged: null,
+    nowMs,
+  });
 }
 
 /**
@@ -346,7 +357,6 @@ export function buildDrawerList(input: DrawerListInput): DrawerBlock[] {
     input.selectedSessionKey ?? null,
     input.tagFilters,
     input.tagFilterLabel,
-    input.pickedShortNames,
   );
 }
 
@@ -521,8 +531,12 @@ function withoutSpacesFiledElsewhere(
   );
   const kept = new Set(projects.map((project) => project.projectId));
   const known = new Set(theirs.projects.map((project) => project.projectId));
-  const sessions = theirs.sessions.filter((session) => !known.has(session.projectId) || kept.has(session.projectId));
-  return { ...theirs, projects, sessions, sidebarSpaces: { order, spaces } };
+  const { placeOf, projectIds: homeChatProjectIds } = homeChatsOf(theirs);
+  const sessions = theirs.sessions.filter((session) => {
+    const place = placeOf(session);
+    return !known.has(place) || kept.has(place);
+  });
+  return { ...theirs, homeChatProjectIds: [...homeChatProjectIds], projects, sessions, sidebarSpaces: { order, spaces } };
 }
 
 /** Each drawn row of the one list given back its own computer, and each entry's header its creating copy. */
@@ -535,11 +549,13 @@ function withOrigins(
   const summaryOf = (machineId: string) => inventories[machineId]?.summary ?? null;
   const answers = (machineId: string) => (inventories[machineId]?.lastError ?? null) === null;
   const chatsOn = new Map<string, string[]>();
+  const { placeOf } = homeChatsOf(merged.summary);
   for (const session of merged.summary.sessions) {
     const on = merged.origins.get(session)?.machineId;
     if (on === undefined) continue;
-    const known = chatsOn.get(session.projectId);
-    if (known === undefined) chatsOn.set(session.projectId, [on]);
+    const place = placeOf(session);
+    const known = chatsOn.get(place);
+    if (known === undefined) chatsOn.set(place, [on]);
     else if (!known.includes(on)) known.push(on);
   }
   return items.map((drawn): DrawerItem => {
@@ -690,20 +706,83 @@ function mergedBlocks(input: DrawerListInput, selected: MachineRecord, merged: M
     selected.id,
     input.inventoriesByMachineId,
   );
-  const namedBlocks = nameHomeMachineRows(
-    blocksFromItems(selected.id, restored),
-    selected.id,
-    input.machines,
-    input.pickedShortNames,
-  );
-  return namedBlocks;
+  const main = input.mainMachineId ?? null;
+  const connected = main !== null && input.inventoriesByMachineId[main]?.lastError === null;
+  return withOneChiefRow(blocksFromItems(selected.id, restored), {
+    leadMachineId: selected.id,
+    mainMachineId: connected ? main : null,
+    summaryOf: (machineId) => input.inventoriesByMachineId[machineId]?.summary ?? null,
+    merged,
+    nowMs,
+  });
 }
 
 /**
- * Ghostex AI's per-computer rows (mirroring gx-core `sidebar_view/chief.rs` `order_machine_kind`,
- * `name_home_chief_rows`): each computer's Ask Ghostex AI row and each computer's Autopilot supervisor row reads its
- * computer's name with the computer's icon, this computer's row first, the others after it in list order, each with
- * its threads under it.
+ * Ghostex AI as its one row: of the home card's Ghostex AI chats (one for each computer) the one of the computer the row
+ * stands for goes on the header, and the others leave the list for Earlier Chats (contract/chief.ts, CDXC:Chief
+ * 2026-12-28 there).
+ */
+function withOneChiefRow(
+  blocks: DrawerBlock[],
+  list: {
+    leadMachineId: string;
+    /** The main computer while it is connected; `null` where the row is the lead's. */
+    mainMachineId: string | null;
+    summaryOf: (machineId: string) => GhostexMobileSummary | null;
+    merged: MergedComputers | null;
+    nowMs: number;
+  },
+): DrawerBlock[] {
+  const rowOf = (header: ProjectHeaderItem, chiefs: readonly SessionItem[]): ProjectHeaderItem['chiefRow'] => {
+    const { mainMachineId: main } = list;
+    const chatOn = (machineId: string) => chiefs.find((item) => item.machineId === machineId);
+    // The main computer counts while the list shows its home project, and not while the tag filter leaves its chat out.
+    const usesMain =
+      main !== null &&
+      list.merged?.copies.get(header.projectId)?.some((copy) => copy.machineId === main) === true &&
+      list.summaryOf(main) !== null &&
+      (chatOn(main) !== undefined || chiefSessionIn(list.summaryOf(main)) === null);
+    const machineId = chiefComputer({
+      main: usesMain ? main : null,
+      lead: list.leadMachineId,
+      withChat: chiefs.map((item) => item.machineId),
+    });
+    const item = chatOn(machineId);
+    if (item === undefined) return { machineId, item: null };
+    const { session, capabilities } = item;
+    // A thread on another computer is linked to it only in the merged list (contract/mergedComputers.ts).
+    const elsewhere = (list.merged?.summary.sessions ?? [])
+      .filter(
+        (thread) =>
+          thread.coordinatorSessionId === session.sessionId && list.merged?.origins.get(thread)?.machineId !== machineId,
+      )
+      .map((thread) => ({ ...thread, coordinatorProjectId: session.projectId }));
+    const crew = chiefCrew(
+      session,
+      visibleSessions([...(list.summaryOf(machineId)?.sessions ?? []), ...elsewhere]),
+      capabilities,
+      list.nowMs,
+    );
+    return { machineId, item: { ...item, nesting: crew.nesting, coordinatorBadge: crew.badge } };
+  };
+  return blocks.map((block) => {
+    if (block.kind !== 'project' || block.card.header.isHome !== true) return block;
+    const { header, children } = block.card;
+    const isChief = (item: DrawerItem): item is SessionItem => item.type === 'SESSION' && item.chiefRow === true;
+    return {
+      ...block,
+      card: {
+        header: { ...header, chiefRow: rowOf(header, children.filter(isChief)) },
+        children: children.filter((item) => !isChief(item)),
+      },
+    };
+  });
+}
+
+/**
+ * The Autopilot list's per-computer rows (mirroring gx-core `sidebar_view/chief.rs` `order_machine_kind`): each
+ * computer's Autopilot supervisor row reads its computer's name with the computer's icon, this computer's row first,
+ * the others after it in list order, each with its threads under it.
  */
 function nameHomeMachineRows(
   blocks: DrawerBlock[],
@@ -720,12 +799,11 @@ function nameHomeMachineRows(
     // The computer's own name (`machineName`, without the Easy Connect mark the list's labels carry).
     const record = machines.find((entry) => entry.id === item.machineId);
     const full = record === undefined ? item.machineId : machineName(record);
-    const what = item.session.isChief ? CHIEF_LABEL : AUTOPILOT_SUPERVISOR_LABEL;
     return {
       role: 'machine',
       machineLabel: computerShortName(full, pickedShortNames[item.machineId]),
       machineId: item.machineId,
-      title: `${what} on ${full}`,
+      title: `${AUTOPILOT_SUPERVISOR_LABEL} on ${full}`,
     };
   };
   const subtreeEnd = (items: readonly DrawerItem[], rootIdx: number): number => {
@@ -745,20 +823,13 @@ function nameHomeMachineRows(
   };
   const nameCard = (card: ProjectCardBlock): ProjectCardBlock => {
     if (card.header.isHome !== true) return card;
-    const chiefRows = nameMachineRows([...card.children], (item) => item.session.isChief);
-    return { ...card, children: nameMachineRows(chiefRows, (item) => item.isAutopilotSupervisor === true) };
+    return { ...card, children: nameMachineRows(card.children, (item) => item.isAutopilotSupervisor === true) };
   };
   /*
-   * CDXC:Chief 2026-11-27 DECISION:
-   * User (Q5286, Q5287 B): Main Hub is Ghostex AI, and each computer's agent is its own row showing only the computer's
-   * name, with the computer's icon. The "+N" fold of the other computers' Ask Ghostex AI rows is gone: this computer's
-   * row comes first, then the others in list order, each with its threads under it. Mirrors gx-core
-   * sidebar_view/chief.rs (`order_machine_kind`, `name_home_chief_rows`).
-   *
    * CDXC:Chief 2026-11-29 DECISION:
    * User (from the phone, approved on a Live page): "Pls make auto pilot sessions show like ghostex ai sessions for
-   * each machine". The Autopilot section lists one row per computer named by its computer with its icon, as the Pinned
-   * Ghostex AI rows do; the "Autopilot supervisor" parent row with its "+N" fold is gone, on the phone and the desktop.
+   * each machine". The Autopilot section lists one row per computer named by its computer with its icon, as the
+   * Ghostex AI rows did until they became one row on 2026-12-28; the "Autopilot supervisor" parent row with its "+N" fold is gone, on the phone and the desktop.
    * Supersedes the 2026-11-24 fold that Autopilot kept after the Ghostex AI rows lost theirs.
    */
   function nameMachineRows(children: DrawerItem[], matches: (item: SessionItem) => boolean): DrawerItem[] {

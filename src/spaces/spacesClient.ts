@@ -10,6 +10,7 @@ import { runGhostexCli } from '../components/sessions/cli';
 import { SpaceEditorCopy } from '../copy/spaceEditor';
 import type { MachineConnectionTarget } from '../machines/credentials';
 import { machineNameById } from '../machines/store';
+import { withOrder } from './spaceOrder';
 import {
   spacesDocumentOf,
   spacesDocumentToSend,
@@ -78,6 +79,12 @@ export async function editSpace(machine: MachineConnectionTarget, spaceId: strin
 export async function muteSpace(machine: MachineConnectionTarget, spaceId: string, muted: boolean): Promise<void> {
   const next = withMutedSpace(await readSpaces(machine), spaceId, muted);
   if (next !== null) await writeSpaces(machine, next);
+}
+
+/** Saves the order the user dragged `ids` into, against the order the computer has now. */
+export async function orderSpaces(machine: MachineConnectionTarget, ids: readonly string[]): Promise<void> {
+  const document = await readSpaces(machine);
+  await writeSpaces(machine, { ...document, order: withOrder(document.order, ids) });
 }
 
 export async function deleteSpace(machine: MachineConnectionTarget, spaceId: string): Promise<void> {

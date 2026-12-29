@@ -215,7 +215,7 @@ export default function RunFoot({
   const approve = only === null ? null : (only.review?.approve ?? null);
   if (approve !== null) {
     answers.push(
-      answerRow('approve', InboxCopy.approve, '', () =>
+      answerRow('approve', only?.asksMerge === true ? InboxCopy.merge : InboxCopy.approve, '', () =>
         onAnswer({ mark: 'approved', label: InboxCopy.approved, command: (item) => item.review?.approve }),
       ),
     );

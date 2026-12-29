@@ -55,6 +55,7 @@ import { TranscriptItemView } from './TranscriptItemRow';
 import { QuestionFormsProvider } from './QuestionForm';
 import { RowFindContext, type RowFind } from './searchHighlight';
 import {
+  LandedMark,
   QUESTION_PILL,
   QuestionAnchorsProvider,
   QuestionFlashProvider,
@@ -218,6 +219,7 @@ export function TranscriptScope({ chat, main, children }: { chat: RustChat; main
           document.readAloud?.available,
           document.readAloud?.speakingId,
           obj(document.coordinatorBoard)?.itemTitles,
+          document.replyCards,
           document.chatLook,
         ]);
   const flags = useMemo(() => transcriptFlags(document), [flagsSignature]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -361,6 +363,8 @@ export function NativeTranscript({ chat, items, main = true, active = true, sess
   const sentJumpItem = sentJump?.item ?? null;
   const sentJumpRevision = sentJump?.revision ?? null;
   const sentJumped = useRef<number | null>(null);
+  // The message an Inbox item was sent with is marked for a moment (desktop `landed_row_mark`).
+  const [landed, setLanded] = useState<{ item: number; revision: number } | null>(null);
   useEffect(() => {
     if (sentJumpRevision === null || sentJumpItem === null) {
       sentJumped.current = null;
@@ -368,11 +372,12 @@ export function NativeTranscript({ chat, items, main = true, active = true, sess
     }
     if (sentJumpRevision === sentJumped.current) return;
     sentJumped.current = sentJumpRevision;
+    setLanded(sentJump?.mark === true ? { item: sentJumpItem, revision: sentJumpRevision } : null);
     const position = rows.length - 1 - sentJumpItem;
     if (position >= 0 && position < rows.length) {
       listRef.current?.scrollToIndex({ index: position, viewPosition: 0.5, animated: true });
     }
-  }, [sentJumpItem, sentJumpRevision, rows.length]);
+  }, [sentJump?.mark, sentJumpItem, sentJumpRevision, rows.length]);
 
   // The Previous question pill and Q-tag links: scroll to the reply holding the question once per
   // jump with its end at the bottom of the screen, then, when that leaves the question's top above
@@ -640,6 +645,7 @@ export function NativeTranscript({ chat, items, main = true, active = true, sess
 
   const renderItem = useCallback(
     ({ item: row }: ListRenderItemInfo<Row>) => (
+      <>
       <TranscriptRowFrame
         item={row.item}
         index={row.index}
@@ -657,6 +663,8 @@ export function NativeTranscript({ chat, items, main = true, active = true, sess
         inert={inert}
         placeRef={place.rowRef(transcriptItemKey(row.item))}
       />
+      {landed?.item === row.index ? <LandedMark key={landed.revision} /> : null}
+      </>
     ),
     [
       activeInRow,
@@ -665,6 +673,7 @@ export function NativeTranscript({ chat, items, main = true, active = true, sess
       activeLabelOccurrence,
       fadeKey,
       inert,
+      landed,
       main,
       newestKey,
       newestRowRef,

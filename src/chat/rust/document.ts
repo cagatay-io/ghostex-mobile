@@ -541,6 +541,9 @@ export type ProjectedMessage = {
   /** Image sources on the row (machine paths). Load bytes with `{type: 'loadImage', path}`.
    * Desktop: `images.rs`. */
   images?: Json[];
+  /** The sounds its tools made and the sound files it links: `{path, name, lengthMs, state, failure}`.
+   * Desktop: `native_chat/sounds.rs`. */
+  sounds?: Json[];
   /** The pictures this row's tool calls opened from disk, in row order (each tool row also carries
    * its own `images`); gx-chat-core `read_images.rs`. */
   readImages?: Json[];
@@ -1493,7 +1496,8 @@ export type SentHistoryState = {
   /** The search field's hint, naming a message number the list holds (absent from older cores). */
   searchPlaceholder?: string;
   /** Where the transcript scrolls, once per `revision`. */
-  jump: { item: number; revision: number } | null;
+  /** `mark`: the message is marked for a moment (a jump from the Inbox). */
+  jump: { item: number; revision: number; mark?: boolean } | null;
 };
 
 export type FilesLinksState = {

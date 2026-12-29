@@ -12,6 +12,7 @@ import {
   type GhostexSession,
   type GhostexSummaryCapabilities,
 } from '../mobileSummary';
+import { CHATS_LABEL } from '../chief';
 import { needsUserOnly } from '../coordinatorTree';
 import { withoutGbots } from '../gbotsFilter';
 import { effectiveSessionTag } from '../sessionTags';
@@ -208,6 +209,7 @@ function readMachine(computer: UnifiedComputer, alone: boolean): UnifiedMachineI
       return {
         projectId: project.projectId,
         title: project.name ?? '',
+        ...(project.isNoProject === true ? { listLabel: CHATS_LABEL } : {}),
         path: project.path ?? '',
         gitRemoteOriginUrl: project.gitRemoteOriginUrl ?? null,
         gitWorkTree: project.gitWorkTree,

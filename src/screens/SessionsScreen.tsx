@@ -6,7 +6,9 @@
  * for the user stand on the Inbox card above the bottom bar (`triage/`).
  */
 
-import { muteSpace } from '../spaces/spacesClient';
+import { SpaceEditorCopy } from '../copy/spaceEditor';
+import { showToast } from '../components/common/appToast';
+import { muteSpace, orderSpaces } from '../spaces/spacesClient';
 import {
   Children,
   useCallback,
@@ -124,7 +126,7 @@ import { PairingLevelSheet } from '../components/permissions/PairingLevelSheet';
 import { PermissionsCopy } from '../copy/permissions';
 import { runGhostexCli } from '../components/sessions/cli';
 import {
-  chiefRows,
+  chiefRowOf,
   hasHomeProject,
   HOME_LABEL,
   homeProjectIdIn,
@@ -141,6 +143,7 @@ import {
   parseChiefDefaultAgent,
   parseChiefEarlierChats,
   type ChiefEarlierChat,
+  type ChiefEarlierRow,
   type ChiefRowModel,
 } from '../contract/chief';
 import { sessionMenuIcon } from '../session-menu/glyphs';
@@ -163,7 +166,7 @@ import { useGbots } from './sessions-screen/use-gbots';
 import { useSearchTargets } from './sessions-screen/use-search-targets';
 import { gbotsOnIn, gbotsSpace, openedByChief, type GbotChatItem } from '../contract/gbots';
 import GbotsList from '../components/sessions/GbotsList';
-import { GbotsMainCard, GbotsMainPill, useGbotsMain } from '../components/sessions/GbotsMainCard';
+import { GbotsMainCard, GbotsMainPill, useGbotsMain, useMachineOfServer } from '../components/sessions/GbotsMainCard';
 import SessionRow from '../components/sessions/SessionRow';
 import { airArchiveAfterDays, airOpens, buildAirList, type AirSource } from '../contract/airList';
 import { GxAirCopy } from '../copy/gxAir';
@@ -226,6 +229,7 @@ import {
 import { firstProjectIcons, followsFirstProject } from '../spaces/firstProjectIcon';
 import { OTHER_SIDEBAR_SPACE_ID } from '../spaces/otherSpace';
 import { spaceEditorTarget } from '../spaces/spaceEditorTarget';
+import { withOrder } from '../spaces/spaceOrder';
 import { ACTIVE_SPACE_ID, activeProjectsOn, filterSummaryForActiveProjects } from '../spaces/activeProjects';
 import { removeActiveProjects } from '../spaces/removeActiveProjects';
 import { useSpacesStore } from '../spaces/store';
@@ -261,6 +265,7 @@ import { useSessionsScreenMenus } from './sessions-screen/use-sessions-screen-me
 import { makeSnoozeSession, useUnifiedList } from './sessions-screen/use-unified-list';
 import { machineTabsVisible } from './sessions-screen/machineStripPolicy';
 import { useListInventories, withoutSessions } from '../cloudBoxes/listInventories';
+import { usePrimaryComputer } from '../settingsSync/primary';
 import { useSidebarOrganization } from '../settingsSync/sidebarOrganization';
 import { useCloudWhere } from '../cloudBoxes/whereMenu';
 import type { PhoneBoxStart } from '../cloudBoxes/phoneStartFlow';
@@ -435,7 +440,7 @@ export default function SessionsScreen({ navigation }: Props) {
   const [levelSheetOpen, setLevelSheetOpen] = useState(false);
   const [levelSheetSettledId, setLevelSheetSettledId] = useState<string | null>(null);
   const alertOpen = useSyncExternalStore(subscribeAlerts, () => alertState().queue.length > 0);
-  const justPairedId = useJustPairedStore((state) => state.machineId);
+  const justPairedId = useJustPairedStore((state) => state.levelMachineId);
   const justPairedMachine = useMemo(
     () => (justPairedId === null ? null : machines.find((entry) => entry.id === justPairedId) ?? null),
     [justPairedId, machines],
@@ -642,7 +647,12 @@ export default function SessionsScreen({ navigation }: Props) {
     );
     return firstProjectIcons(every?.summary ?? selectedSummary);
   }, [machine, machines, machineSpaces, listSummary, selectedSummary, spaceInventories, selectedWorkspaceId, workspaceIdOf]);
-  const spaceItems = useMemo(() => spaceRowItems(machineSpaces, spaceProjectIcons), [machineSpaces, spaceProjectIcons]);
+  /** The order the user just dragged the Spaces into, until the computer has it. */
+  const [draggedSpaceOrder, setDraggedSpaceOrder] = useState<readonly string[] | null>(null);
+  const spaceItems = useMemo(() => {
+    const order = draggedSpaceOrder === null ? machineSpaces.order : withOrder(machineSpaces.order, draggedSpaceOrder);
+    return spaceRowItems({ ...machineSpaces, order }, spaceProjectIcons);
+  }, [machineSpaces, draggedSpaceOrder, spaceProjectIcons]);
   const hideProjectIcons = followsFirstProject(listSummary, selectedSpaceId);
   /** The Space row in its order, for the list's swipe between Spaces. */
   const spaceRow = useMemo(() => spaceRowOrder(spaceItems, activeProjects), [spaceItems, activeProjects]);
@@ -729,6 +739,27 @@ export default function SessionsScreen({ navigation }: Props) {
           (id) => inventoriesByMachineId[id]?.summary ?? null,
           machines.map((entry) => entry.id),
         );
+  /** The computer whose Spaces the sheet can put in order; another computer's Spaces in the list stay put. */
+  const spaceOrderMachineId = spaceItems
+    .map((space) => (space.joinedWorkspaceName === undefined ? spaceEditorFor(space.spaceId)?.machineId : undefined))
+    .find((id) => id !== undefined);
+  const canMoveSpace = (space: SpaceRowItem): boolean =>
+    spaceOrderMachineId !== undefined &&
+    space.joinedWorkspaceName === undefined &&
+    spaceItems.some((item) => item.spaceId === space.spaceId) &&
+    spaceEditorFor(space.spaceId)?.machineId === spaceOrderMachineId;
+  const orderSpacesAs = (spaceIds: readonly string[]): void => {
+    const target = machines.find((entry) => entry.id === spaceOrderMachineId);
+    if (target === undefined) return;
+    setDraggedSpaceOrder(spaceIds);
+    const settled = () => setDraggedSpaceOrder((held) => (held === spaceIds ? null : held));
+    void orderSpaces(target, spaceIds)
+      .then(() => refreshMachine(target))
+      .then(settled, (error: unknown) => {
+        settled();
+        showToast(error instanceof Error ? error.message : SpaceEditorCopy.noAnswer);
+      });
+  };
   /** The computer a Space is muted on, as it is edited there; null where none knows muting. */
   const spaceMuteTarget = (() => {
     if (spaceMenu === null || spaceMenu.spaceId === OTHER_SIDEBAR_SPACE_ID) return null;
@@ -785,11 +816,13 @@ export default function SessionsScreen({ navigation }: Props) {
     [machine, machines, inventoriesByMachineId],
   );
   const autopilotOn = autopilotShown && autopilotStatus !== null;
-  /** Each computer's picked short name, which its Ghostex AI and Autopilot rows read (machines/computerShortNames.ts). */
+  /** Each computer's picked short name, which its Autopilot row reads (machines/computerShortNames.ts). */
   const pickedShortNames = useMemo(
     () => Object.fromEntries(Object.entries(computerIconFacts).map(([id, facts]) => [id, facts.shortName ?? null])),
     [computerIconFacts],
   );
+  /** The main computer, whose Ghostex AI is the list's one row (contract/chief.ts). */
+  const mainMachineId = useMachineOfServer(usePrimaryComputer()?.serverId ?? null);
   const buildEntries = useMemo(() => {
     let built: DrawerBlock[] | null = null;
     return (): DrawerBlock[] =>
@@ -799,6 +832,7 @@ export default function SessionsScreen({ navigation }: Props) {
         selectedSessionKey,
         machines,
         selectedMachineId: machine === null ? null : machine.id,
+        mainMachineId,
         inventoriesByMachineId,
         selectedSpaceId,
         selectedWorkspaceId,
@@ -841,6 +875,7 @@ export default function SessionsScreen({ navigation }: Props) {
       selectedSessionKey,
       autopilotOn,
       pickedShortNames,
+      mainMachineId,
     ]);
   // Built for the Unified list only when a menu asks where a project or session stands in it.
   const entries = unifiedShown ? NO_ENTRIES : buildEntries();
@@ -1241,17 +1276,22 @@ export default function SessionsScreen({ navigation }: Props) {
     [machineById],
   );
 
-  /** Chief's row (contract/chief.ts): the selected computer's Chief, then the others it folds. */
-  const chiefRowModels = useMemo(
+  /** Ghostex AI's one row where the project list draws none (contract/chief.ts), and Gx Air's. */
+  const chiefRowModel = useMemo(
     () =>
       machine === null
-        ? []
-        : chiefRows(
-            machines.map((entry) => ({ id: entry.id, label: machineDisplayLabel(entry) })),
-            Object.fromEntries(machines.map((entry) => [entry.id, inventoriesByMachineId[entry.id]?.summary ?? null])),
+        ? null
+        : chiefRowOf(
+            machines.map((entry) => ({
+              id: entry.id,
+              label: machineDisplayLabel(entry),
+              summary: inventoriesByMachineId[entry.id]?.summary ?? null,
+              connected: inventoriesByMachineId[entry.id]?.lastError === null,
+            })),
             machine.id,
+            mainMachineId,
           ),
-    [machine, machines, inventoriesByMachineId],
+    [machine, machines, inventoriesByMachineId, mainMachineId],
   );
   /** The menu Chief's row opens: its first-open agent picker, or New Chat, Earlier Chats and Change Agent. */
   const [chiefMenu, setChiefMenu] = useState<{ title: string; items: ContextMenuItem[] } | null>(null);
@@ -1506,14 +1546,29 @@ export default function SessionsScreen({ navigation }: Props) {
 
   openChiefMenuAgain.current = openChiefMenu;
 
-  /** Opens an earlier Ask Ghostex AI chat (asleep, still open) from the Earlier Chats sheet. */
+  /** Opens a past Ghostex AI chat from the Earlier Chats sheet; a closed one comes back as a new session. */
   const openChiefEarlierChat = useCallback(
-    (target: MachineRecord, chat: ChiefEarlierChat): void => {
+    (target: MachineRecord, { chat }: ChiefEarlierRow): void => {
       setChiefEarlierSheet(null);
+      // The one list of every computer holds that computer already; with one computer shown, the list goes to it.
+      const apart = machine !== null && inventoriesByMachineId[machine.id]?.summary?.separateByMachine === true;
+      if (apart && machine.id !== target.id) selectMachine(target.id);
+      if (chat.closed) {
+        setProgress('Opening the chat…');
+        void restoreClosedSession(target, chat)
+          .then(async ({ sessionId }) => {
+            // The list has to hold the new session before its workspace can be found.
+            await refreshMachine(target);
+            revealSessionWorkspace(target.id, sessionId);
+            return attachCreated(target, sessionId);
+          })
+          .catch((error: unknown) => setTransientStatus(error instanceof Error ? error.message : String(error)))
+          .finally(() => setProgress(null));
+        return;
+      }
       const existing = inventoriesByMachineId[target.id]?.summary?.sessions.find(
         (session) => session.sessionId === chat.sessionId,
       );
-      if (machine?.id !== target.id) selectMachine(target.id);
       revealSessionWorkspace(target.id, chat.sessionId);
       if (existing !== undefined) {
         void attach(target, existing);
@@ -1527,7 +1582,8 @@ export default function SessionsScreen({ navigation }: Props) {
       attach,
       attachCreated,
       inventoriesByMachineId,
-      machine?.id,
+      machine,
+      refreshMachine,
       revealSessionWorkspace,
       selectMachine,
       setTransientStatus,
@@ -1570,6 +1626,7 @@ export default function SessionsScreen({ navigation }: Props) {
     shownMachineId: machine?.id ?? null,
     selectMachine,
     selectWorkspace,
+    selectSpace,
     setOverlay,
     restoreRecentProject: actions.restoreRecentProject,
     openBot: gbots.openFoundBot,
@@ -1699,37 +1756,6 @@ export default function SessionsScreen({ navigation }: Props) {
         },
         true,
       ),
-    homeMenu: (machineId, header) =>
-      withMachine(
-        machineId,
-        (target) =>
-          setChiefMenu({
-            title: HOME_LABEL,
-            items: [
-              ...MAIN_HUB_NOTES,
-              ...((header.chief ?? null) === null
-                ? [
-                    {
-                      kind: 'item',
-                      key: 'main-hub-start-chief',
-                      label: `Start ${CHIEF_NAME}`,
-                      onPress: () => void openChiefPicker(target),
-                    } as ContextMenuItem,
-                  ]
-                : []),
-              {
-                kind: 'item',
-                key: 'main-hub-project-options',
-                label: 'Project options…',
-                onPress: () => {
-                  setChiefMenu(null);
-                  setOverlay({ kind: 'projectMenu', ctx: { machine: target, header }, menuPath: [] });
-                },
-              },
-            ],
-          }),
-        true,
-      ),
     stateCard: (machineId, item) => {
       // The card's main button: the tag filter's empty card clears the filter, an empty list starts a session,
       // no computer adds one, and a connection that needs attention opens the computer's recovery menu.
@@ -1748,8 +1774,8 @@ export default function SessionsScreen({ navigation }: Props) {
   const airActions: AirListActions = {
     openInbox: () => navigation.navigate('Inbox'),
     openGxAi: () => {
-      const ai = chiefRowModels[0];
-      if (ai === undefined) return;
+      const ai = chiefRowModel;
+      if (ai === null) return;
       const { session } = ai;
       withMachine(
         ai.machineId,
@@ -1757,8 +1783,8 @@ export default function SessionsScreen({ navigation }: Props) {
       );
     },
     gxAiMenu: () => {
-      const ai = chiefRowModels[0];
-      if (ai !== undefined) withMachine(ai.machineId, (target) => void openChiefMenu(target, ai), true);
+      const ai = chiefRowModel;
+      if (ai !== null) withMachine(ai.machineId, (target) => void openChiefMenu(target, ai), true);
     },
     openProject: (project) => {
       const chat = airOpens(project);
@@ -2204,6 +2230,8 @@ export default function SessionsScreen({ navigation }: Props) {
             // The tile of the list that shows takes it away again, as the row's does.
             onSelect={(spaceId) => selectSpace(machine.id, spaceId)}
             onSpaceMenu={openSpaceMenu}
+            canMove={canMoveSpace}
+            onOrder={orderSpacesAs}
             projectsIn={projectsInSpace}
             autopilot={autopilotTile}
             workspace={workspaceTile}
@@ -2440,12 +2468,13 @@ export default function SessionsScreen({ navigation }: Props) {
         />
       ) : null}
       {machine !== null &&
+      chiefRowModel !== null &&
       !extensionPanels.active &&
       !gbotsShown &&
       !gxAir &&
       !hasHomeProject(inventoriesByMachineId[machine.id]?.summary) ? (
         <ChiefRow
-          rows={chiefRowModels}
+          row={chiefRowModel}
           onOpen={(row) => withMachine(row.machineId, (target) => void attach(target, row.session))}
           onPickAgent={(machineId) => withMachine(machineId, (target) => void openChiefPicker(target))}
           onMenu={(row) => withMachine(row.machineId, (target) => void openChiefMenu(target, row), true)}
@@ -2458,11 +2487,24 @@ export default function SessionsScreen({ navigation }: Props) {
         <ChiefEarlierChatsSheet
           visible
           subtitle={chiefEarlierSheet.target.id !== machine?.id ? chiefEarlierSheet.machineLabel : undefined}
+          machineId={chiefEarlierSheet.target.id}
           initialChats={chiefEarlierSheet.initialChats}
-          load={async () =>
-            parseChiefEarlierChats((await runGhostexCli(chiefEarlierSheet.target, chiefStatusCommand())).json)
-          }
-          onOpenChat={(chat) => openChiefEarlierChat(chiefEarlierSheet.target, chat)}
+          computers={machines
+            .filter((entry) => {
+              const inventory = inventoriesByMachineId[entry.id];
+              return entry.id === chiefEarlierSheet.target.id || (inventory?.summary != null && inventory.lastError === null);
+            })
+            .map((entry) => ({
+              id: entry.id,
+              label: machineDisplayLabel(entry),
+              summary: inventoriesByMachineId[entry.id]?.summary ?? null,
+            }))}
+          load={async (machineId) => {
+            const target = machineById(machineId);
+            if (target === null) return [];
+            return parseChiefEarlierChats((await runGhostexCli(target, chiefStatusCommand())).json);
+          }}
+          onOpenChat={(row) => withMachine(row.machineId, (target) => openChiefEarlierChat(target, row))}
           onOpenHistory={
             homeProjectIdIn(inventoriesByMachineId[chiefEarlierSheet.target.id]?.summary) !== null
               ? () => openMainHubHistory(chiefEarlierSheet.target)
@@ -2536,7 +2578,7 @@ export default function SessionsScreen({ navigation }: Props) {
         {airList !== null ? (
           <AirList
             list={airList}
-            gxAi={chiefRowModels[0]?.session ?? null}
+            gxAi={chiefRowModel?.session ?? null}
             big={(selectedSummary ?? gbotsSummary)?.gxAirShowBig ?? 'ghost'}
             nowMs={sessionListNowMs}
             selectedSessionKey={selectedSessionKey}
@@ -2795,7 +2837,7 @@ export default function SessionsScreen({ navigation }: Props) {
       />
 
       <PairingLevelSheet
-        canPresent={overlay.kind === 'none' && !alertOpen}
+        canPresent={isFocused && overlay.kind === 'none' && !alertOpen}
         onOpenChange={setLevelSheetOpen}
         onSettled={setLevelSheetSettledId}
         onSaved={(message) => setTransientStatus(message, { title: PermissionsCopy.savedTitle })}
