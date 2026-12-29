@@ -86,4 +86,8 @@ test('projects that are drawn apart keep their own', () => {
   expect(crowns({ a: list(projects) })).toEqual(['ONE']);
   expect(crowns({ a: list(projects, {}, { sidebarMergeRepositoryCopies: false }) })).toEqual(['ONE', 'TWO']);
   expect(crowns({ a: list(projects, {}, { sidebarSeparateByMachine: true }) })).toEqual(['ONE', 'TWO']);
+  // A copy without one of its own never gets the other copy's.
+  const apart = list(projects.slice(0, 2), {}, { sidebarMergeRepositoryCopies: false });
+  apart.summary!.sessions = apart.summary!.sessions.filter((session) => session.projectId === 'ONE');
+  expect(mainCoordinatorToWriteTo({ a: apart }, 'a', 'TWO')).toEqual(null);
 });

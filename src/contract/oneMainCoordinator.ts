@@ -158,7 +158,9 @@ export function mainCoordinatorToWriteTo(
   );
   const home = summary?.projects.find((candidate) => candidate.projectId === parentId) ?? project;
   const folder = home === undefined || summary?.separateByMachine === true ? null : repositoryFolder(home);
-  const group = here?.group ?? (folder === null ? null : `${folder}\n0`);
+  // While one computer's copies are entries of their own, only a main one here says which entry this is.
+  const isOneEntry = summary?.mergeRepositoryCopies !== false;
+  const group = here?.group ?? (folder === null || !isOneEntry ? null : `${folder}\n0`);
   const lead = mains.filter((main) => main.group === group && main.group !== '').sort(byLead);
   const found = lead[0]?.away === false ? lead[0] : (here ?? lead.find((main) => !main.away));
   return found === undefined ? null : { machineId: found.machineId, session: found.session };
