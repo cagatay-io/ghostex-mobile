@@ -10,7 +10,7 @@ import { CHIEF_LABEL, chiefCounts, chiefHasDot as hasDot, type ChiefRowModel } f
 import type { GhostexSession } from '../../contract/mobileSummary';
 import { SessionsMenuCopy } from '../../copy/sessionsMenu';
 import { FlowerGlyph } from './icons';
-import { AwayDim, useAway, useAwayValue } from './AwayMark';
+import { AwayDim, useAway, useAwayValue, withAwayWords } from './AwayMark';
 import { CHAT_ROW_HEIGHT, LIST_ARROW, LIST_GAP, LIST_ICON, LIST_MARGIN } from './ChatRow';
 import { inkStyleSheets, inkWash, useSidebarInk } from './rows';
 import StatusDotStack from './StatusDotStack';
@@ -41,8 +41,7 @@ export default function ChiefRow({
       <AwayDim machineId={row.machineId}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={CHIEF_LABEL}
-          accessibilityValue={away}
+          accessibilityLabel={withAwayWords(CHIEF_LABEL, away)}
           onPress={() => (session === null ? onPickAgent(row.machineId) : onOpen({ ...row, session }))}
           onLongPress={() => onMenu(row)}
           style={({ pressed }) => [styles.header, pressed ? styles.pressed : null]}

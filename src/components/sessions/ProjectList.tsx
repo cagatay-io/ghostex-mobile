@@ -48,7 +48,7 @@ import { useSettingsStore, useWordsInUse } from '../../settings/store';
 import { colorWithOpacity } from '../../theme/palette';
 import type { SidebarAppearance } from '../../theme/sidebarAppearance';
 import { NoticeCard } from '../common/NoticeCard';
-import { useAllAway, useAwayOpacity, useAwayValue } from './AwayMark';
+import { useAllAway, useAwayOpacity, useAwayValue, withAwayWords } from './AwayMark';
 import ChatRow, {
   CHAT_ROW_HEIGHT,
   FoldArrow,
@@ -370,8 +370,7 @@ function HeaderRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={spoken ?? shownTitle}
-      accessibilityValue={value}
+      accessibilityLabel={withAwayWords(spoken ?? shownTitle, value)}
       accessibilityState={{ expanded: !collapsed }}
       onPress={onToggle}
       onLongPress={() => {
