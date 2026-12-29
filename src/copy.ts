@@ -2473,6 +2473,8 @@ export const InboxCopy = localized({
     review: (count: number) => counted(t('{count} to review'), count),
     suggestions: (count: number) => (count === 1 ? t('1 suggestion') : counted(t('{count} suggestions'), count)),
   },
+  /** The same line in words while pings are all it names. */
+  youHavePings: (count: number) => (count === 1 ? t('You have 1 ping') : counted(t('You have {count} pings'), count)),
   /** On the same line, once nothing but these is left: Catch up does not go through them. */
   unsent: (count: number) =>
     count === 1 ? t('1 answer not sent') : counted(t('{count} answers not sent'), count),
