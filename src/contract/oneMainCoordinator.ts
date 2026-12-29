@@ -6,9 +6,9 @@
  * own main coordinator; the one the user made main last leads, one Ghostex filled in never beats it, and between those
  * the oldest leads. A computer that is away counts with its last seen rows.
  *
- * CDXC:Coordinators 2026-12-29 WHY: A phone can be updated before its computers. Where none of a project's computers
- * says when its main one was picked (`capabilities.oneMainCoordinator`), each keeps its own crown, as on those
- * computers: the oldest would lead whatever the user picks, and Make Main could not move the crown.
+ * CDXC:Coordinators 2026-12-29 WHY: A phone can be updated before its computers. Where none of the computers that name a
+ * main one for a project says when it was picked (`capabilities.oneMainCoordinator`), each keeps its own crown, as on
+ * those computers: the oldest would lead whatever the user picks, and Make Main could not move the crown.
  */
 
 import type { GhostexMobileSummary, GhostexProject, GhostexSession } from './mobileSummary';
