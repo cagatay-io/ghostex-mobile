@@ -5126,5 +5126,7 @@
  "Rating not saved": "重要程度未保存",
  "Copy Path on {computer}": "复制 {computer} 上的路径",
  "Copy path on {computer}": "复制 {computer} 上的路径",
- "Copied path on {computer}": "已复制 {computer} 上的路径"
+ "Copied path on {computer}": "已复制 {computer} 上的路径",
+ "Suggested {count} times": "已建议 {count} 次",
+ "Belongs with it: {count}": "相关建议：{count}"
 }

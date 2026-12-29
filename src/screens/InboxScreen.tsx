@@ -47,8 +47,8 @@ import { runPageAction } from '../inbox/pageActions';
 import { supportsShareLinks } from '../sharing/api';
 import { canSendToClaude } from '../sharing/sendToClaude';
 import { openInboxChat, openInboxItem, openInboxSender } from '../inbox/open';
-import { ratingWords } from '../inbox/rating';
-import { ageWidth, RatingMark } from '../inbox/RatingMark';
+import { ratingWords, repeatWords } from '../inbox/rating';
+import { ageWidth, RatingMark, RepeatMark } from '../inbox/RatingMark';
 import { restMark } from '../inbox/restMark';
 import {
   canClearFinished,
@@ -673,7 +673,8 @@ export default function InboxScreen({ navigation }: Props) {
       }
       const rating = turn('rating', InboxCopy.rating, RATING, 'arrows-sort');
       const words = ratingWords(item.rating);
-      const own: ContextMenuItem[] = words === '' ? [rating] : [rating, { kind: 'note', key: 'rating-words', label: words }];
+      const notes = [words, repeatWords(item.count)].filter((note) => note !== '');
+      const own: ContextMenuItem[] = [rating, ...notes.map((label, at) => ({ kind: 'note' as const, key: `rating-words-${at}`, label }))];
       items.splice(items.findIndex(({ key }) => key === 'openSender') + 1, 0, ...own);
     }
     const under = more === null ? null : inboxMenu(item, { onScreen: false }).find(({ rows }) => rows !== undefined);
@@ -846,7 +847,7 @@ export default function InboxScreen({ navigation }: Props) {
               : !item.unread;
         return (
           <HeldRow
-            label={[title, ratingWords(item.rating), answered, masked(item.refused), asks, masked(item.from), named ? masked(project.name) : '', age(item.at)]
+            label={[title, repeatWords(item.count), ratingWords(item.rating), answered, masked(item.refused), asks, masked(item.from), named ? masked(project.name) : '', age(item.at)]
               .filter((part) => part.length > 0)
               .join('. ')}
             style={styles.item}
@@ -883,9 +884,10 @@ export default function InboxScreen({ navigation }: Props) {
                 {asks}
               </Text>
             ) : null}
+            <RepeatMark count={item.count} muted={muted} />
             <RatingMark rating={item.rating} light={appearance.light} muted={muted} />
             <Text style={[styles.age, { color: muted, minWidth: ageWidth(13) }]}>
-              {item.busy ? InboxCopy.sending : item.count || age(item.at)}
+              {item.busy ? InboxCopy.sending : age(item.at)}
             </Text>
             <SuggestionButtons
               project={project}

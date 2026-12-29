@@ -34,6 +34,17 @@ export function ratingWords(rating: unknown): string {
 export const withoutRating = (rating: unknown, line: string): string =>
   ratingOf(rating) === null ? line : line.replace(/^P[0-3] · /u, '');
 
+/** How often a suggestion came up, as its row says it: "x3 +1". One from a computer with an older Ghostex reads "3 times +1". */
+export const repeats = (count: string): string => count.replace(/(\d+) times/u, 'x$1');
+
+/** What `repeats` means, in whole words; empty for a suggestion that came up once. */
+export const repeatWords = (count: string): string =>
+  repeats(count)
+    .split(' ')
+    .filter((part) => part.length > 0)
+    .map((part) => (part.startsWith('+') ? InboxCopy.related : InboxCopy.repeated).replace('{count}', part.slice(1)))
+    .join(', ');
+
 /** `item` as it is once the user chose `rating`. */
 export const withRating = (item: InboxItem, rating: string): InboxItem => ({
   ...item,

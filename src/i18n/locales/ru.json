@@ -5126,5 +5126,7 @@
  "Rating not saved": "Важность не сохранена",
  "Copy Path on {computer}": "Копировать путь на {computer}",
  "Copy path on {computer}": "Копировать путь на {computer}",
- "Copied path on {computer}": "Скопирован путь на {computer}"
+ "Copied path on {computer}": "Скопирован путь на {computer}",
+ "Suggested {count} times": "Предложено {count} раз",
+ "Belongs with it: {count}": "Связанные: {count}"
 }

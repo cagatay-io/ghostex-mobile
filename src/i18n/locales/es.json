@@ -5125,5 +5125,7 @@
  "Rating not saved": "Prioridad no guardada",
  "Copy Path on {computer}": "Copiar ruta en {computer}",
  "Copy path on {computer}": "Copiar ruta en {computer}",
- "Copied path on {computer}": "Se copió la ruta en {computer}"
+ "Copied path on {computer}": "Se copió la ruta en {computer}",
+ "Suggested {count} times": "Sugerido {count} veces",
+ "Belongs with it: {count}": "Relacionadas: {count}"
 }

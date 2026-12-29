@@ -7,7 +7,7 @@
  */
 import { PixelRatio, StyleSheet, Text } from 'react-native';
 
-import { ratingOf, ratingWords, type Rating } from './rating';
+import { ratingOf, ratingWords, repeats, repeatWords, type Rating } from './rating';
 
 type Look = { fill: string; words: string | null };
 
@@ -56,6 +56,22 @@ export function RatingMark({
   );
 }
 
+/** "x3": how often a suggestion came up, left of its rating and as tall as it. Nothing for once. */
+export function RepeatMark({ count, muted, size = 13 }: { count: string; muted: string; size?: number }) {
+  const words = repeats(count);
+  if (words.length === 0) return null;
+  return (
+    <Text
+      numberOfLines={1}
+      accessibilityLabel={repeatWords(count)}
+      style={[styles.repeats, { color: muted, fontSize: size * 0.92, lineHeight: size * 1.4 }]}
+    >
+      {words}
+    </Text>
+  );
+}
+
 const styles = StyleSheet.create({
   mark: { flexShrink: 0, textAlign: 'center', borderRadius: 5, paddingHorizontal: 3, overflow: 'hidden' },
+  repeats: { flexShrink: 0, fontVariant: ['tabular-nums'] },
 });

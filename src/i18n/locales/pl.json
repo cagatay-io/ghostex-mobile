@@ -5126,5 +5126,7 @@
  "Rating not saved": "Nie zapisano ważności",
  "Copy Path on {computer}": "Kopiuj ścieżkę na {computer}",
  "Copy path on {computer}": "Kopiuj ścieżkę na {computer}",
- "Copied path on {computer}": "Skopiowano ścieżkę na {computer}"
+ "Copied path on {computer}": "Skopiowano ścieżkę na {computer}",
+ "Suggested {count} times": "Zaproponowano {count} razy",
+ "Belongs with it: {count}": "Powiązane: {count}"
 }

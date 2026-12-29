@@ -40,8 +40,9 @@ import {
   type WorkMenuRow,
 } from './workItemParts';
 import { useDropWaitingReply, useQuestionReplyOwner } from '../transcript/QuestionReply';
-import { ratingWords } from '../../../inbox/rating';
-import { ageWidth, RatingMark } from '../../../inbox/RatingMark';
+import { ratingWords, repeatWords } from '../../../inbox/rating';
+import { ageLabel } from './questionAge';
+import { ageWidth, RatingMark, RepeatMark } from '../../../inbox/RatingMark';
 import { restMark } from '../../../inbox/restMark';
 
 /** The dock's Statuses section, or null when no status is unread. */
@@ -310,7 +311,10 @@ export function StatusesSection({
             const word = suggestionWord(row);
             const thread = suggestion ? '' : str(row, 'thread');
             const key = str(row, 'key');
-            const sent = str(row, 'age') || str(row, 'sent');
+            // A chat core from before 15.1 has the count in the time's place.
+            const own = str(row, 'age');
+            const counted = own.length > 0 && own === str(row, 'count') && typeof row.at === 'number';
+            const sent = counted ? ageLabel(Date.now(), row.at as number) : own || str(row, 'sent');
             const sentTime = sent.length > 0 ? <Text style={[styles.rowSent, { minWidth: ageWidth(PROSE_SIZE) }]}>{sent}</Text> : null;
             const threadName =
               thread.length > 0 ? (
@@ -320,7 +324,7 @@ export function StatusesSection({
               ) : null;
             const belowTitle = finished && (thread.length > 0 || seenCommand !== null);
             const seenLabel = str(row, 'seenLabel') || 'Seen';
-            const rowLabel = [word, str(row, 'title'), ratingWords(row.priority), thread, sent].filter((part) => part.length > 0).join(', ');
+            const rowLabel = [word, str(row, 'title'), repeatWords(str(row, 'count')), ratingWords(row.priority), thread, sent].filter((part) => part.length > 0).join(', ');
             const hasLongPressMenu = arr(row.menu).length > 0;
             // Queue it beside the check, so many can be queued one after the other (SuggestionQueue.tsx).
             const queueIt = obj(obj(row.suggestion)?.doIt);
@@ -359,6 +363,7 @@ export function StatusesSection({
                         </View>
                       ) : null}
                     </View>
+                    <RepeatMark count={str(row, 'count')} muted={P.muted} size={PROSE_SIZE} />
                     <RatingMark rating={row.priority} light={P.light} muted={P.muted} size={PROSE_SIZE} />
                     {finished || threadName === null ? sentTime : null}
                   </View>
