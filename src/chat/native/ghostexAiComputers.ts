@@ -13,6 +13,7 @@ import { ghostexAiStatus, mostUrgent, type GhostexAiStatus } from '../../contrac
 import { useInventoryStore } from '../../inventory/store';
 import { mainHubMachineChoice } from './composer/draftProjectChoices';
 import { machineTargetFor } from '../../screens/terminal-screen/session-lookups';
+import { acknowledgeSessionAttention } from '../../terminal/attention';
 import { openSessionTab } from './sessionShell';
 
 export type GhostexAiComputer = { machineId: string; label: string };
@@ -54,6 +55,8 @@ export async function openGhostexAiOn({ machineId, label }: GhostexAiComputer): 
   try {
     const now = chiefSessionIn(useInventoryStore.getState().inventoriesByMachineId[machineId]?.summary);
     if (now !== null) {
+      // Opening it clears its finished dot, as opening it from the list does.
+      acknowledgeSessionAttention(machineId, now.sessionId);
       await openSessionTab(target, now.sessionId, now.projectId);
       return;
     }
