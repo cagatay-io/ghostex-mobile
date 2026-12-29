@@ -5128,6 +5128,8 @@
  "Copy Path on {computer}": "Копировать путь на {computer}",
  "Copy path on {computer}": "Копировать путь на {computer}",
  "Copied path on {computer}": "Скопирован путь на {computer}",
+ "Lines in the chat box": "Строки в поле чата",
+ "How many lines of text the chat box shows while it is empty. It still grows with a longer message.": "Сколько строк текста показывает поле чата, пока оно пустое. С более длинным сообщением оно по-прежнему растёт.",
  "Suggested {count} times": "Предложено {count} раз",
  "Belongs with it: {count}": "Связанные: {count}"
 }

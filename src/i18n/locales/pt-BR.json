@@ -5127,6 +5127,8 @@
  "Copy Path on {computer}": "Copiar caminho em {computer}",
  "Copy path on {computer}": "Copiar caminho em {computer}",
  "Copied path on {computer}": "Caminho em {computer} copiado",
+ "Lines in the chat box": "Linhas na caixa de chat",
+ "How many lines of text the chat box shows while it is empty. It still grows with a longer message.": "Quantas linhas de texto a caixa de chat mostra enquanto está vazia. Ela continua crescendo com uma mensagem mais longa.",
  "Suggested {count} times": "Sugerido {count} vezes",
  "Belongs with it: {count}": "Relacionadas: {count}"
 }

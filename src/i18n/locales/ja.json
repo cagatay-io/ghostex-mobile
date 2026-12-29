@@ -5128,6 +5128,8 @@
  "Copy Path on {computer}": "{computer} のパスをコピー",
  "Copy path on {computer}": "{computer} のパスをコピー",
  "Copied path on {computer}": "{computer} のパスをコピーしました",
+ "Lines in the chat box": "チャットボックスの行数",
+ "How many lines of text the chat box shows while it is empty. It still grows with a longer message.": "チャットボックスが空のときに表示するテキストの行数です。長いメッセージでは、これまでどおり広がります。",
  "Suggested {count} times": "{count}回提案されました",
  "Belongs with it: {count}": "関連する提案: {count}"
 }
