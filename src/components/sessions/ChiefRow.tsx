@@ -7,7 +7,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { CHIEF_LABEL, chiefCounts, chiefHasDot as hasDot, type ChiefRowModel } from '../../contract/chief';
-import type { GhostexAiStatus } from '../../contract/ghostexAiElsewhere';
+import { GHOSTEX_AI_STATUS_WORDS, type GhostexAiStatus } from '../../contract/ghostexAiElsewhere';
 import type { GhostexSession } from '../../contract/mobileSummary';
 import { SessionsMenuCopy } from '../../copy/sessionsMenu';
 import { FlowerGlyph } from './icons';
@@ -100,7 +100,11 @@ export function ChiefPlaceholderRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${CHIEF_LABEL}: ask anything`}
+      accessibilityLabel={
+        elsewhere === null
+          ? `${CHIEF_LABEL}: ask anything`
+          : `${CHIEF_LABEL}: ask anything, ${GHOSTEX_AI_STATUS_WORDS[elsewhere]} on another computer`
+      }
       onPress={onPress}
       onLongPress={onLongPress}
       style={({ pressed }) => [styles.header, pressed ? styles.pressed : null]}

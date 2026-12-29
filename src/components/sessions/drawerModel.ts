@@ -757,8 +757,7 @@ function withOneChiefRow(
     const others = mostUrgent(
       chiefs.filter((chief) => chief.machineId !== machineId).map((chief) => list.statusOn(chief.machineId)),
     );
-    const elsewhere = elsewhereDot(others, item?.session ?? null, item?.capabilities ?? null);
-    if (item === undefined) return { machineId, item: null, elsewhere };
+    if (item === undefined) return { machineId, item: null, elsewhere: others };
     const { session, capabilities } = item;
     // A thread on another computer is linked to it only in the merged list (contract/mergedComputers.ts).
     const threadsElsewhere = (list.merged?.summary.sessions ?? [])
@@ -773,6 +772,7 @@ function withOneChiefRow(
       capabilities,
       list.nowMs,
     );
+    const elsewhere = elsewhereDot(others, session, capabilities, crew.nesting?.teamStatus);
     return { machineId, item: { ...item, nesting: crew.nesting, coordinatorBadge: crew.badge }, elsewhere };
   };
   return blocks.map((block) => {

@@ -10,6 +10,7 @@
  */
 
 import { chiefSessionIn } from './chief';
+import type { FoldedStatus } from './coordinatorTree';
 import { countTileStatus } from './grouping';
 import type { GhostexMobileSummary, GhostexSession, GhostexSummaryCapabilities } from './mobileSummary';
 
@@ -31,11 +32,15 @@ function statusOf(session: GhostexSession, capabilities: GhostexSummaryCapabilit
   return ORDER.find((status) => counts[`${status}Count`] > 0) ?? null;
 }
 
-/** One computer's; `null` while its Ghostex AI wants nothing or works, and while the computer isn't connected. */
+/**
+ * One computer's; `null` while its Ghostex AI wants nothing or works, while the computer isn't connected, and before it
+ * has answered (`fromCache`: the list kept from the last start).
+ */
 export function ghostexAiStatus(
-  inventory: { summary: GhostexMobileSummary | null; lastError: string | null } | undefined,
+  inventory: { summary: GhostexMobileSummary | null; lastError: string | null; fromCache?: boolean } | undefined,
 ): GhostexAiStatus | null {
   if (inventory === undefined || inventory.summary === null || inventory.lastError !== null) return null;
+  if (inventory.fromCache === true) return null;
   const session = chiefSessionIn(inventory.summary);
   const status = session === null ? null : statusOf(session, inventory.summary.capabilities);
   return status === 'working' || status === 'backgroundWork' ? null : status;
@@ -45,14 +50,29 @@ export function mostUrgent(statuses: readonly (GhostexAiStatus | null)[]): Ghost
   return ORDER.find((status): status is GhostexAiStatus => (statuses as readonly unknown[]).includes(status)) ?? null;
 }
 
-/** The dot the row draws in place of its own chat's: `elsewhere` while that is more urgent. A muted row draws none. */
+/** The most urgent dot the row draws by itself: its chat's, a message that could not be sent, its workers' (`team`). */
+function ownStatus(
+  own: GhostexSession,
+  capabilities: GhostexSummaryCapabilities,
+  team: FoldedStatus | undefined,
+): Status | null {
+  const drawn = [
+    statusOf(own, capabilities),
+    own.sendFailed === true && own.quotaWaitState !== 'waiting' ? 'failed' : null,
+    team?.approval ? 'approval' : team?.question ? 'question' : team?.attention ? 'attention' : null,
+  ];
+  return ORDER.find((status) => drawn.includes(status)) ?? null;
+}
+
+/** The dot the row draws in place of its own: `elsewhere` while that is more urgent. A muted row draws none. */
 export function elsewhereDot(
   elsewhere: GhostexAiStatus | null,
-  own: GhostexSession | null,
-  capabilities: GhostexSummaryCapabilities | null,
+  own: GhostexSession,
+  capabilities: GhostexSummaryCapabilities,
+  /** What its workers need (`chiefCrew`, `RowNesting.teamStatus`). */
+  team?: FoldedStatus,
 ): GhostexAiStatus | null {
-  if (elsewhere === null || own === null || capabilities === null) return elsewhere;
-  if (own.muted) return null;
-  const status = statusOf(own, capabilities);
+  if (elsewhere === null || own.muted) return null;
+  const status = ownStatus(own, capabilities, team);
   return status !== null && ORDER.indexOf(status) <= ORDER.indexOf(elsewhere) ? null : elsewhere;
 }

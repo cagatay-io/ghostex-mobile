@@ -139,6 +139,31 @@ test('the one row shows what the Ghostex AI of another connected computer wants'
   expect(dot({ awaitingApproval: true }, 'offline')).toEqual(null);
 });
 
+test('a dot of another computer never takes the place of a red one of this row', () => {
+  const dot = (own: Record<string, object>, theirs: object, fromCache = false) => {
+    const [a, b] = [computer('a'), computer('b')];
+    const set = (summary: Summary, id: string, more: object) =>
+      Object.assign(summary.sessions.find((session) => session.sessionId === id)!, more);
+    // Its approval turns the crew badge red, and then the row draws no red dot for the workers.
+    set(a, 'a-code-worker', { awaitingApproval: false });
+    for (const [id, more] of Object.entries(own)) set(a, id, more);
+    set(b, 'b-ai', theirs);
+    const inventory = (summary: Summary, kept: boolean) =>
+      ({ summary, lastError: null, hasLoaded: !kept, fromCache: kept }) as unknown as MachineInventory;
+    const inventoriesByMachineId = { a: inventory(a, false), b: inventory(b, fromCache) };
+    const { row } = list({ a, b }, { inventoriesByMachineId });
+    return { elsewhere: row?.elsewhere, workers: row?.item?.nesting?.teamStatus?.approval === true };
+  };
+  const finished = { activity: 'attention' };
+  const stuck = { 'a-code-worker': { stuckSince: '2026-12-29T10:00:00.000Z' } };
+  expect(dot({}, finished)).toEqual({ elsewhere: 'attention', workers: false });
+  expect(dot(stuck, finished)).toEqual({ elsewhere: null, workers: true });
+  expect(dot(stuck, { ...finished, pendingQuestionCount: 1 })).toEqual({ elsewhere: null, workers: true });
+  expect(dot({ 'a-ai': { sendFailed: true } }, finished)).toEqual({ elsewhere: null, workers: false });
+  // The list kept from the last start says nothing until the computer answers.
+  expect(dot({}, finished, true)).toEqual({ elsewhere: null, workers: false });
+});
+
 test('a worker of Ghostex AI in another project still turns its row red', () => {
   const { row } = list({ a: computer('a') });
   expect(row?.item?.coordinatorBadge).toEqual({ count: 1, tone: 'approval' });
