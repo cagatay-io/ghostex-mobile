@@ -313,7 +313,12 @@ export function StatusesSection({
                   onOpenRow(openRow === key ? null : key);
                 }}
                 onOpened={onOpened}
-                onShow={() => onShow(key)}
+                onShow={() => {
+                  onShow(key);
+                  // Its card counts as opening an item in Review (gx-chat-core `inbox_review::mark`).
+                  const onOpen = obj(obj(row.review)?.onOpen);
+                  if (onOpen !== null) dispatch(onOpen as never);
+                }}
                 onMenu={arr(row.menu).length > 0 ? () => setMenuRow(row) : undefined}
                 onQueue={(command) => {
                   animateNextFold();
@@ -496,6 +501,7 @@ function StatusRow({
           dispatch={dispatch}
           scope={scope}
           onQueue={onQueue}
+          queueWaits
         />
       ) : (
         <StatusFoot row={row} thread={thread} list={list} dispatch={dispatch} onShow={onShow} />
@@ -521,17 +527,18 @@ function StatusFoot({
   const styles = useStyles();
   const title = str(row, 'title');
   const review = obj(row.review);
+  const onOpen = obj(review?.onOpen);
   const answer = review !== null && !isTrue(review, 'opens') ? obj(review.button) : null;
   const answerCommand = obj(answer?.command);
   const seen = review === null ? obj(row.seen) : null;
   const seenLabel = coreText(str(row, 'seenLabel') || 'Seen');
   // Approve comes beside Open as soon as that was tapped, so a second quick tap would approve what nobody has seen yet.
   const waits = useAnswerGuard(str(row, 'key'), [realStr(answer, 'label')]);
+  // A page, or the link of an item in Review (its pull request); without one, its card.
+  const target = !isTrue(row, 'note') ? obj(row.open) : review !== null ? obj(obj(row.statusAction)?.command) : null;
   const openIt = () => {
-    const page = isTrue(row, 'note') ? null : obj(row.open);
-    if (page !== null) dispatch(page as never);
-    else onShow();
-    const onOpen = obj(review?.onOpen);
+    if (target === null) return onShow();
+    dispatch(target as never);
     if (onOpen !== null) dispatch(onOpen as never);
   };
   return (
@@ -540,7 +547,7 @@ function StatusFoot({
         {thread}
       </Text>
       <View style={styles.suggestionRight}>
-        <WorkButton keep label={coreText('Open')} accessibilityLabel={`${coreText('Open')}: ${title}`} onPress={openIt} />
+        {/* Left of Open, which stays where it is for a second tap while its page loads. */}
         {answer !== null && answerCommand !== null ? (
           <WorkButton
             keep
@@ -549,6 +556,7 @@ function StatusFoot({
             onPress={list.press(waits.press(() => dispatch(answerCommand as never)))}
           />
         ) : null}
+        <WorkButton keep label={coreText('Open')} accessibilityLabel={`${coreText('Open')}: ${title}`} onPress={openIt} />
         {seen !== null ? (
           <WorkButton
             iconOnly
@@ -614,6 +622,7 @@ export function SuggestionFoot({
   before,
   afterSheet,
   onQueue,
+  queueWaits = false,
 }: {
   /** The suggestion's row key (`useAnswerGuard`). */
   card: string;
@@ -627,6 +636,11 @@ export function SuggestionFoot({
   afterSheet?: (open: () => void) => void;
   /** Takes Queue it's command where the sheet stays up for the next one. */
   onQueue?: (command: JsonRecord) => void;
+  /**
+   * Queue it stands a moment before it takes a tap: in the list the next suggestion opens under the finger, and a
+   * double tap would queue it unread.
+   */
+  queueWaits?: boolean;
 }) {
   const styles = useStyles();
   const owner = useQuestionReplyOwner();
@@ -675,7 +689,7 @@ export function SuggestionFoot({
             icon={isTrue(doIt, 'queues') ? 'playlist-add' : undefined}
             label={coreText(str(doIt, 'label'))}
             disabled={busy}
-            onPress={guard.tapThrough(() => {
+            onPress={(queueWaits ? guard.press : guard.tapThrough)(() => {
               const command = obj(doIt.command);
               if (command !== null && onQueue !== undefined && isTrue(doIt, 'queues')) onQueue(command);
               else if (guard.armed()) dispatch(doIt.command as never);
