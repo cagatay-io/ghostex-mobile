@@ -15,6 +15,7 @@ import { Platform } from 'react-native';
 
 import {
   AutomationsCopy,
+  ChatMenuCopy,
   CommandPadCopy,
   LicencesCopy,
   LiveActivityCopy,
@@ -572,6 +573,19 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     group: 'Messages',
     title: 'Calm Quiet View',
     catalog: 'chatQuietViewCalm',
+  },
+  {
+    page: 'chat',
+    section: 'settings:chat:chat-box',
+    group: 'Chat box',
+    get title() {
+      return ChatMenuCopy.title;
+    },
+    get description() {
+      return ChatMenuCopy.help;
+    },
+    anchor: row('Customize Menu'),
+    keywords: ['Customize Menu', 'tiles', 'shortcuts'],
   },
   {
     page: 'chat',

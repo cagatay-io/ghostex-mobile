@@ -12,6 +12,7 @@ import { localized } from '../../i18n';
 import { ANDROID_SELF_UPDATE_ENABLED } from '../../config/featureFlags';
 import { DemoCopy } from '../../demo/copy';
 import {
+  ChatMenuCopy,
   LicencesCopy,
   NotificationSoundsCopy,
   NotificationsCopy,
@@ -34,6 +35,7 @@ export type SettingsPageId =
   | 'theme'
   | 'sessionsList'
   | 'chat'
+  | 'customizeMenu'
   | 'agents'
   | AgentPageId
   | 'dictation'
@@ -94,6 +96,14 @@ export const SETTINGS_PAGES: Readonly<Record<SettingsPageId, { title: string; de
       description: 'How the sessions list is organized.',
     },
     chat: { title: 'Chat', description: 'How chats look and read on this phone.' },
+    customizeMenu: {
+      get title() {
+        return ChatMenuCopy.title;
+      },
+      get description() {
+        return ChatMenuCopy.help;
+      },
+    },
     agents: { title: 'Agents', description: 'Which agent new chats start with, and how each one runs.' },
     ...AGENT_PAGES,
     dictation: { title: 'Dictation', description: 'How your computer turns what you say into text.' },

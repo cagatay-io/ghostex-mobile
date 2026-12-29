@@ -1,4 +1,9 @@
 import { ChatMenuCopy } from '../../../copy';
+import { beadsOnIn } from '../../../beads/featureSwitch';
+import type { GhostexMobileSummary } from '../../../contract/mobileSummary';
+import { closeAfterDoneOnIn, delayedSendOnIn } from '../../../sessions/delayedActionsSwitch';
+import { sessionNotesOnIn } from '../../../sessions/sessionNotesSwitch';
+import { voiceAgentOnIn } from '../../../voice/featureSwitch';
 import {
   assembleSessionMenu,
   BUNDLED_LAYOUT,
@@ -20,6 +25,56 @@ export function chatMenuLayout(source: SessionMenuLayout, editing: boolean): Ses
 
 export function defaultChatTiles(layout: SessionMenuLayout): string[] {
   return tileIds(chatMenuLayout(layout, true));
+}
+
+export function assignChatTile(slots: readonly string[], position: number, id: string): readonly string[] {
+  const previous = slots[position];
+  if (!previous || previous === id || !Object.hasOwn(ChatMenuCopy.labels, id)) return slots;
+  const other = slots.indexOf(id);
+  const next = [...slots];
+  next[position] = id;
+  if (other !== -1) next[other] = previous;
+  return next;
+}
+
+const switches = new Map<string, (summary: GhostexMobileSummary) => boolean>([
+  ['voiceCall', voiceAgentOnIn],
+  ['note', sessionNotesOnIn],
+  ['delayedSend', delayedSendOnIn],
+  ['closeAfterDone', closeAfterDoneOnIn],
+  ['beads', beadsOnIn],
+]);
+
+export function chatTileGroups(
+  source: SessionMenuLayout,
+  summaries: readonly (GhostexMobileSummary | null | undefined)[],
+) {
+  const layout = chatMenuLayout(source, true);
+  const nodes = layout.spots.phoneChat;
+  const available = (id: string) => {
+    const enabled = switches.get(id);
+    return Object.hasOwn(ChatMenuCopy.labels, id) && (!enabled || summaries.some((s) => s != null && enabled(s)));
+  };
+  const choices = (rows: SessionMenuNode[]) =>
+    rows.flatMap((node) => {
+      if (!('row' in node)) return [];
+      if (node.row === 'chatToolbar') return ['expand', 'terminalView'];
+      return available(node.row) ? [node.row] : [];
+    });
+  const groups: { title: string; ids: string[] }[] = [
+    { title: ChatMenuCopy.defaults, ids: tileIds(layout).filter(available) },
+    { title: ChatMenuCopy.menu, ids: choices(nodes) },
+  ];
+  for (const node of nodes) {
+    if (!('more' in node)) continue;
+    for (const group of node.groups ?? []) {
+      if ('group' in group) {
+        const title = group.group === 'Write' ? ChatMenuCopy.write : ChatMenuCopy.chat;
+        groups.push({ title, ids: choices(group.rows) });
+      }
+    }
+  }
+  return [...groups, { title: ChatMenuCopy.project, ids: ['projectActions'] }];
 }
 
 function withSettings(rows: SessionMenuNode[]): SessionMenuNode[] {

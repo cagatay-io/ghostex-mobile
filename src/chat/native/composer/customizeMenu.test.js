@@ -4,7 +4,16 @@ import { normalizeMobileSummary } from '../../../contract/mobileSummary';
 import { sessionMenuInputFromSummary, sessionMenuPlaces } from '../../../screens/sessions-screen/sidebar-menus';
 import { moreActionsRows, sessionMenuRows } from './menus';
 
-const defaults = ['rename', 'filesLinks', 'sideChat', 'attach', 'files', 'changes', 'newTerminal', 'searchConversation'];
+const defaults = [
+  'rename',
+  'filesLinks',
+  'sideChat',
+  'attach',
+  'files',
+  'changes',
+  'newTerminal',
+  'searchConversation',
+];
 const blank = defaults.map((_, i) => 'retired' + i);
 const doc = {
   composerActions: {},
@@ -65,12 +74,11 @@ test('the original two rows stay compact and Customize Menu is a separate row be
     ['Rename', 'Files & Links', 'Attach'],
     ['Files', 'Changes', 'New Terminal', 'Find'],
   ]);
-  expect(more(rows).slice(-4).map((item) => (item.separator ? '-' : item.label))).toEqual([
-    '-',
-    'Customize Menu',
-    '-',
-    'Kill Session',
-  ]);
+  expect(
+    more(rows)
+      .slice(-4)
+      .map((item) => (item.separator ? '-' : item.label)),
+  ).toEqual(['-', 'Customize Menu', '-', 'Kill Session']);
   expect(more(rows).at(-1).confirm).toBe(true);
   const pane = menu({ serves: () => false, document: { ...doc, composerActions: { files: false }, sideChat: null } });
   expect(grids(pane)).toEqual([['Attach']]);
@@ -102,7 +110,11 @@ test('each combination of gaps keeps columns or puts single choices before the l
     const singles = pairs.flatMap((part) => (part.filter(Boolean).length === 1 ? part.filter(Boolean) : []));
     const line = rows.findIndex((row) => row.separator);
     expect(labels(rows.slice(line - singles.length, line))).toEqual(singles);
-    expect(labels(all(rows)).filter((name) => names.includes(name)).sort()).toEqual(expected.filter(Boolean).sort());
+    expect(
+      labels(all(rows))
+        .filter((name) => names.includes(name))
+        .sort(),
+    ).toEqual(expected.filter(Boolean).sort());
   }
 });
 
@@ -123,8 +135,21 @@ test('a toolbar choice moves independently of its report, siblings and option ro
   const [write, chat] = more(rows);
   expect(labels(write.grid)).toEqual(['Attach', 'Stash Prompt', 'Catch Me Up', 'Delayed Send']);
   expect(labels(chat.grid)).toEqual([
-    'Rename', 'Files & Links', 'Side Chat', 'Files', 'Changes', 'New Terminal', 'Find',
-    'Fork', 'Switch Account', 'Export', 'Full Reload', 'Sleep', 'Context window', 'Options', 'Beads',
+    'Rename',
+    'Files & Links',
+    'Side Chat',
+    'Files',
+    'Changes',
+    'New Terminal',
+    'Find',
+    'Fork',
+    'Switch Account',
+    'Export',
+    'Full Reload',
+    'Sleep',
+    'Context window',
+    'Options',
+    'Beads',
   ]);
 });
 
@@ -260,7 +285,8 @@ test('each function keeps its command or submenu at each of the eight positions 
       alone[position] = id;
       for (const chatMenuTiles of [tiles, alone]) {
         const rows = menu({ ...source, chatMenuTiles });
-        const row = chatMenuTiles === alone ? rows.find((item) => label(item) === name) : rows[position >> 2].tiles[position % 4];
+        const row =
+          chatMenuTiles === alone ? rows.find((item) => label(item) === name) : rows[position >> 2].tiles[position % 4];
         expect(label(row)).toBe(name);
         expect(row.slot).toBe(position + 1);
         expect(row.command).toEqual(original.command);
@@ -270,5 +296,84 @@ test('each function keeps its command or submenu at each of the eight positions 
         expect(labels(all(rows)).filter((title) => title === name)).toHaveLength(1);
       }
     }
+  }
+});
+
+test('a swap and its inverse keep a custom gap until reset; replacement does not turn a missing id into a command', async () => {
+  const { assignChatTile, defaultChatTiles } = await import('./chatMenuTiles');
+  const start = defaultChatTiles(layout);
+  expect(start).toEqual(defaults);
+  const swapped = assignChatTile(start, 0, 'attach');
+  expect(swapped).toEqual(['attach', 'filesLinks', 'sideChat', 'rename', ...defaults.slice(4)]);
+  const back = assignChatTile(swapped, 0, 'rename');
+  expect(back).toEqual(defaults);
+  const document = { ...doc, sideChat: null };
+  expect(grids(menu({ document, chatMenuTiles: back }))[0]).toEqual(['Rename', 'Files & Links', undefined, 'Attach']);
+  expect(grids(menu({ document }))[0]).toEqual(['Rename', 'Files & Links', 'Attach']);
+  expect(assignChatTile(start, 0, 'rename')).toBe(start);
+  const missing = ['retired', ...start.slice(1)];
+  expect(assignChatTile(missing, 0, 'searchConversation')).toEqual([
+    'searchConversation',
+    ...start.slice(1, 7),
+    'retired',
+  ]);
+  expect(assignChatTile(missing, 0, 'skills')).toEqual(['skills', ...start.slice(1)]);
+  expect(start).toEqual(defaults);
+});
+
+test('the editor offers only enabled extensions from computers with a summary and always offers Catch Me Up', async () => {
+  const { chatTileGroups } = await import('./chatMenuTiles');
+  const summary = normalizeMobileSummary({
+    sessions: [],
+    projects: [],
+    builtInFeaturesOff: ['voiceAgent', 'sessionNotes', 'closeAfterDone', 'delayedSend'],
+  });
+  const choices = (...computers) => chatTileGroups(layout, computers).flatMap((group) => group.ids);
+  for (const offered of [choices(), choices(null), choices(summary, null)]) {
+    expect(offered).toContain('catchUp');
+    for (const id of ['beads', 'voiceCall', 'note', 'closeAfterDone', 'delayedSend']) expect(offered).not.toContain(id);
+  }
+  const old = normalizeMobileSummary({ sessions: [], projects: [] });
+  const on = { ...old, builtInFeatures: ['kanban'] };
+  expect(choices(summary, old)).not.toContain('beads');
+  const allChoices = choices(on, on, summary);
+  expect(allChoices).toEqual([
+    ...defaults,
+    'expand',
+    'terminalView',
+    'switchToNative',
+    'view',
+    'stopReading',
+    'coordinator',
+    'markThreadDone',
+    'copy',
+    'tagAs',
+    'stashPrompt',
+    'skills',
+    'voiceCall',
+    'catchUp',
+    'delayedSend',
+    'note',
+    'fork',
+    'branches',
+    'switchAccount',
+    'linkTo',
+    'export',
+    'fullReload',
+    'sleep',
+    'bringBackToParent',
+    'closeAfterDone',
+    'makeCoordinator',
+    'postponeBy',
+    'beads',
+    'projectActions',
+  ]);
+  for (const [feature, id] of [
+    ['voiceAgent', 'voiceCall'],
+    ['sessionNotes', 'note'],
+    ['closeAfterDone', 'closeAfterDone'],
+    ['delayedSend', 'delayedSend'],
+  ]) {
+    expect(choices(summary, { ...on, builtInFeaturesOff: [feature] })).toEqual(allChoices.filter((key) => key !== id));
   }
 });

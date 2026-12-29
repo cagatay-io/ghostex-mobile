@@ -3,6 +3,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
 
 import type { RootStackParamList } from '../../navigation/types';
+import { ChatMenuCopy } from '../../copy';
 import {
   CHAT_TEXT_SCALE_MAX,
   CHAT_TEXT_SCALE_MIN,
@@ -149,6 +150,11 @@ export default function ChatPage() {
       <SettingsSection name="settings:chat:chat-box">
         <SectionHeader title="Chat box" />
         <SettingsGroup>
+          <LinkRow
+            title="Customize Menu"
+            help={ChatMenuCopy.help}
+            onPress={() => navigation.navigate('SettingsPage', { page: 'customizeMenu' })}
+          />
           <SettingToggle
             settingKey="chatComposerContextRing"
             label="Context ring in the chat box"
