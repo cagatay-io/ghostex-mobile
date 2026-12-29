@@ -100,7 +100,8 @@ export function MachineNoticeLine({
       accessibilityLabel={shownText}
       accessibilityHint={phoneOffline ? undefined : MachineNoticeCopy.detailsHint}
       accessibilityLiveRegion="polite"
-      hitSlop={{ top: 6, bottom: 12, left: 8, right: 8 }}
+      // Nothing upwards: the title's own touch area ends right there, and a tap on the name must not land here.
+      hitSlop={{ top: 0, bottom: 12, left: 8, right: 8 }}
       onPress={
         // Every computer waits for the same thing then, so any of them opens the card that says so (AwayCard.tsx).
         phoneOffline ? () => useAwayCardStore.setState({ machineId: Object.keys(away)[0] ?? null }) : onPress
