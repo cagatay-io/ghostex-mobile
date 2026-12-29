@@ -253,6 +253,7 @@ mockModule('./workItemParts', () => ({
       action === 'askForChanges' ? { label, replyTarget: row?.[action] } : { label, command: row?.[action] },
     ),
   openWorkReply: (target: unknown) => replies.push(target),
+  plainWords: (text: string) => text,
 }));
 
 const { StatusesSection } = await import('./InboxStatuses');
@@ -285,7 +286,13 @@ function openMenu(os: 'ios' | 'android') {
   for (const list of [animations, dismissals, replies]) list.length = 0;
   const dispatched: unknown[] = [];
   const dispatch = (action: unknown) => void dispatched.push(action);
-  const screen = mount(realReact.createElement(StatusesSection, { value: finished, dispatch, onShow: noop }));
+  const screen = mount(realReact.createElement(StatusesSection, {
+      value: finished,
+      openRow: null,
+      onOpenRow: noop,
+      dispatch,
+      onShow: noop,
+    }));
   expect(screen.shows(ASK)).toBe(false);
   screen.press('Release report', 'onLongPress');
   expect(screen.shows(ASK)).toBe(true);
