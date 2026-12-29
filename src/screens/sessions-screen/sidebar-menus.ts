@@ -263,6 +263,7 @@ export function isInactiveSession(session: GhostexSession): boolean {
     isRunningSession(session) &&
     status !== 'working' &&
     status !== 'attention' &&
+    session.finishedTurnHeld !== true &&
     !hasQuestion(session.pendingQuestionCount, session.awaitingAnswer) &&
     !session.awaitingApproval &&
     !hasBackgroundWork(session) &&
