@@ -40,7 +40,8 @@ import {
   type WorkMenuRow,
 } from './workItemParts';
 import { useDropWaitingReply, useQuestionReplyOwner } from '../transcript/QuestionReply';
-import { ratingMark } from '../../../inbox/rating';
+import { ratingWords } from '../../../inbox/rating';
+import { ageWidth, RatingMark } from '../../../inbox/RatingMark';
 import { restMark } from '../../../inbox/restMark';
 import { nextSuggestion } from './SuggestionQueue';
 
@@ -439,7 +440,6 @@ function StatusRow({
   const suggestion = obj(row.suggestion);
   const title = str(row, 'title');
   const word = suggestionWord(row);
-  const rating = ratingMark(row.priority);
   const asks = restMark(row);
   const thread = str(row, 'noteKind') === 'suggestion' ? '' : str(row, 'thread');
   const sent = str(row, 'age') || str(row, 'sent');
@@ -457,7 +457,7 @@ function StatusRow({
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={[word, title, rating.word, asks, thread, sent].filter((part) => part.length > 0).join(', ')}
+        accessibilityLabel={[word, title, ratingWords(row.priority), asks, thread, sent].filter((part) => part.length > 0).join(', ')}
         accessibilityState={{ expanded: open }}
         {...workActions(onMenu)}
         style={({ pressed }) => [styles.row, pressed && { backgroundColor: P.ink(0.04) }]}
@@ -473,11 +473,9 @@ function StatusRow({
           >
             {title}
           </Text>
-          {rating.word.length > 0 ? (
-            <Text style={[styles.rowSent, rating.first && { color: P.foreground }]}>{rating.word}</Text>
-          ) : null}
+          <RatingMark rating={row.priority} light={P.light} muted={P.muted} size={PROSE_SIZE} />
           <RestMark words={asks} />
-          {sent.length > 0 ? <Text style={styles.rowSent}>{sent}</Text> : null}
+          {sent.length > 0 ? <Text style={[styles.rowSent, { minWidth: ageWidth(PROSE_SIZE) }]}>{sent}</Text> : null}
         </View>
       </Pressable>
       {open && (text.length > 0 || word.length > 0) ? (
@@ -845,6 +843,7 @@ const useStyles = themedStyles((P) => ({
     fontSize: PROSE_SIZE,
     lineHeight: PROSE_LINE,
     color: P.muted,
+    textAlign: 'right',
     fontVariant: ['tabular-nums'],
   },
   more: { paddingLeft: 31, paddingRight: 8, paddingTop: 2, paddingBottom: 6, fontSize: PROSE_SIZE, color: P.muted },
