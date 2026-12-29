@@ -941,7 +941,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "keywords": []
   },
   "mediaGenConfirmAbove": {
-    "title": "Ask me before a picture or video costs more than",
+    "title": "Ask me before a picture, video or sound costs more than",
     "subtitle": "Your agents ask you in the chat before they make one that costs more than this, $0.25 at first.",
     "options": [],
     "keywords": [
@@ -953,7 +953,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "mediaGenDailyCap": {
     "title": "Today",
-    "subtitle": "What your agents may spend on pictures and videos in a day, $5 at first. At the limit they ask you before each paid one, until midnight. What your plans make doesn't count.",
+    "subtitle": "What your agents may spend on pictures, videos and sounds in a day, $5 at first. At the limit they ask you before each paid one, until midnight. What your plans make doesn't count.",
     "options": [],
     "keywords": [
       "daily spending cap",
@@ -1077,7 +1077,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "remoteScreenEnabled": {
     "title": "Allow remote screen",
-    "subtitle": "Let your other computers and phone view and control this screen. Off by default; each new device asks first.",
+    "subtitle": "Let your other computers and phone view and control this screen. Turns on by itself when one of your computers connects to this one, unless you turned it off. A new phone asks first.",
     "options": [],
     "keywords": [
       "remote desktop",
