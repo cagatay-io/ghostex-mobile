@@ -43,6 +43,7 @@ import {
   isLookupProvider,
   orderedAddProjectSources,
 } from '../addProject/sources';
+import { projectIdsOn, sayProjectAdded, sayProjectExists } from '../addProject/startChatHere';
 import { duplicateProjectFor } from '../addProject/submit';
 import {
   invalidateProjectPickerPlacesCache,
@@ -182,22 +183,21 @@ export default function AddProjectSourceScreen({ navigation, route }: Props): Re
       if (machine === null || addingRef.current) return;
       const duplicate = duplicateProjectFor(machineId, suggestion.path);
       if (duplicate !== null) {
-        showAlert(
-          AddProjectCopy.duplicateTitle,
-          AddProjectCopy.duplicateBody(duplicate.name ?? duplicate.path ?? suggestion.path),
-        );
-        navigation.navigate('Sessions');
+        sayProjectExists(machineId, duplicate, suggestion.path);
+        navigation.popTo('Sessions');
         return;
       }
       addingRef.current = true;
       setAddingPath(suggestion.path);
       setAddError(null);
       try {
-        await addProjectPath(machine, suggestion.path, { createIfMissing: false });
+        const before = projectIdsOn(machineId);
+        const projectId = await addProjectPath(machine, suggestion.path, { createIfMissing: false });
         invalidateProjectPickerPlacesCache(machineId);
         await useInventoryStore.getState().refreshMachineFresh(machine);
         if (!mountedRef.current) return;
-        navigation.navigate('Sessions');
+        navigation.popTo('Sessions');
+        sayProjectAdded(machineId, { projectId, path: suggestion.path }, before);
       } catch (failure) {
         if (!mountedRef.current) return;
         setAddingPath(null);
