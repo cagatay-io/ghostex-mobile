@@ -143,6 +143,8 @@ export type AddProjectRepositoryInfo = {
 export type AddProjectCloneResult = {
   /** Path the daemon registered the cloned project at. */
   projectPath: string;
+  /** Its project id; null from a computer that doesn't name it. */
+  projectId: string | null;
 };
 
 type JsonObject = Record<string, unknown>;
@@ -764,7 +766,13 @@ export async function cloneRepository(
       runInTerminal.length > 0 ? runInTerminal : null,
     );
   }
-  return { projectPath: readString(job.projectPath) };
+  return { projectPath: readString(job.projectPath), projectId: namedProjectId(job.project) };
+}
+
+/** The id in a computer's answer that names the project. */
+function namedProjectId(project: unknown): string | null {
+  const projectId = isObject(project) ? readString(project.projectId) : '';
+  return projectId.length > 0 ? projectId : null;
 }
 
 /** Register a directory as a Ghostex project, creating it when asked; its project id, when the computer names it. */
@@ -781,6 +789,5 @@ export async function addProjectPath(
     }),
     INVENTORY_EXEC_TIMEOUT_MS,
   );
-  const projectId = isObject(json.project) ? readString(json.project.projectId) : '';
-  return projectId.length > 0 ? projectId : null;
+  return namedProjectId(json.project);
 }

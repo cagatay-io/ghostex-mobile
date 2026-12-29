@@ -2006,13 +2006,14 @@ export default function SessionsScreen({ navigation }: Props) {
   // A pane's empty list offers New session through this screen (sessions-screen/newSessionOpener.ts).
   useEffect(() => setNewSessionOpener(() => openNewSessionRef.current()), []);
   // "Start chat here" after Add project opens the agent menu on that project (addProject/startChatHere.ts). Its notice
-  // outlives this screen, so it can be pressed from a chat opened meanwhile: back here first.
+  // outlives this screen, so it can be pressed from a chat opened meanwhile: back to this very page first
+  // (`navigate` would push a second Sessions page over the chat).
   const openAgentMenuOnRef = useRef<(place: AgentMenuPlace) => void>(() => {});
   useEffect(() => {
     openAgentMenuOnRef.current = (place) => {
       const target = machineById(place.machineId);
       const inventory = inventoriesByMachineId[place.machineId];
-      navigation.navigate('Sessions');
+      navigation.popTo('Sessions');
       menus.openAgentMenuAt({
         ...place,
         connected: inventory?.hasLoaded === true && !inventory.fromCache && inventory.lastError === null,

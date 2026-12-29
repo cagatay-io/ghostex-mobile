@@ -100,11 +100,11 @@ export default function AddProjectDestinationScreen({ navigation, route }: Props
     setErrorCommand(null);
     try {
       const before = projectIdsOn(machineId);
-      const { projectPath } = await cloneRepository(machine, remoteUrl, destination);
+      const { projectPath, projectId } = await cloneRepository(machine, remoteUrl, destination);
       invalidateProjectPickerPlacesCache(machineId);
       await useInventoryStore.getState().refreshMachineFresh(machine);
-      navigation.navigate('Sessions');
-      sayProjectAdded(machineId, { projectId: null, path: projectPath }, before);
+      navigation.popTo('Sessions');
+      sayProjectAdded(machineId, { projectId, path: projectPath }, before);
     } catch (failure) {
       setPending(false);
       setError(failure instanceof Error ? failure.message : String(failure));

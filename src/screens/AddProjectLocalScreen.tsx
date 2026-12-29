@@ -93,7 +93,7 @@ export default function AddProjectLocalScreen({ navigation, route }: Props): Rea
     const duplicate = duplicateProjectFor(machineId, resolved);
     if (duplicate !== null) {
       sayProjectExists(machineId, duplicate, resolved);
-      navigation.navigate('Sessions');
+      navigation.popTo('Sessions');
       return;
     }
     setPending(true);
@@ -103,7 +103,7 @@ export default function AddProjectLocalScreen({ navigation, route }: Props): Rea
       const projectId = await addProjectPath(machine, resolved, { createIfMissing: true });
       invalidateProjectPickerPlacesCache(machineId);
       await useInventoryStore.getState().refreshMachineFresh(machine);
-      navigation.navigate('Sessions');
+      navigation.popTo('Sessions');
       sayProjectAdded(machineId, { projectId, path: resolved }, before);
     } catch (failure) {
       setPending(false);

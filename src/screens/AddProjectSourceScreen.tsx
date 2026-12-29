@@ -184,7 +184,7 @@ export default function AddProjectSourceScreen({ navigation, route }: Props): Re
       const duplicate = duplicateProjectFor(machineId, suggestion.path);
       if (duplicate !== null) {
         sayProjectExists(machineId, duplicate, suggestion.path);
-        navigation.navigate('Sessions');
+        navigation.popTo('Sessions');
         return;
       }
       addingRef.current = true;
@@ -196,7 +196,7 @@ export default function AddProjectSourceScreen({ navigation, route }: Props): Re
         invalidateProjectPickerPlacesCache(machineId);
         await useInventoryStore.getState().refreshMachineFresh(machine);
         if (!mountedRef.current) return;
-        navigation.navigate('Sessions');
+        navigation.popTo('Sessions');
         sayProjectAdded(machineId, { projectId, path: suggestion.path }, before);
       } catch (failure) {
         if (!mountedRef.current) return;
