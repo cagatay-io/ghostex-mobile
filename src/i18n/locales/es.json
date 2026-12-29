@@ -5125,5 +5125,7 @@
  "Rating not saved": "Prioridad no guardada",
  "Copy Path on {computer}": "Copiar ruta en {computer}",
  "Copy path on {computer}": "Copiar ruta en {computer}",
- "Copied path on {computer}": "Se copió la ruta en {computer}"
+ "Copied path on {computer}": "Se copió la ruta en {computer}",
+ "Lines in the chat box": "Líneas en el cuadro de chat",
+ "How many lines of text the chat box shows while it is empty. It still grows with a longer message.": "Cuántas líneas de texto muestra el cuadro de chat mientras está vacío. Sigue creciendo con un mensaje más largo."
 }

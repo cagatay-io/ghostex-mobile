@@ -577,6 +577,13 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     page: 'chat',
     section: 'settings:chat:chat-box',
     group: 'Chat box',
+    title: 'Lines in the chat box',
+    catalog: 'chatComposerMinLines',
+  },
+  {
+    page: 'chat',
+    section: 'settings:chat:chat-box',
+    group: 'Chat box',
     title: 'Context ring in the chat box',
     catalog: 'chatComposerContextRing',
   },

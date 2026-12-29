@@ -5126,5 +5126,7 @@
  "Rating not saved": "Prioritas tidak tersimpan",
  "Copy Path on {computer}": "Salin path di {computer}",
  "Copy path on {computer}": "Salin path di {computer}",
- "Copied path on {computer}": "Path di {computer} disalin"
+ "Copied path on {computer}": "Path di {computer} disalin",
+ "Lines in the chat box": "Baris di kotak chat",
+ "How many lines of text the chat box shows while it is empty. It still grows with a longer message.": "Berapa baris teks yang ditampilkan kotak chat saat kosong. Kotak tetap membesar untuk pesan yang lebih panjang."
 }
