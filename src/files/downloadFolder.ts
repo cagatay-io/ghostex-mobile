@@ -62,6 +62,16 @@ export async function downloadFolder(): Promise<Directory | null> {
     const folder = new Directory(uri);
     if (folder.exists) return folder;
   }
+  // Two files pressed before a folder is picked share one question.
+  asking ??= askForFolder().finally(() => {
+    asking = null;
+  });
+  return asking;
+}
+
+let asking: Promise<Directory | null> | null = null;
+
+async function askForFolder(): Promise<Directory | null> {
   const go = await new Promise<boolean>((resolve) => {
     // A tap outside and Back act as Cancel.
     showAlert(SaveFileCopy.folderTitle, SaveFileCopy.folderText, [
