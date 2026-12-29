@@ -1051,6 +1051,7 @@ export function sessionMenuPlaces(
       case 'markUnread':
         return !caps.isBrowser &&
           session.isDraft !== true &&
+          session.finishedTurnHeld !== true &&
           displayStatus(session) !== 'working' &&
           displayStatus(session) !== 'attention'
           ? [layoutRow(layout, 'markUnread', command({ type: 'markSessionUnread', sessionId: id }))]
