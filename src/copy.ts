@@ -2685,6 +2685,8 @@ export const InboxCopy = localized({
   staysAnswered: 'You answered this. The answer was sent, so it stays done.',
   staysClosed: 'This stays done here.',
   answerNotSent: 'Your answer was not sent',
+  answerUnsure: 'Couldn’t confirm your answer',
+  maybeArrived: 'It may have arrived. Look in the chat before you send it again.',
   /** Why an answer was not sent, once its item is back with it. */
   notReached: 'The computer couldn’t be reached.',
   /** On an item that is back because its answer did not go through: the answer, and why. */
