@@ -15,12 +15,14 @@ const DEFINE_FIND = String.raw`(() => {
   const drawn = !!(window.CSS && CSS.highlights && window.Highlight && document.adoptedStyleSheets);
   let query = '', needle = '', hits = [], here = -1, open = false, stale = false, timer = 0, tall = 0, sheet = null, layer = null, frame = 0;
 
-  // The part of the page that shows. An iPhone's keyboard covers the page without making the window smaller.
+  // The part of the page that shows, as places in the page are measured. An iPhone's keyboard covers the page without
+  // making the window smaller, and there places count from the top of what shows, whatever its offset says.
   const seen = () => {
-    const v = window.visualViewport, root = document.documentElement;
-    return v
-      ? { top: v.offsetTop, left: v.offsetLeft, bottom: v.offsetTop + v.height, right: v.offsetLeft + Math.min(v.width, root.clientWidth) }
-      : { top: 0, left: 0, bottom: innerHeight, right: root.clientWidth };
+    const v = window.visualViewport, wide = document.documentElement.clientWidth;
+    if (!v) return { top: 0, left: 0, bottom: innerHeight, right: wide };
+    const top = Math.abs(v.pageTop - scrollY - v.offsetTop) < 1 ? v.offsetTop : 0;
+    const left = Math.abs(v.pageLeft - scrollX - v.offsetLeft) < 1 ? v.offsetLeft : 0;
+    return { top, left, bottom: top + v.height, right: left + Math.min(v.width, wide) };
   };
   // Its height as if the page were not zoomed: a pinch is no keyboard.
   const tallness = () => (window.visualViewport ? visualViewport.height * visualViewport.scale : innerHeight);
@@ -106,11 +108,12 @@ const DEFINE_FIND = String.raw`(() => {
     }
     if (!layer.host.isConnected) document.documentElement.appendChild(layer.host);
     const boxes = [], low = Math.max(innerHeight, seen().bottom);
+    const from = layer.host.getBoundingClientRect();
     hits.forEach((hit, index) => {
       for (const r of hit.getClientRects()) {
         if (r.bottom < 0 || r.top > low || !r.width) continue;
         const box = document.createElement('i');
-        box.style.cssText = 'position:absolute;border-radius:2px;left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px;background:' + (index === here ? 'rgba(255,130,20,.6)' : 'rgba(255,214,0,.38)');
+        box.style.cssText = 'position:absolute;border-radius:2px;left:' + (r.left - from.left) + 'px;top:' + (r.top - from.top) + 'px;width:' + r.width + 'px;height:' + r.height + 'px;background:' + (index === here ? 'rgba(255,130,20,.6)' : 'rgba(255,214,0,.38)');
         boxes.push(box);
       }
     });
