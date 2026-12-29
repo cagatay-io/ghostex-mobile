@@ -14,7 +14,7 @@ import {
 } from '../../../session-menu/layout';
 import type { MenuRow } from './MenuSheet';
 
-const tileIds = (layout: SessionMenuLayout) =>
+export const tileIds = (layout: SessionMenuLayout) =>
   layout.spots.phoneChat.flatMap((node) => ('tiles' in node ? node.tiles : []));
 
 // A page with a one-row core keeps its original menu until edited. The app supplies both rows for an edit.
@@ -108,7 +108,13 @@ export function placeChatTiles(
 
   const contribute = (place: string): MenuRow[] => {
     if (place === 'customizeMenu') {
-      return [{ label: ChatMenuCopy.title, iconPath: 'titlebar/settings.svg', command: { type: 'customizeMenu' } }];
+      return [
+        {
+          label: ChatMenuCopy.title,
+          iconPath: 'titlebar/settings.svg',
+          command: { type: 'host', action: 'customizeMenu' },
+        },
+      ];
     }
     const rows = fill(place);
     if (!slots) return rows;

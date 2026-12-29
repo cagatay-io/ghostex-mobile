@@ -9,7 +9,7 @@ import { arr, isTrue, obj, str } from './json';
 import { GRID_COLUMNS, rowsOf, type MenuRow } from './MenuSheet';
 import { SWITCH_TO_NATIVE_INFO } from './switchInfo';
 import { sessionDetailsRingOf } from '../cards/SessionDetailsSheet';
-import { chatMenuLayout, placeChatTiles } from './chatMenuTiles';
+import { chatMenuLayout, placeChatTiles, tileIds } from './chatMenuTiles';
 import {
   entryDanger,
   entryIcon,
@@ -704,8 +704,16 @@ export function moreActionsRows({
         return [];
     }
   };
-  const list = chatMenuTiles === undefined ? withoutLoneSearch(layout, (id) => fill(id).length > 0) : layout;
-  return placeChatTiles(list, fill, attachTile ? FOUR_TILE_MAKE : CHAT_MENU_MAKE, chatMenuTiles, projectActions);
+  const make = attachTile ? FOUR_TILE_MAKE : CHAT_MENU_MAKE;
+  if (chatMenuTiles) return placeChatTiles(layout, fill, make, chatMenuTiles, projectActions);
+  // Read the original places before compacting either row or showing Find as a single line.
+  const defaults = tileIds(layout);
+  const list = withoutLoneSearch(layout, (id) => fill(id).length > 0);
+  const numbered = (id: string) => {
+    const slot = defaults.indexOf(id) + 1;
+    return slot ? fill(id).map((row) => ({ ...row, slot, id })) : fill(id);
+  };
+  return placeChatTiles(list, numbered, make, undefined, undefined);
 }
 
 /**

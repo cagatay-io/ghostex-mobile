@@ -16,6 +16,9 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { AGENT_ICONS } from '../../../assets/agentIcons.generated';
+import { ChatMenuCopy } from '../../../copy';
+import { t } from '../../../i18n';
+import { ANSWER_TOUCH } from '../cards/AnswerGuard';
 import { AccountsPanel } from './AccountsPanel';
 import { ContextPanel } from './ContextPanel';
 import { Glyph, hasGlyph, type GlyphName } from './icons';
@@ -360,6 +363,13 @@ export function MenuSheet({ rows, title, onClose, onCommand, header, onDismissed
  */
 const confirmKey = (row: MenuRow): string => JSON.stringify(row.command);
 
+function spokenName(row: MenuRow, label: string, armed: boolean): string {
+  const slot = num(row, 'slot');
+  if (slot === null) return armed ? CONFIRM_ARMED_LABEL : label;
+  const name = ChatMenuCopy.position(slot, label);
+  return armed ? `${name}. ${ChatMenuCopy.confirm}` : name;
+}
+
 export function MenuRowView({
   row,
   onRun,
@@ -393,9 +403,11 @@ export function MenuRowView({
   if (accounts !== null) return <AccountsPanel panel={accounts} onCommand={(command, keep) => onRun(command, keep)} />;
   const context = obj(row.context);
   if (context !== null) return <ContextPanel context={context} onCommand={(command) => onRun(command, false)} />;
-  const ownLabel = str(row, 'label');
+  const shortcut = num(row, 'slot') !== null;
+  const ownLabel = shortcut ? t(str(row, 'label')) : str(row, 'label');
   const asks = confirm !== undefined && isTrue(row, 'confirm');
-  const label = asks ? confirm.label(confirmKey(row), ownLabel) : ownLabel;
+  const armed = asks && confirm.isArmed(confirmKey(row));
+  const label = armed ? (shortcut ? ChatMenuCopy.confirm : CONFIRM_ARMED_LABEL) : ownLabel;
   const destructive = isTrue(row, 'destructive');
   if (isTrue(row, 'heading')) {
     const description = str(row, 'description');
@@ -431,7 +443,8 @@ export function MenuRowView({
     <Pressable
       accessibilityRole={turnedOn === null ? 'menuitem' : 'switch'}
       accessibilityState={{ disabled, checked: turnedOn ?? checked }}
-      accessibilityLabel={label}
+      accessibilityLabel={spokenName(row, ownLabel, armed)}
+      {...(asks ? ANSWER_TOUCH : {})}
       // VoiceOver reads the row as one element, so its (i) text is the row's hint.
       {...(info.length > 0 ? { accessibilityHint: info.replace(/\n/gu, ' ') } : {})}
       disabled={disabled}
@@ -459,7 +472,10 @@ export function MenuRowView({
       {dot !== null ? <View style={[styles.dot, { backgroundColor: branchDotColor(dot, P) }]} /> : null}
       <View style={styles.rowText}>
         <View style={styles.labelLine}>
-          <Text style={[styles.label, styles.labelText, destructive ? { color: P.error } : null]} numberOfLines={2}>
+          <Text
+            style={[styles.label, styles.labelText, destructive ? { color: P.error } : null]}
+            numberOfLines={shortcut ? undefined : 2}
+          >
             {label}
           </Text>
           {badge.length > 0 ? (
@@ -469,13 +485,14 @@ export function MenuRowView({
           ) : null}
         </View>
         {description.length > 0 ? (
-          <Text style={styles.description} numberOfLines={3}>
+          <Text style={styles.description} numberOfLines={shortcut ? undefined : 3}>
             {description}
           </Text>
         ) : null}
+        {shortcut && detail.length > 0 ? <Text style={styles.description}>{t(detail)}</Text> : null}
       </View>
       {info.length > 0 ? <InfoHint hint={info} style={styles.info} /> : null}
-      {detail.length > 0 ? (
+      {!shortcut && detail.length > 0 ? (
         <Text style={styles.detail} numberOfLines={1}>
           {detail}
         </Text>
@@ -535,7 +552,33 @@ function MenuTilesView({
   pad?: number;
 }) {
   const styles = useStyles();
-  if (columns === undefined) return <MenuTilesRow tiles={tiles} {...tileProps} pad={pad} />;
+  if (columns === undefined) {
+    return (
+      <>
+        <MenuTilesRow tiles={tiles} {...tileProps} pad={pad} />
+        {tiles.map((tile) => {
+          const slot = num(tile, 'slot');
+          if (slot === null) return null;
+          const info = str(tile, 'info');
+          const detail = str(tile, 'detail');
+          const description = str(tile, 'description');
+          const armed = isTrue(tile, 'confirm') && tileProps.confirm?.isArmed(confirmKey(tile));
+          if (!armed && !info && !detail && !description) return null;
+          return (
+            <View key={slot} style={styles.tileNote}>
+              <View style={styles.headingLine}>
+                <Text style={[styles.label, styles.labelText]}>{`${slot} · ${t(str(tile, 'label'))}`}</Text>
+                {info ? <InfoHint hint={t(info)} style={styles.tileInfo} /> : null}
+              </View>
+              {detail ? <Text style={styles.description}>{t(detail)}</Text> : null}
+              {description ? <Text style={styles.description}>{description}</Text> : null}
+              {armed ? <Text style={[styles.label, styles.question]}>{ChatMenuCopy.confirm}</Text> : null}
+            </View>
+          );
+        })}
+      </>
+    );
+  }
   const lines: MenuRow[][] = [];
   for (let start = 0; start < tiles.length; start += columns) lines.push(tiles.slice(start, start + columns));
   return (
@@ -568,10 +611,12 @@ function MenuTilesRow({
   return (
     <View style={styles.tiles}>
       {tiles.map((tile, index) => {
-        const ownLabel = str(tile, 'label');
+        if (isTrue(tile, 'gap')) return <View key={`gap:${index}`} style={styles.tileSpacer} />;
+        const shortcut = num(tile, 'slot') !== null;
+        const ownLabel = shortcut ? t(str(tile, 'label')) : str(tile, 'label');
         const asks = confirm !== undefined && isTrue(tile, 'confirm');
         const armed = asks && confirm.isArmed(confirmKey(tile));
-        const label = armed ? CONFIRM_ARMED_LABEL : ownLabel;
+        const label = armed && !shortcut ? CONFIRM_ARMED_LABEL : ownLabel;
         const children = Array.isArray(tile.children) ? (tile.children as MenuRow[]) : null;
         const command = obj(tile.command);
         const disabled = isTrue(tile, 'disabled') || (children === null && command === null);
@@ -583,10 +628,11 @@ function MenuTilesRow({
           (glyph !== null ? <Glyph name={glyph} size={18} color={P.primary} /> : null);
         return (
           <Pressable
-            key={`${index}:${ownLabel}`}
+            key={str(tile, 'id') || `${index}:${ownLabel}`}
             accessibilityRole="menuitem"
             accessibilityState={{ disabled, checked }}
-            accessibilityLabel={label}
+            accessibilityLabel={spokenName(tile, ownLabel, armed)}
+            {...(asks ? ANSWER_TOUCH : {})}
             disabled={disabled}
             onPress={() => {
               if (children !== null) onOpen({ id: str(tile, 'id'), title: label, rows: children });
@@ -597,15 +643,15 @@ function MenuTilesRow({
             style={({ pressed }) => [
               styles.tile,
               iconsOnly ? styles.tileIconOnly : null,
-              checked ? styles.tileChecked : null,
+              checked || (armed && shortcut) ? styles.tileChecked : null,
               pressed ? styles.tilePressed : null,
               disabled ? styles.rowDisabled : null,
             ]}
           >
             {icon}
-            {iconsOnly && !armed ? null : (
-              <Text style={styles.tileLabel} numberOfLines={2}>
-                {armed ? label : str(tile, 'tileLabel') || label}
+            {iconsOnly && (!armed || shortcut) ? null : (
+              <Text style={styles.tileLabel} numberOfLines={shortcut ? undefined : 2}>
+                {shortcut ? t(str(tile, 'tileLabel')) || label : armed ? label : str(tile, 'tileLabel') || label}
               </Text>
             )}
             {badge.length > 0 ? (
@@ -688,6 +734,9 @@ const useStyles = themedStyles((P) => ({
   grid: { paddingBottom: 2 },
   // The tile's side padding too: Yoga adds padding on top of `flex: 1`, so without it a short row's tiles grew wider.
   tileSpacer: { flex: 1, minWidth: 0, paddingHorizontal: 4 },
+  tileNote: { marginHorizontal: 4, marginBottom: 6, padding: 8, borderRadius: 10, backgroundColor: P.controlPressed },
+  tileInfo: { alignSelf: 'center', width: 44, height: 44 },
+  question: { fontWeight: '700' },
   tileBadge: { position: 'absolute', top: 6, right: 6 },
   tileChecked: { borderWidth: StyleSheet.hairlineWidth, borderColor: P.menuBorder },
   tilePressed: { opacity: 0.7 },

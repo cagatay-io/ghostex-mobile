@@ -1,8 +1,34 @@
-import { expect, test } from 'bun:test';
+import { afterAll, expect, mock, test } from 'bun:test';
 import layout from '../../../session-menu/layout.generated.json';
 import { normalizeMobileSummary } from '../../../contract/mobileSummary';
 import { sessionMenuInputFromSummary, sessionMenuPlaces } from '../../../screens/sessions-screen/sidebar-menus';
-import { moreActionsRows, sessionMenuRows } from './menus';
+import { beginOpening, noteNavigation } from '../../../app/currentOpening';
+import { useTerminalStore } from '../../../terminal/sessions';
+import { splitView } from '../../../terminal/tabSplit';
+
+// Like the notice card tests, walk the components down to the native controls without a React renderer.
+const react = await import('react');
+const original = { ...react };
+afterAll(() => {
+  mock.module('react', () => original);
+});
+const rendering = {
+  ...react,
+  useRef: (current) => ({ current }),
+  useMemo: (make) => make(),
+  useCallback: (fn) => fn,
+  useState: (value) => [typeof value === 'function' ? value() : value, () => {}],
+  useEffect: () => {},
+  useLayoutEffect: (run) => run(),
+  useDebugValue: () => {},
+  useSyncExternalStore: (_, read) => read(),
+  useContext: (context) => context._currentValue,
+};
+mock.module('react', () => ({ ...rendering, default: rendering }));
+const { moreActionsRows, sessionMenuRows } = await import('./menus');
+const { MenuRowView } = await import('./MenuSheet');
+const { useTerminalTabActions } = await import('../../../screens/terminal-screen/use-terminal-tab-actions');
+const { chatActionRow } = await import('./chatProjectActions');
 
 const defaults = [
   'rename',
@@ -45,6 +71,151 @@ const more = (rows) => rows.find((row) => row.label === 'More').children;
 const grids = (rows) => rows.filter((row) => row.tiles).map((row) => labels(row.tiles));
 const all = (rows) => [...rows, ...more(rows)].flatMap((row) => row.tiles ?? row.grid ?? [row]);
 
+function inspect(element) {
+  const controls = [];
+  const words = [];
+  function visit(node) {
+    if (Array.isArray(node)) return node.forEach(visit);
+    if (typeof node === 'string' || typeof node === 'number') return void words.push(String(node));
+    if (!react.isValidElement(node)) return;
+    if (typeof node.type === 'function') return visit(node.type(node.props));
+    if (node.type === 'Pressable') controls.push(node.props);
+    visit(node.props.children);
+  }
+  visit(element);
+  return { controls, words: words.join(' ') };
+}
+
+const drawn = (row, onRun, onOpen, confirm) =>
+  inspect(react.createElement(MenuRowView, { row, onRun, onOpen, confirm }));
+
+function TerminalTabs({ visible, manual }) {
+  const { tabs, selectedSessionKey, tabSplit } = useTerminalStore.getState();
+  const view = splitView(
+    tabs.map((tab) => tab.sessionKey),
+    selectedSessionKey,
+    tabSplit,
+  );
+  const actions = useTerminalTabActions({ sideBySide: visible ? view : null, splitWide: visible, twoPanes: null });
+  if (manual) manual.current = actions.showSplitTabTerminal;
+  return null;
+}
+
+test('only a current action opening joins visible tabs on success, never a kept split or a late retry', async () => {
+  const originalState = useTerminalStore.getState();
+  const key = 'm:output';
+  const split = { right: ['m:b'], leftShown: key, rightShown: 'm:b' };
+  const draw = (visible = true, manual) => inspect(react.createElement(TerminalTabs, { visible, manual }));
+  const show = (state) =>
+    useTerminalStore.setState({
+      tabs: [
+        { sessionKey: key, state },
+        { sessionKey: 'm:b', state: 'open' },
+      ],
+      selectedSessionKey: key,
+    });
+  try {
+    for (const event of ['opened', 'kept', 'left', 'superseded', 'closed', 'list', 'manual']) {
+      show('opening');
+      useTerminalStore.setState({ tabSplit: split, sessionViewModeBySessionKey: {} });
+      beginOpening(null).opens(key, event === 'list' ? undefined : () => true);
+      draw();
+      show('failed');
+      draw();
+      expect(useTerminalStore.getState().tabSplit).toEqual(split);
+      if (event === 'closed') await useTerminalStore.getState().closeTab(key);
+      if (event === 'left' || event === 'closed') {
+        noteNavigation('m:b');
+        noteNavigation(key);
+      }
+      if (event === 'superseded') beginOpening('m:b');
+      if (event === 'manual') {
+        const manual = {};
+        draw(true, manual);
+        manual.current(key);
+        expect(useTerminalStore.getState().sessionViewModeBySessionKey[key]).toBe('terminal');
+        expect(useTerminalStore.getState().tabSplit).toBeNull();
+        continue;
+      }
+      if (event !== 'closed') show('open');
+      draw(event !== 'kept');
+      draw();
+      const current = useTerminalStore.getState();
+      if (event === 'closed') expect(current.selectedSessionKey).toBe('m:b');
+      else expect(current.tabSplit).toEqual(event === 'opened' ? null : split);
+      expect(current.sessionViewModeBySessionKey).toEqual({});
+    }
+  } finally {
+    useTerminalStore.setState(originalState, true);
+    noteNavigation();
+  }
+});
+
+test('only occupied places take focus and presses, with their original numbers on both rows and lone entries', () => {
+  const chatMenuTiles = ['retired', 'attach', 'retired2', 'sideChat', 'retired3', 'retired4', 'view', 'retired5'];
+  const rows = menu({ chatMenuTiles });
+  const calls = [];
+  const run = (action) => calls.push(action);
+  const top = drawn(rows[0], run);
+  expect(top.controls.map((button) => button.accessibilityLabel)).toEqual([
+    'Tile 2: Attach a file or folder',
+    'Tile 4: Side Chat',
+  ]);
+  expect(top.controls[1].accessibilityState.checked).toBe(true);
+  top.controls[0].onPress();
+  top.controls[1].onPress();
+  expect(calls).toEqual([
+    { type: 'composerHost', action: 'attachPath' },
+    { type: 'toggleSideChat', text: '/side question' },
+  ]);
+  const lone = drawn(
+    rows.find((row) => row.label === 'View'),
+    run,
+    (page) => calls.push(page.title),
+  );
+  expect(lone.controls[0].accessibilityLabel).toBe('Tile 7: View');
+  lone.controls[0].onPress();
+  expect(calls.at(-1)).toBe('View');
+});
+
+test('a tile keeps its status and explanation, and the info button does not switch the chat', () => {
+  const chatMenuTiles = ['terminalView', 'switchToNative', 'expand', 'view', ...defaults.slice(4)];
+  const calls = [];
+  const { controls, words } = drawn(menu({ chatMenuTiles })[0], (command) => calls.push(command));
+  expect(words).toContain('Not ready');
+  expect(words).toContain('Detailed');
+  expect(words).toContain('1 · Terminal View');
+  expect(words).toContain('4 · View');
+  const info = controls.find((button) => button.accessibilityLabel.includes('Native:'));
+  info.onPress();
+  expect(calls).toEqual([]);
+});
+
+test('a standard shortcut names its configured place even when its neighbour is gone', () => {
+  const rows = menu({ document: { ...doc, sideChat: null } });
+  expect(drawn(rows[0]).controls.map((button) => button.accessibilityLabel)).toEqual([
+    'Tile 1: Rename',
+    'Tile 2: Files & Links',
+    'Tile 4: Attach a file or folder',
+  ]);
+  expect(drawn(rows[1]).controls.at(-1).accessibilityLabel).toBe('Tile 8: Find');
+});
+
+test('a pending confirmation names Make Coordinator at its place without adding a second button', () => {
+  const armed = { isArmed: () => true, label: () => 'Are you sure?' };
+  for (const other of ['attach', 'retired']) {
+    const chatMenuTiles = ['makeCoordinator', other, ...blank.slice(2)];
+    const rows = menu({ sessionRows: sessionRows(), chatMenuTiles });
+    const row = rows.find((item) => item.tiles || item.label === 'Make Coordinator');
+    const { controls, words } = drawn(row, undefined, undefined, armed);
+    expect(controls).toHaveLength(other === 'attach' ? 2 : 1);
+    expect(controls[0].accessibilityLabel).toContain('Tile 1: Make Coordinator');
+    expect(controls[0].accessibilityLabel).toContain('Are you sure?');
+    expect(words).toContain('Are you sure?');
+    if (other === 'attach') expect(words).toContain('1 · Make Coordinator');
+  }
+});
+
 function sessionRows(fields = {}) {
   const summary = normalizeMobileSummary({
     projects: [{ projectId: 'P1', name: 'Example', workMode: true }],
@@ -84,6 +255,15 @@ test('the original two rows stay compact and Customize Menu is a separate row be
   expect(grids(pane)).toEqual([['Attach']]);
   expect(pane[pane.findIndex((row) => row.separator) - 1].label).toBe('Find');
   expect(more(pane).at(-1).label).toBe('Customize Menu');
+  for (const context of [rows, pane]) {
+    const sent = [];
+    const link = drawn(
+      more(context).find((row) => row.label === 'Customize Menu'),
+      (action) => sent.push(action),
+    );
+    link.controls[0].onPress();
+    expect(sent).toEqual([{ type: 'host', action: 'customizeMenu' }]);
+  }
 });
 
 test('each combination of gaps keeps columns or puts single choices before the line in reading order', () => {
@@ -93,8 +273,7 @@ test('each combination of gaps keeps columns or puts single choices before the l
   const chatMenuTiles = ids;
   for (let mask = 0; mask < 256; mask++) {
     const has = (bit) => (mask & (1 << bit)) !== 0;
-    const rows = menu({
-      chatMenuTiles,
+    const input = {
       document: {
         ...doc,
         sideChat: has(2) ? '/btw ' : null,
@@ -103,9 +282,24 @@ test('each combination of gaps keeps columns or puts single choices before the l
       },
       serves: (action) => !Object.hasOwn(host, action) || has(host[action]),
       available: (id) => id !== 'attach' || has(3),
-    });
+    };
+    const rows = menu({ ...input, chatMenuTiles });
     const expected = names.map((name, bit) => (has(bit) ? name : undefined));
     const pairs = [expected.slice(0, 4), expected.slice(4)];
+    // Find is unconditional in the original layout. The eighth bit only toggles Stop Reading below it.
+    const standard = menu(input);
+    const upper = pairs[0].filter(Boolean);
+    const lower = [...pairs[1].slice(0, 3).filter(Boolean), 'Find'];
+    expect(grids(standard)).toEqual([upper, lower.length > 1 ? lower : []].filter((group) => group.length));
+    expect(labels(standard).includes('Find')).toBe(lower.length === 1);
+    expect(labels(standard).includes('Stop Reading')).toBe(has(7));
+    const numbered = rows.flatMap((row) =>
+      row.tiles || row.slot ? drawn(row).controls.map((button) => button.accessibilityLabel) : [],
+    );
+    const spoken = expected.flatMap((name, index) =>
+      name ? [`Tile ${index + 1}: ${name === 'Attach' ? 'Attach a file or folder' : name}`] : [],
+    );
+    expect(numbered.sort()).toEqual(spoken.sort());
     expect(grids(rows)).toEqual(pairs.filter((part) => part.filter(Boolean).length > 1));
     const singles = pairs.flatMap((part) => (part.filter(Boolean).length === 1 ? part.filter(Boolean) : []));
     const line = rows.findIndex((row) => row.separator);
@@ -260,10 +454,14 @@ test('each function keeps its command or submenu at each of the eight positions 
     beads: 'Beads',
     projectActions: 'Actions…',
   };
-  const projectActions = {
-    label: 'Actions…',
-    children: [{ label: 'Run', command: { type: 'startProjectAction' } }],
-  };
+  const projectActions = chatActionRow(
+    { machineId: 'm', projectId: 'P1', sessionId: 'S1' },
+    normalizeMobileSummary({
+      projects: [{ projectId: 'P1', name: 'Example' }],
+      sessions: [{ sessionId: 'S1', projectId: 'P1', provider: 'zmx', kind: 'agent', globalRef: 'S1' }],
+      quickActionsByProject: { P1: [{ name: 'Run', commandId: 'build', actionType: 'terminal' }] },
+    }),
+  );
   for (const [id, name] of Object.entries(functions)) {
     const fields = {
       coordinator: { coordinatorRole: 'coordinator' },
@@ -294,6 +492,24 @@ test('each function keeps its command or submenu at each of the eight positions 
         expect(row.confirm).toBe(original.confirm);
         expect(row.disabled).toBe(original.disabled);
         expect(labels(all(rows)).filter((title) => title === name)).toHaveLength(1);
+        const calls = [];
+        const confirm = { isArmed: () => false, press: (_, perform) => calls.push(perform) };
+        const rendered = drawn(
+          chatMenuTiles === alone ? row : rows[position >> 2],
+          (action) => calls.push(action),
+          (page) => calls.push(page.rows),
+          confirm,
+        );
+        const control = rendered.controls.find((item) => item.accessibilityLabel.startsWith(`Tile ${position + 1}:`));
+        expect(control.accessibilityRole).toBe('menuitem');
+        expect(control.disabled).toBe(id === 'markThreadDone');
+        if (control.disabled) continue;
+        control.onPress();
+        if (id === 'makeCoordinator') {
+          expect(calls).toHaveLength(1);
+          calls.shift()();
+        }
+        expect(calls).toEqual([original.children ?? original.command]);
       }
     }
   }
