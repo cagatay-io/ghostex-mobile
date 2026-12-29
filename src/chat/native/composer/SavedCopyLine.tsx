@@ -53,18 +53,21 @@ export function SavedCopyLine({
           accessibilityRole="text"
           accessibilityLiveRegion="polite"
         >
-          {notice.stage === 'updating' ? (
-            <ActivityIndicator size="small" color={P.muted} style={styles.spinner} />
-          ) : null}
-          <Text style={styles.title} numberOfLines={1} maxFontSizeMultiplier={MAX_TEXT_GROWTH}>
-            {notice.title}
-          </Text>
+          <View pointerEvents="none" style={styles.words}>
+            {notice.stage === 'updating' ? (
+              <ActivityIndicator size="small" color={P.muted} style={styles.spinner} />
+            ) : null}
+            <Text style={styles.title} numberOfLines={1} maxFontSizeMultiplier={MAX_TEXT_GROWTH}>
+              {notice.title}
+            </Text>
+          </View>
           {notice.action ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={notice.action}
               onPress={() => dispatch({ type: 'retry' })}
-              hitSlop={{ top: 12, bottom: 12, left: 8, right: 6 }}
+              // The box under the line, drawn later, takes the taps on its lower end.
+              hitSlop={{ top: 18, bottom: 12, left: 8, right: 6 }}
               style={({ pressed }) => [styles.button, pressed ? styles.pressed : null]}
             >
               <Text style={styles.buttonText} maxFontSizeMultiplier={MAX_TEXT_GROWTH}>{notice.action}</Text>
@@ -94,6 +97,7 @@ const useStyles = themedStyles((P) => ({
     borderRadius: 8,
     backgroundColor: P.background,
   },
+  words: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   spinner: { transform: [{ scale: 0.7 }] },
   title: { color: P.muted, fontSize: 12, lineHeight: MIN_HEIGHT, flexShrink: 1 },
   button: {
