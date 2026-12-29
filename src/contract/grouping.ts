@@ -825,15 +825,21 @@ export function workingCrews(summary: Pick<GhostexMobileSummary, 'sessions' | 'p
 
 /**
  * `summary` as the lists draw it: a coordinator's finished turn (blue) waits while a worker under it works, on its row
- * and in every count, and shows once none works. A turn that stopped to ask something keeps its mark. Alerts and
- * marking a turn as seen read the computer's own summary instead.
+ * and in every count, and shows once none works. A turn that stopped to ask something keeps its mark, unless a question or
+ * an approval draws its own dot, which the blue would only stand behind. Alerts and marking a turn as seen read the
+ * computer's own summary instead.
  *
  * CDXC:Coordinators 2026-12-28 SEE-ALSO: the user's decision on gx-core `SessionView::counted_tile_status` in
  * packages/gx-core/src/sidebar_view/view.rs ("ALWAYS no blue on coordinator except as i said above").
  */
 export function holdFinishedTurns(summary: GhostexMobileSummary): GhostexMobileSummary {
+  const drawsItsOwnDot = (session: GhostexSession): boolean =>
+    session.awaitingApproval ||
+    hasQuestion(session.pendingQuestionCount, summary.capabilities.awaitingAnswer && session.awaitingAnswer);
   const waits = (session: GhostexSession): boolean =>
-    session.activity === 'attention' && session.attentionKind !== 'needsInput' && !session.programStatusFailed;
+    session.activity === 'attention' &&
+    (session.attentionKind !== 'needsInput' || drawsItsOwnDot(session)) &&
+    !session.programStatusFailed;
   if (!summary.sessions.some(waits)) return summary;
   const crews = workingCrews(summary);
   if (crews.size === 0) return summary;
