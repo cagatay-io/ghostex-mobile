@@ -72,6 +72,7 @@ import { RelayedAsk, RelayedAskEnd } from './RelayedApprovalCard';
 import { UndoNotice } from '../../../components/common/UndoNotice';
 import { reopenReply, useQuestionReplyOwner } from '../transcript/QuestionReply';
 import { SecretPing, secretOfRow } from './SecretRequestCard';
+import { shortAge } from './questionAge';
 
 type Dispatch = (action: never) => void;
 
@@ -295,7 +296,7 @@ function CatchUpBody({
               title={str(item, 'title')}
               meta={(phase === 'status'
                 ? [str(item, 'from'), str(item, 'place'), str(item, 'sent')]
-                : [str(item, 'from'), str(obj(item?.row), 'age')]
+                : [str(item, 'from'), shortAge(str(obj(item?.row), 'age'))]
               )
                 .filter((part) => part.length > 0)
                 .join(' · ')}
@@ -673,7 +674,7 @@ function AskCard({ ask, chat, dispatch }: { ask: JsonRecord; chat: RustChat; dis
   }
   return (
     <View style={styles.askCard}>
-      <CardTop row={row} from={str(ask, 'from')} age={str(row, 'age')} />
+      <CardTop row={row} from={str(ask, 'from')} age={shortAge(str(row, 'age'))} />
       {approval !== null ? (
         <ApprovalSpansText display={approval.titleDisplay} fallback={title} style={styles.askTitle} />
       ) : (
@@ -854,7 +855,7 @@ function End({ end }: { end: JsonRecord | null }) {
               <Text style={styles.keptTitle} numberOfLines={1}>
                 {str(row, 'title')}
               </Text>
-              <Text style={styles.muted}>{str(row, 'age')}</Text>
+              <Text style={styles.muted}>{shortAge(str(row, 'age'))}</Text>
             </View>
           ))}
         </View>

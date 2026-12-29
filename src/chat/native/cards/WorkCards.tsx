@@ -153,6 +153,7 @@ import { useChatViewSize } from '../chatPlacement';
 import { ComputerLine, ComputerMark, ComputerRow, computerLineWidth, computerRowOf } from './ComputerRow';
 import { IdleLine, WorkingLine } from './WorkingCard';
 import { VISUAL as WORKING_VISUAL } from './WorkingStrip';
+import { shortAge } from './questionAge';
 import {
   SINGLE_LINE_CARD,
   SINGLE_LINE_HEADER_HEIGHT,
@@ -2067,7 +2068,7 @@ function DockRow({
   // The opened sheet keeps its full-width title. In the list, chips go below
   // the title so neither a source count nor an answer can displace it.
   // A snoozed row with buttons says when it is back beside them instead (`snoozedAge`).
-  const age = snoozedAge.length > 0 && answerButtons !== null && !autopilotButtons ? '' : str(row, 'age');
+  const age = snoozedAge.length > 0 && answerButtons !== null && !autopilotButtons ? '' : shortAge(str(row, 'age'));
   const titleLine = (
     <Pressable
       accessibilityRole={tapRow || showMenu ? 'button' : 'text'}
@@ -2332,7 +2333,7 @@ function DockRow({
                 <Text style={[styles.subRowText, { color: P.cardMuted }]} numberOfLines={1}>
                   {label}
                 </Text>
-                {str(dupe, 'age').length > 0 ? <Text style={styles.foldTime}>{str(dupe, 'age')}</Text> : null}
+                {str(dupe, 'age').length > 0 ? <Text style={styles.foldTime}>{shortAge(str(dupe, 'age'))}</Text> : null}
               </Pressable>
             );
           })}
@@ -2871,7 +2872,7 @@ function WorkCard({ card, dispatch }: { card: JsonRecord; dispatch: Dispatch }) 
   const styles = useStyles();
   const P = useTranscriptTheme();
   const status = str(card, 'statusLabel');
-  const right = [status, str(card, 'age')].filter((part) => part.length > 0).join(' · ');
+  const right = [status, shortAge(str(card, 'age'))].filter((part) => part.length > 0).join(' · ');
   const line = str(card, 'line');
   const chips = arr(card.chips)
     .map(obj)
@@ -3081,7 +3082,7 @@ function WorkMovingRow({ card, dispatch }: { card: JsonRecord; dispatch: Dispatc
                       <Text numberOfLines={1} style={styles.whoText}>
                         {who ? str(who, 'label') : ''}
                       </Text>
-                      <Text style={styles.foldTime}>{str(row, 'age')}</Text>
+                      <Text style={styles.foldTime}>{shortAge(str(row, 'age'))}</Text>
                     </View>
                     {line.length > 0 ? <Text style={styles.movingRowLine}>{line}</Text> : null}
                   </View>
