@@ -148,6 +148,8 @@ const DEFINE_FIND = String.raw`(() => {
   // Scrolls each scroller around the match, and the page last, only as far as it is out of view there.
   const bring = (hit) => {
     const root = document.scrollingElement || document.documentElement;
+    // The page's own bar floats at the bottom.
+    const bar = parseFloat(getComputedStyle(root).getPropertyValue('--gx-bar-bottom')) || 0;
     const settle = (scroller, view, above, below) => {
       const r = boxOf(hit);
       const out = r.top < view.top + above || r.bottom > view.bottom - below;
@@ -163,7 +165,7 @@ const DEFINE_FIND = String.raw`(() => {
         const scrolls = /auto|scroll/.test(look.overflowX + look.overflowY) && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1);
         if (scrolls) {
           const box = el.getBoundingClientRect(), view = seen();
-          const top = Math.max(box.top, view.top), bottom = Math.min(box.bottom, view.bottom);
+          const top = Math.max(box.top, view.top), bottom = Math.min(box.bottom, view.bottom - bar);
           settle(el, bottom - top > 40 ? { top, bottom, left: box.left, right: box.right } : box, 4, 4);
         }
         if (look.position === 'fixed') return true;
@@ -171,9 +173,7 @@ const DEFINE_FIND = String.raw`(() => {
       return false;
     };
     if (inner()) return;
-    // The page's own bar floats at the bottom.
     const view = seen(), high = view.bottom - view.top;
-    const bar = parseFloat(getComputedStyle(root).getPropertyValue('--gx-bar-bottom')) || 0;
     settle(root, view, high * 0.12, Math.max(high * 0.3, bar + 8));
     inner();
   };
@@ -219,7 +219,9 @@ const DEFINE_FIND = String.raw`(() => {
   });
   // The keyboard came up: the match stays above it.
   const resized = () => {
-    const now = tallness(), smaller = now < tall - 1;
+    const now = tallness(), smaller = now < tall;
+    // Less than any keyboard: rounding.
+    if (Math.abs(now - tall) < 20) return moved();
     tall = now;
     if (smaller && here >= 0) bring(hits[here]);
     moved();
