@@ -156,6 +156,15 @@ function ChatRow(props: ChatRowProps) {
   const away = useAway(machineId);
   const awayOpacity = useAwayOpacity(away);
   const awayValue = useAwayValue(machineId, away);
+  const elsewhere = props.elsewhere ?? null;
+  const spokenValue =
+    elsewhere === null
+      ? awayValue
+      : {
+          text: [`${GHOSTEX_AI_STATUS_WORDS[elsewhere]} on another computer`, awayValue?.text]
+            .filter(Boolean)
+            .join(', '),
+        };
   const opacity = useMemo(() => Animated.multiply(flash, awayOpacity), [flash, awayOpacity]);
   const shake = useRenameShake(session);
   const showAge = useSettingsStore((state) => state.settings.sessionsShowLastActive);
@@ -248,7 +257,6 @@ function ChatRow(props: ChatRowProps) {
     setSheet(false);
   };
 
-  const elsewhere = props.elsewhere ?? null;
   const status =
     elsewhere !== null ? (
       <GhostexAiDot status={elsewhere} size={ds(STATUS_DOT_SIZE)} />
@@ -344,14 +352,9 @@ function ChatRow(props: ChatRowProps) {
         ref={rowRef}
         accessibilityRole="button"
         // On Android a value alone would take the place of the words in the row.
-        accessibilityLabel={
-          elsewhere !== null
-            ? `${shownName}, ${GHOSTEX_AI_STATUS_WORDS[elsewhere]} on another computer`
-            : awayValue === undefined
-              ? undefined
-              : shownName
-        }
-        accessibilityValue={awayValue}
+        // And there an empty label leaves the old words standing; only the value going away clears them.
+        accessibilityLabel={spokenValue === undefined ? undefined : shownName}
+        accessibilityValue={spokenValue}
         onPress={() => actions.open(item)}
         onLongPress={openMenu}
         style={({ pressed }) => [
