@@ -161,7 +161,7 @@ import { expandedGroupBackground, inkWash, sidebarInk } from '../components/sess
 import SessionSearchSheet, { type ProjectHistoryScope } from '../components/sessions/SessionSearchSheet';
 import { useProjectList, type ProjectListActions } from '../components/sessions/ProjectList';
 import { useLongPressHint } from '../components/sessions/longPressHint';
-import SpacesTitle, { ChatsLine } from '../components/sessions/SpacesTitle';
+import SpacesTitle from '../components/sessions/SpacesTitle';
 import { useGbots } from './sessions-screen/use-gbots';
 import { useSearchTargets } from './sessions-screen/use-search-targets';
 import { gbotsOnIn, gbotsSpace, openedByChief, type GbotChatItem } from '../contract/gbots';
@@ -2196,7 +2196,6 @@ export default function SessionsScreen({ navigation }: Props) {
     autopilotStatus === null
       ? undefined
       : { shown: autopilotOn, counts: autopilotStatus, onPress: () => showAutopilot(!autopilotOn) };
-  const computersRead = machines.filter((entry) => inventoriesByMachineId[entry.id]?.summary != null).length;
   const projectsInSpace = (spaceId: string): string => {
     const names = new Map((listSummary?.projects ?? []).filter((project) => project.isHome !== true).map((project) => [project.projectId, project.name]));
     const members = Object.values(machineSpaces.spaces).find((space) => space.spaceId === spaceId)?.memberProjectIds ?? [];
@@ -2235,7 +2234,7 @@ export default function SessionsScreen({ navigation }: Props) {
             projectsIn={projectsInSpace}
             autopilot={autopilotTile}
             workspace={workspaceTile}
-            line={noticeLine ?? <ChatsLine blocks={visibleEntries.blocks} named={computersRead > 1} />}
+            line={noticeLine}
             onMenu={openMachineMenu}
             buttons={headerButtons}
           />
