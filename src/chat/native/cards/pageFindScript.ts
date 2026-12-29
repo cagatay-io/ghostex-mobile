@@ -13,7 +13,23 @@ const DEFINE_FIND = String.raw`(() => {
   const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'TEXTAREA', 'INPUT', 'SELECT', 'IFRAME', 'OBJECT', 'AUDIO', 'VIDEO', 'CANVAS']);
   const ALL = 'gx-find', HERE = 'gx-find-here';
   const drawn = !!(window.CSS && CSS.highlights && window.Highlight && document.adoptedStyleSheets);
-  let query = '', needle = '', hits = [], here = -1, open = false, stale = false, timer = 0, tall = innerHeight, sheet = null, layer = null, frame = 0;
+  // An iPhone draws no highlight in a button, such as a question's choice: those get the layer's box.
+  const iphone = !!(window.CSS && CSS.supports && CSS.supports('-webkit-touch-callout', 'none'));
+  const boxed = (hit) => !drawn || (iphone && !!hit.startContainer.parentElement?.closest('button'));
+  let covers = false;
+  let query = '', needle = '', hits = [], here = -1, open = false, stale = false, timer = 0, tall = 0, sheet = null, layer = null, frame = 0;
+
+  // The part of the page that shows, as places in the page are measured. An iPhone's keyboard covers the page without
+  // making the window smaller, and there places count from the top of what shows, whatever its offset says.
+  const seen = () => {
+    const v = window.visualViewport, wide = document.documentElement.clientWidth;
+    if (!v) return { top: 0, left: 0, bottom: innerHeight, right: wide };
+    const top = Math.abs(v.pageTop - scrollY - v.offsetTop) < 1 ? v.offsetTop : 0;
+    const left = Math.abs(v.pageLeft - scrollX - v.offsetLeft) < 1 ? v.offsetLeft : 0;
+    return { top, left, bottom: top + v.height, right: left + Math.min(v.width, wide) };
+  };
+  // Its height as if the page were not zoomed: a pinch is no keyboard.
+  const tallness = () => (window.visualViewport ? visualViewport.height * visualViewport.scale : innerHeight);
 
   // As it is compared: no capitals, no accents, straight quotes.
   const folded = (ch) => {
@@ -75,7 +91,10 @@ const DEFINE_FIND = String.raw`(() => {
   };
 
   const paint = () => {
-    if (!drawn) return cover();
+    covers = hits.some(boxed);
+    if (covers) cover();
+    else if (layer) layer.host.remove();
+    if (!drawn) return;
     if (!sheet) {
       sheet = new CSSStyleSheet();
       sheet.replaceSync('::highlight(' + ALL + '){background-color:#ffe169;color:#1a1a1a}::highlight(' + HERE + '){background-color:#ff9632;color:#000}');
@@ -91,24 +110,28 @@ const DEFINE_FIND = String.raw`(() => {
     if (!layer) {
       const host = document.createElement('div');
       host.setAttribute('aria-hidden', 'true');
-      host.style.cssText = 'position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:2147483647';
+      // It hangs on the page, not on the window: an iPhone moves the window a moment after a scroll, unannounced.
+      host.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:2147483647';
       layer = { host, root: host.attachShadow({ mode: 'closed' }) };
     }
     if (!layer.host.isConnected) document.documentElement.appendChild(layer.host);
-    const boxes = [];
+    const boxes = [], low = Math.max(innerHeight, seen().bottom), wide = document.documentElement.clientWidth;
+    const from = layer.host.getBoundingClientRect();
     hits.forEach((hit, index) => {
+      if (!boxed(hit)) return;
       for (const r of hit.getClientRects()) {
-        if (r.bottom < 0 || r.top > innerHeight || !r.width) continue;
+        // Nothing beside the page either, or it would grow wider.
+        if (r.bottom < 0 || r.top > low || !r.width || r.left < 0 || r.right > wide) continue;
         const box = document.createElement('i');
-        box.style.cssText = 'position:absolute;border-radius:2px;left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px;background:' + (index === here ? 'rgba(255,130,20,.6)' : 'rgba(255,214,0,.38)');
+        box.style.cssText = 'position:absolute;border-radius:2px;left:' + (r.left - from.left) + 'px;top:' + (r.top - from.top) + 'px;width:' + r.width + 'px;height:' + r.height + 'px;background:' + (index === here ? 'rgba(255,130,20,.6)' : 'rgba(255,214,0,.38)');
         boxes.push(box);
       }
     });
     layer.root.replaceChildren(...boxes);
   };
   const moved = () => {
-    if (drawn || !open || frame) return;
-    frame = requestAnimationFrame(() => { frame = 0; if (open) cover(); });
+    if (!covers || !open || frame) return;
+    frame = requestAnimationFrame(() => { frame = 0; if (open && covers) cover(); });
   };
 
   const parentOf = (el) => el.parentElement || (el.getRootNode().host || null);
@@ -138,20 +161,36 @@ const DEFINE_FIND = String.raw`(() => {
   // Scrolls each scroller around the match, and the page last, only as far as it is out of view there.
   const bring = (hit) => {
     const root = document.scrollingElement || document.documentElement;
+    // The page's own bar floats at the bottom.
+    const bar = parseFloat(getComputedStyle(root).getPropertyValue('--gx-bar-bottom')) || 0;
     const settle = (scroller, view, above, below) => {
       const r = boxOf(hit);
-      const top = r.top < view.top + above || r.bottom > view.bottom - below ? (r.top + r.bottom - view.top - view.bottom) / 2 : 0;
+      const out = r.top < view.top + above || r.bottom > view.bottom - below;
+      // In a very low part the match stands at its top, never cut off there.
+      const top = out ? Math.min((r.top + r.bottom - view.top - view.bottom) / 2, r.top - view.top - 8) : 0;
       const left = r.left < view.left + 8 || r.right > view.right - 8 ? (r.left + r.right - view.left - view.right) / 2 : 0;
       if (top || left) scroller.scrollTo({ top: scroller.scrollTop + top, left: scroller.scrollLeft + left, behavior: 'instant' });
     };
-    for (let el = hit.startContainer.parentElement; el && el !== root && el !== document.body; el = parentOf(el)) {
-      const look = getComputedStyle(el);
-      const scrolls = /auto|scroll/.test(look.overflowX + look.overflowY) && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1);
-      if (scrolls) settle(el, el.getBoundingClientRect(), 4, 4);
-      if (look.position === 'fixed') return;
-    }
-    // The page's own bar floats at the bottom.
-    settle(root, { top: 0, left: 0, bottom: innerHeight, right: root.clientWidth }, innerHeight * 0.12, innerHeight * 0.3);
+    // Of a scroller only what shows counts: its lower part can be behind the keyboard. True where a fixed part ends it.
+    const inner = () => {
+      for (let el = hit.startContainer.parentElement; el && el !== root && el !== document.body; el = parentOf(el)) {
+        const look = getComputedStyle(el);
+        const scrolls = /auto|scroll/.test(look.overflowX + look.overflowY) && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1);
+        if (scrolls) {
+          const box = el.getBoundingClientRect(), view = seen();
+          const top = Math.max(box.top, view.top), bottom = Math.min(box.bottom, view.bottom - bar);
+          settle(el, bottom - top > 40 ? { top, bottom, left: box.left, right: box.right } : box, 4, 4);
+        }
+        if (look.position === 'fixed') return true;
+      }
+      return false;
+    };
+    if (inner()) return;
+    const view = seen(), high = view.bottom - view.top;
+    // Where little shows, a phone with its keyboard up, the box for changes can cover the lower half.
+    const under = Math.max(high * 0.3, bar + 8, Math.min(high * 0.5, 170));
+    settle(root, { ...view, bottom: view.bottom - under }, high * 0.12, 0);
+    inner();
   };
   const tell = () => {
     try { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'found', query, count: hits.length, at: here + 1 })); } catch (_) {}
@@ -195,8 +234,10 @@ const DEFINE_FIND = String.raw`(() => {
   });
   // The keyboard came up: the match stays above it.
   const resized = () => {
-    const smaller = innerHeight < tall;
-    tall = innerHeight;
+    const now = tallness(), smaller = now < tall;
+    // Less than any keyboard: rounding.
+    if (Math.abs(now - tall) < 20) return moved();
+    tall = now;
     if (smaller && here >= 0) bring(hits[here]);
     moved();
   };
@@ -206,10 +247,14 @@ const DEFINE_FIND = String.raw`(() => {
       const wanted = words.trim().split(/\s+/).join(' ');
       if (!open) {
         open = true;
-        tall = innerHeight;
+        tall = tallness();
         changes.observe(document.documentElement, { childList: true, characterData: true, subtree: true });
         addEventListener('resize', resized);
-        if (!drawn) document.addEventListener('scroll', moved, { capture: true, passive: true });
+        if (window.visualViewport) visualViewport.addEventListener('resize', resized);
+        document.addEventListener('scroll', moved, { capture: true, passive: true });
+        // A press on a tab changes what shows without a scroll.
+        document.addEventListener('click', moved);
+        if (window.visualViewport) visualViewport.addEventListener('scroll', moved);
       }
       const from = here < 0 ? null : hits[here];
       query = words;
@@ -228,7 +273,12 @@ const DEFINE_FIND = String.raw`(() => {
       timer = 0;
       changes.disconnect();
       removeEventListener('resize', resized);
+      if (window.visualViewport) {
+        visualViewport.removeEventListener('resize', resized);
+        visualViewport.removeEventListener('scroll', moved);
+      }
       document.removeEventListener('scroll', moved, { capture: true });
+      document.removeEventListener('click', moved);
       query = needle = '';
       hits = [];
       here = -1;
