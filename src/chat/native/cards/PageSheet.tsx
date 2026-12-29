@@ -1269,9 +1269,10 @@ export function PageSheet({
     </View>
   );
   const findBar = finding ? <PageFindBar find={find} /> : null;
-  // With the find bar the page ends above the keyboard on both systems, so no match is behind it. On iOS the box
-  // lifts itself (`useKeyboardInset`) and the page above it with it, so only one of the two makes room there.
-  const avoidsKeyboard = Platform.OS === 'android' ? finding || changeBox !== null : finding && changeBox === null;
+  // On Android the page ends above the keyboard, so no match is behind it. On iOS it keeps its height: the web view
+  // tells the page about the keyboard, the page lifts its bar itself and `pageFindScript.ts` keeps to what shows. Room
+  // made here as well would count the keyboard twice, and the page's bar would stand in the middle of the page.
+  const avoidsKeyboard = Platform.OS === 'android' && (finding || changeBox !== null);
   const changeBoxUnder = changeBox !== null ? (
       <PageChangeBox
         key={changeBox.pageId}
@@ -1319,7 +1320,7 @@ export function PageSheet({
       style={[
         styles.sheet,
         safe.page,
-        (changeBox !== null || (finding && keyboardTop !== null)) && { paddingBottom: 0 },
+        (changeBox !== null || (avoidsKeyboard && keyboardTop !== null)) && { paddingBottom: 0 },
       ]}
       onLayout={(event) => {
         const { width, height } = event.nativeEvent.layout;

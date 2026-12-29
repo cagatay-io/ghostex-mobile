@@ -13,7 +13,16 @@ const DEFINE_FIND = String.raw`(() => {
   const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'TEXTAREA', 'INPUT', 'SELECT', 'IFRAME', 'OBJECT', 'AUDIO', 'VIDEO', 'CANVAS']);
   const ALL = 'gx-find', HERE = 'gx-find-here';
   const drawn = !!(window.CSS && CSS.highlights && window.Highlight && document.adoptedStyleSheets);
-  let query = '', needle = '', hits = [], here = -1, open = false, stale = false, timer = 0, tall = innerHeight, sheet = null, layer = null, frame = 0;
+  let query = '', needle = '', hits = [], here = -1, open = false, stale = false, timer = 0, tall = 0, sheet = null, layer = null, frame = 0;
+
+  // The part of the page that shows. An iPhone's keyboard covers the page without making the window smaller.
+  const seen = () => {
+    const v = window.visualViewport, root = document.documentElement;
+    return v
+      ? { top: v.offsetTop, left: v.offsetLeft, bottom: v.offsetTop + v.height, right: v.offsetLeft + Math.min(v.width, root.clientWidth) }
+      : { top: 0, left: 0, bottom: innerHeight, right: root.clientWidth };
+  };
+  const tallness = () => { const view = seen(); return view.bottom - view.top; };
 
   // As it is compared: no capitals, no accents, straight quotes.
   const folded = (ch) => {
@@ -151,7 +160,8 @@ const DEFINE_FIND = String.raw`(() => {
       if (look.position === 'fixed') return;
     }
     // The page's own bar floats at the bottom.
-    settle(root, { top: 0, left: 0, bottom: innerHeight, right: root.clientWidth }, innerHeight * 0.12, innerHeight * 0.3);
+    const view = seen(), high = view.bottom - view.top;
+    settle(root, view, high * 0.12, high * 0.3);
   };
   const tell = () => {
     try { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'found', query, count: hits.length, at: here + 1 })); } catch (_) {}
@@ -195,8 +205,8 @@ const DEFINE_FIND = String.raw`(() => {
   });
   // The keyboard came up: the match stays above it.
   const resized = () => {
-    const smaller = innerHeight < tall;
-    tall = innerHeight;
+    const now = tallness(), smaller = now < tall;
+    tall = now;
     if (smaller && here >= 0) bring(hits[here]);
     moved();
   };
@@ -206,9 +216,10 @@ const DEFINE_FIND = String.raw`(() => {
       const wanted = words.trim().split(/\s+/).join(' ');
       if (!open) {
         open = true;
-        tall = innerHeight;
+        tall = tallness();
         changes.observe(document.documentElement, { childList: true, characterData: true, subtree: true });
         addEventListener('resize', resized);
+        if (window.visualViewport) visualViewport.addEventListener('resize', resized);
         if (!drawn) document.addEventListener('scroll', moved, { capture: true, passive: true });
       }
       const from = here < 0 ? null : hits[here];
@@ -228,6 +239,7 @@ const DEFINE_FIND = String.raw`(() => {
       timer = 0;
       changes.disconnect();
       removeEventListener('resize', resized);
+      if (window.visualViewport) visualViewport.removeEventListener('resize', resized);
       document.removeEventListener('scroll', moved, { capture: true });
       query = needle = '';
       hits = [];
