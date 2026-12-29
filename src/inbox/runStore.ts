@@ -164,7 +164,8 @@ function undoAwayFromRun(last: Held): void {
   if (!openInInboxRun(on, 'reply')) return;
   write = { on, with: 'reply', words: reply };
   const { navigateWhenReady, navigationRef } = require('../app/deepLinks') as typeof DeepLinksModule;
-  navigateWhenReady(() => navigationRef.navigate('InboxCatchUp'));
+  // Back to the one under the chat: a second one on top leaves the words to that one.
+  navigateWhenReady(() => navigationRef.navigate('InboxCatchUp', undefined, { pop: true }));
 }
 
 /** Catch up is over or was left: the last answer's Undo goes on in a notice. */
