@@ -9,7 +9,7 @@
  */
 
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -115,6 +115,9 @@ export default function LivePagesScreen(_: Props) {
   const { project, answered, starred, video } = narrowed;
   const filter = useMemo(() => ({ query, project, answered, starred, video }), [query, project, answered, starred, video]);
   const found = useLivePages(machines, filter);
+  const list = useRef<FlatList<Line>>(null);
+  // Other words or filters: their list starts at its top.
+  useEffect(() => list.current?.scrollToOffset({ offset: 0, animated: false }), [filter]);
   const [sheet, setSheet] = useState<'project' | 'answered' | 'starred' | null>(null);
   const [width, setWidth] = useState(0);
   const columns = Math.max(1, Math.floor((width - 24 + GAP) / (NARROWEST_CARD + GAP)));
@@ -278,6 +281,7 @@ export default function LivePagesScreen(_: Props) {
         </ScrollView>
       </View>
       <FlatList
+        ref={list}
         style={[styles.list, listEdges.scroll]}
         contentContainerStyle={[styles.listContent, listEdges.content]}
         onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
