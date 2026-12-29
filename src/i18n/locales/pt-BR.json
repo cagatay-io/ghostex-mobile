@@ -5183,5 +5183,6 @@
   "Shape and how many": "Formato e quantidade",
   "Tall": "Vertical",
   "Wide": "Largo",
-  "{made} of {count} were made.": "{made} de {count} foram criadas."
+  "{made} of {count} were made.": "{made} de {count} foram criadas.",
+  "This goes past today's limit of {limit}.": "Isso ultrapassa o limite de hoje de {limit}."
 }

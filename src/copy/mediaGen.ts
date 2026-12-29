@@ -60,6 +60,8 @@ export const MediaGenCopy = localized({
   inYourPlan: 'In your plan',
   paidEachTime: 'Paid each time',
   priceUnknown: 'Price unknown',
+  passesToday: (limit: string) =>
+    t("This goes past today's limit of {limit}.").replace('{limit}', () => limit),
   ifItFails: 'If it fails',
   noSecond: 'No second model',
   secondNotSaved: "Couldn't change the second model",
