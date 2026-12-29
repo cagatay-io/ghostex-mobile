@@ -393,6 +393,7 @@ export default function MediaGenScreen({ navigation, route }: Props) {
         making={making}
         thumbs={thumbs}
         loading={loading}
+        readFile={readFile}
         onNeedThumb={needThumb}
         onOpen={setSelectedItem}
         onRefresh={() => void loadAll()}

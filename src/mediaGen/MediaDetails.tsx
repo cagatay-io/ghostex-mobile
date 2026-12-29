@@ -21,11 +21,10 @@ import { dialogDangerLabel } from '../components/common/dialog/DialogParts';
 import { SoundPlayer } from '../components/sound/SoundPlayer';
 import type { SoundSource } from '../components/sound/soundStage';
 import { MediaGenCopy } from '../copy/mediaGen';
-import { DownloadButton, type FileDownload } from '../components/common/DownloadButton';
-import { baseName } from '../docs/paths';
-import { savePhoneFile } from '../files/savePhoneFile';
+import { DownloadButton } from '../components/common/DownloadButton';
 import { useAppearance, type Appearance } from '../theme/useAppearance';
 import type { MediaGenerationItem, MediaPicture } from './api';
+import { mediaDownload } from './download';
 import { mediaHasPicture } from './MediaGallery';
 import { mediaSoundLook } from './soundLook';
 import { soundTypeName } from './SoundSheet';
@@ -97,12 +96,7 @@ export default function MediaDetails({
   };
 
   const hasPicture = item !== null && mediaHasPicture(item);
-  const download = useMemo<FileDownload | null>(() => {
-    if (item === null || item.status !== 'completed' || !item.filePath) return null;
-    const key = `media-gen\n${item.id}`;
-    const name = item.fileName || baseName(item.filePath);
-    return { key, name, start: () => void savePhoneFile(key, name, () => readFile(item)) };
-  }, [item, readFile]);
+  const download = useMemo(() => mediaDownload(item, readFile), [item, readFile]);
   const sound = useMemo<SoundSource | null>(
     () =>
       item === null || item.kind !== 'audio' || item.status !== 'completed'
