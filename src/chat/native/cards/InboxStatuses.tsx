@@ -152,6 +152,8 @@ export function StatusesSection({
   onShow,
   scope = null,
   part,
+  openRow,
+  onOpenRow,
   onQueued,
   onOpened,
   catchUp = null,
@@ -164,6 +166,9 @@ export function StatusesSection({
   scope?: ReplyDraftScope | null;
   /** Only the header or only its rows, for the Inbox's sticky headers (WorkCards.tsx). */
   part?: 'header' | 'body';
+  /** The row open in place, one in the whole Inbox, and its change. */
+  openRow: string | null;
+  onOpenRow: (key: string | null) => void;
   /** Queue it was tapped on a row: the list keeps its height (SuggestionQueue.tsx). */
   onQueued?: () => void;
   /** A row opened in place: the list brings all of it into view (`revealInDock`). */
@@ -177,8 +182,6 @@ export function StatusesSection({
   const styles = useStyles();
   const owner = useQuestionReplyOwner();
   const [menuRow, setMenuRow] = useState<JsonRecord | null>(null);
-  /** The row open in place, one at a time. */
-  const [openRow, setOpenRow] = useState<string | null>(null);
   // The ⋯'s rows as they were when it opened: a row that arrives meanwhile is not in them.
   const [menu, setMenu] = useState<WorkMenuRow[] | null>(null);
   const afterMenuDismiss = useRef<(() => void) | null>(null);
@@ -307,7 +310,7 @@ export function StatusesSection({
                 dispatch={dispatch}
                 onToggle={() => {
                   animateNextFold();
-                  setOpenRow(openRow === key ? null : key);
+                  onOpenRow(openRow === key ? null : key);
                 }}
                 onOpened={onOpened}
                 onShow={() => onShow(key)}
@@ -316,7 +319,7 @@ export function StatusesSection({
                   animateNextFold();
                   onQueued?.();
                   // The next one opens in its place, as in the dock's sheet.
-                  setOpenRow(nextSuggestion(rows, key));
+                  onOpenRow(nextSuggestion(rows, key));
                   dispatch(command as never);
                 }}
               />
@@ -396,7 +399,7 @@ function plainLead(markdown: string): string {
  * CDXC:Inbox 2026-12-29 DECISION:
  * User, of a suggestion's row with its word, its time in the middle and two buttons over three lines: "I don't like the
  * layout of this one ... It's a very bad layout". Of four one-line layouts they picked "Only the title": a row looks
- * like a Ping's, no buttons until a tap opens it in place, one row at a time. The word (Bug, Risk) and the thread's name
+ * like a Ping's, no buttons until a tap opens it in place, one row open at a time. The word (Bug, Risk) and the thread's name
  * are left to the open row and the card. Supersedes, for the phone's Inbox above the chat box, the 2026-12-26 Queue it
  * and Dismiss on every row, the 2026-12-21 check under a Finished row's age, and opening a page or card with the first tap.
  * SEE-ALSO: packages/gx-chat-core/src/extras/inbox_review.rs in the main repo (what waits in Review, and its buttons).

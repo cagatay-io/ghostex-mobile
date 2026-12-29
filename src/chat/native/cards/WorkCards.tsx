@@ -407,6 +407,8 @@ export function WorkDock({
   const dispatch = chat.dispatch;
   // The row whose ask is shown in its sheet (`DockRow` with `onClose`), by key.
   const [sheetKey, setSheetKey] = useState<string | null>(null);
+  // The Review, Suggestions or Finished row open in place (InboxStatuses.tsx).
+  const [openRow, setOpenRow] = useState<string | null>(null);
   /*
    * A Reply picked in the row's sheet opens once the sheet has gone on iOS, which cannot present the Reply sheet over
    * one still closing and drops it without a word (the Work sheet's way, `ChatPills.tsx` `openAfterDismiss`); Android's
@@ -996,6 +998,8 @@ export function WorkDock({
                     <DockStick key={`status-head:${str(section, 'id')}`}>
                       <StatusesSection
                         value={section}
+                        openRow={openRow}
+                        onOpenRow={setOpenRow}
                         dispatch={dispatch}
                         onShow={setSheetKey}
                         scope={scope}
@@ -1006,6 +1010,8 @@ export function WorkDock({
                     <StatusesSection
                       key={`status-body:${str(section, 'id')}`}
                       value={section}
+                      openRow={openRow}
+                      onOpenRow={setOpenRow}
                       dispatch={dispatch}
                       onQueued={kept.keep}
                       onOpened={(row) => revealInDock(dockScroll.current, row)}
@@ -1019,6 +1025,8 @@ export function WorkDock({
                     <DockStick>
                       <StatusesSection
                         value={shownStatuses ?? statuses}
+                        openRow={openRow}
+                        onOpenRow={setOpenRow}
                         dispatch={dispatch}
                         onShow={setSheetKey}
                         scope={scope}
@@ -1031,6 +1039,8 @@ export function WorkDock({
                   {statuses !== null && statusSections.length === 0 ? (
                     <StatusesSection
                       value={shownStatuses ?? statuses}
+                      openRow={openRow}
+                      onOpenRow={setOpenRow}
                       dispatch={dispatch}
                       onOpened={(row) => revealInDock(dockScroll.current, row)}
                       onShow={setSheetKey}
