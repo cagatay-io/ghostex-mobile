@@ -2333,7 +2333,7 @@ function DockRow({
                 <Text style={[styles.subRowText, { color: P.cardMuted }]} numberOfLines={1}>
                   {label}
                 </Text>
-                {str(dupe, 'age').length > 0 ? <Text style={styles.foldTime}>{str(dupe, 'age')}</Text> : null}
+                {str(dupe, 'age').length > 0 ? <Text style={styles.foldTime}>{shortAge(str(dupe, 'age'))}</Text> : null}
               </Pressable>
             );
           })}
@@ -3082,7 +3082,7 @@ function WorkMovingRow({ card, dispatch }: { card: JsonRecord; dispatch: Dispatc
                       <Text numberOfLines={1} style={styles.whoText}>
                         {who ? str(who, 'label') : ''}
                       </Text>
-                      <Text style={styles.foldTime}>{str(row, 'age')}</Text>
+                      <Text style={styles.foldTime}>{shortAge(str(row, 'age'))}</Text>
                     </View>
                     {line.length > 0 ? <Text style={styles.movingRowLine}>{line}</Text> : null}
                   </View>
