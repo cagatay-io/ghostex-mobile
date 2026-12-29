@@ -353,6 +353,8 @@ export type GhostexSummaryCapabilities = {
   projectSessionOrder: boolean;
   /** The computer hides a muted project's dots and can mute a Space (server/src/inbox_list/mutes.rs). */
   mutes: boolean;
+  /** The computer says when the user made a coordinator main (contract/oneMainCoordinator.ts). */
+  oneMainCoordinator: boolean;
 };
 
 /** The capabilities of a computer whose summary the phone does not hold (yet): it announces nothing. */
@@ -361,6 +363,7 @@ export const NO_SUMMARY_CAPABILITIES: GhostexSummaryCapabilities = {
   attentionNotificationId: false,
   projectSessionOrder: false,
   mutes: false,
+  oneMainCoordinator: false,
 };
 
 /** An open question card or a counted question; callers gate the card field by the computer's capability. */

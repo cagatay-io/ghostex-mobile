@@ -14,6 +14,7 @@ type Made = { projectId: string; createdAt: string; mainCoordinatorPickedAt?: st
 function list(projects: Made[], extra: Partial<ComputerList> = {}, settings = {}): ComputerList {
   const summary = parseMobileSummary(
     JSON.stringify({
+      capabilities: { oneMainCoordinator: true },
       ...settings,
       projects: projects.map(({ projectId, path = '/home/me/garden', parent }) => ({
         projectId,
@@ -90,4 +91,20 @@ test('projects that are drawn apart keep their own', () => {
   const apart = list(projects.slice(0, 2), {}, { sidebarMergeRepositoryCopies: false });
   apart.summary!.sessions = apart.summary!.sessions.filter((session) => session.projectId === 'ONE');
   expect(mainCoordinatorToWriteTo({ a: apart }, 'a', 'TWO')).toEqual(null);
+});
+
+test('computers from before 15.1 keep one crown each, until one of them is updated', () => {
+  const old = { capabilities: {} };
+  const a = list([{ projectId: 'DESK', createdAt: EARLY }], {}, old);
+  const b = list([{ projectId: 'LAP', createdAt: LATE }], {}, old);
+  expect(crowns({ a, b })).toEqual(['DESK', 'LAP']);
+  expect(mainCoordinatorToWriteTo({ a, b }, 'b', 'LAP')?.machineId).toBe('b');
+  const updated = list([{ projectId: 'LAP', createdAt: LATE, mainCoordinatorPickedAt: PICKED }]);
+  expect(crowns({ a, b: updated })).toEqual(['LAP']);
+  // Also two copies on one such computer.
+  const copies: Made[] = [
+    { projectId: 'ONE', createdAt: EARLY },
+    { projectId: 'TWO', createdAt: LATE, path: '/home/me/garden-2' },
+  ];
+  expect(crowns({ a: list(copies, {}, old) })).toEqual(['ONE', 'TWO']);
 });

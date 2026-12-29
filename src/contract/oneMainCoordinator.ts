@@ -5,6 +5,10 @@
  * CDXC:Coordinators 2026-12-29 SEE-ALSO: the DECISION and its reasons are written down there. Each computer names its
  * own main coordinator; the one the user made main last leads, one Ghostex filled in never beats it, and between those
  * the oldest leads. A computer that is away counts with its last seen rows.
+ *
+ * CDXC:Coordinators 2026-12-29 WHY: A phone can be updated before its computers. Where none of a project's computers
+ * says when its main one was picked (`capabilities.oneMainCoordinator`), each keeps its own crown, as on those
+ * computers: the oldest would lead whatever the user picks, and Make Main could not move the crown.
  */
 
 import type { GhostexMobileSummary, GhostexProject, GhostexSession } from './mobileSummary';
@@ -105,6 +109,11 @@ function mainsOf(lists: Readonly<Record<string, ComputerList>>): Main[] {
         away: !list.hasLoaded || list.lastError !== null,
       });
     }
+  }
+  const knowsPicks = ({ machineId }: Main): boolean => lists[machineId]!.summary!.capabilities.oneMainCoordinator;
+  const joined = new Set(mains.filter(knowsPicks).map((main) => main.group));
+  for (const main of mains) {
+    if (!joined.has(main.group)) main.group = `${main.machineId}:${main.session.projectId}`;
   }
   if (settings?.hideDisconnectedMachines !== true) return mains;
   // A computer that isn't in the lists leads only a project no other one has.
