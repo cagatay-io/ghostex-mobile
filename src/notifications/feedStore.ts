@@ -86,6 +86,7 @@ import {
   readFeed,
   updateFeed,
   updateWholeFeed,
+  UPDATE_FEED_METHOD,
   type FeedRpc,
   type FeedUpdate,
 } from './feedClient';
@@ -113,6 +114,7 @@ import {
 } from './notificationCentre';
 import { announcedEvents, provenAttention, type AnnouncedEventsStorage, type EventIdentity } from './eventIdentity';
 import { processHostEvents, type NotificationData, type NotificationOutcome, type NotifyDeps } from './notify';
+import { notePageAnswers } from './pageAnswers';
 import { pushEventFromData, pushMachineId, type PushEvent } from './pushMessage';
 import { isRemoteScreenLink, resolveTappedNotificationScreenTarget } from './screenTarget';
 import { alertChoiceFor } from './settings';
@@ -439,6 +441,23 @@ function applySnapshot(machineId: string, snapshot: FeedSnapshot): void {
   const rows = overlayOptimisticRows(machineId, told);
   setFeed(machineId, { status: 'ready', rows });
   announcedEvents.retainFeed(machineId, rows);
+  notePageAnswers(machineId, tellsPageAnswers() ? snapshot.pageAnswers : [], closePageAnswers);
+}
+
+/** The notice about a visitor's answers follows the person's choice for questions, as a Ping does. Android has no such choice while its agent alerts are off (androidAlerts.ts); the notice makes no sound, so it shows there. */
+function tellsPageAnswers(): boolean {
+  if (!NOTIFICATIONS_SUPPORTED) return true;
+  const settings = useSettingsStore.getState().settings.notifications;
+  return settings.enabled && alertChoiceFor('question', settings) !== 'off';
+}
+
+/** The notice about new answers to these shared pages was opened or closed on this phone. */
+function closePageAnswers(machineId: string, pageIds: readonly string[]): void {
+  const machine = machineById(machineId);
+  if (machine === undefined) return;
+  void feedRpc(machine)
+    .then((rpc) => rpc(UPDATE_FEED_METHOD, { action: 'closePageAnswers', pageIds: [...pageIds] }))
+    .catch((error: unknown) => logAppEvent(`Notifications: a page's answers were not marked closed (${failureCategory(error)})`));
 }
 
 /**

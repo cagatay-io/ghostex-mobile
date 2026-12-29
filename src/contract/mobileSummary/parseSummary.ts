@@ -48,6 +48,7 @@ function parseProjects(value: unknown): GhostexProject[] {
       name: trimmedValue(entry, 'name'),
       path,
       isHome: entry.isHome === true,
+      isHelpHome: entry.isHelpHome === true ? true : undefined,
       isNoProject: entry.isNoProject === true ? true : undefined,
       muted: entry.muted === true ? true : undefined,
       mutedBySpace: entry.mutedBySpace === true ? true : undefined,

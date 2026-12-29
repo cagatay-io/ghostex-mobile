@@ -27,6 +27,7 @@ function computer(machineId: string, sessions: Record<string, unknown>[]): Searc
     names: undefined,
     files: undefined,
     messages: undefined,
+    pages: undefined,
     closedProjects: undefined,
   };
 }
@@ -180,6 +181,8 @@ test('closed chats need ordinary eligibility; a real message still opens at its 
     revisions: {},
     pages: [],
     automations: [],
+    work: [],
+    answered: [],
     visualBase: '',
   };
   expect(keys(search([a], 'G4k2p.M12'))).toEqual(['closed:A:P1abc:G4k2p']);
