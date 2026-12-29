@@ -20,11 +20,12 @@
  * phone's text size only as far as the whole name fits (`titleScale`); only a name too long at its own size is cut.
  *
  * CDXC:Spaces 2026-12-29 DECISION: No number of chats under the name: "101 chats below the name of the space is useless".
- * A notice about a computer still stands there, inside the title's own height, so the list below never moves for it.
+ * A notice about a computer still stands there, inside the title's own height, so the list below never moves for it: the
+ * name and the buttons go up a little, and the notice has the page's whole width below them, for a long computer name.
  */
 
 import { useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { useWasmMaskedTexts } from '../../broadcast/wasmMask';
@@ -51,6 +52,12 @@ function titleScale(title: string, rowWidth: number): number {
   const room = rowWidth - TITLE_GAP - TITLE_ARROW;
   // A little less than fits: Android rounds the size up to a whole pixel, which would cut the last letters.
   return wanted === 0 ? 1 : Math.max(1, (room / wanted) * 0.96);
+}
+
+/** The title's height: 48, or with large text what a notice needs, kept while there is none (`styles.raised`). */
+function topHeight(fontScale: number, scale: number): number {
+  const row = Math.max(48 - 2 * RAISED, TITLE_LINE * Math.min(fontScale, scale));
+  return Math.max(48, row - LINE_OVERLAP + NOTICE_LINE * fontScale);
 }
 
 export type SpacesTitleProps = {
@@ -83,6 +90,7 @@ export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
   const ink = useSidebarInk();
   const [open, setOpen] = useState(false);
   const [titleRoom, setTitleRoom] = useState(0);
+  const { fontScale } = useWindowDimensions();
   const [, setMeasured] = useState(0);
   const [typed, setTyped] = useState('');
   const [drag, setDrag] = useState<{ id: string; dy: number } | null>(null);
@@ -170,10 +178,11 @@ export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
       </Pressable>
     );
   };
+  const scale = titleScale(title, titleRoom);
   return (
     <>
-      <View style={styles.top}>
-        <View style={styles.titleColumn}>
+      <View style={[styles.top, { minHeight: topHeight(fontScale, scale) }]}>
+        <View style={styles.row}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={title}
@@ -187,15 +196,15 @@ export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
             <Text
               style={[styles.titleText, { color: appearance.foreground }]}
               numberOfLines={1}
-              maxFontSizeMultiplier={titleScale(title, titleRoom)}
+              maxFontSizeMultiplier={scale}
             >
               {title}
             </Text>
             <ChevronDownGlyph size={TITLE_ARROW} color={ink.muted} />
           </Pressable>
-          {props.line}
+          <View style={[styles.buttons, props.line === null ? null : styles.raised]}>{props.buttons}</View>
         </View>
-        {props.buttons}
+        {props.line === null ? null : <View style={styles.line}>{props.line}</View>}
         {titleWidths.has(title) ? null : (
           <View
             pointerEvents="none"
@@ -328,13 +337,23 @@ export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
 const LEAD = 22;
 const TITLE_GAP = 4;
 const TITLE_ARROW = 18;
+const TITLE_LINE = 26;
+/** The notice's own line (MachineNotice.tsx). */
+const NOTICE_LINE = 18;
+const RAISED = 6;
+const LINE_OVERLAP = 8;
 
 const styles = StyleSheet.create({
-  top: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
-  titleColumn: { flex: 1, minWidth: 0, minHeight: 48, paddingLeft: 4 },
-  /** Fills what a line under it leaves. */
-  title: { flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: TITLE_GAP },
-  titleText: { flexShrink: 1, fontSize: 20, lineHeight: 26, fontWeight: '700', letterSpacing: -0.2 },
+  top: { paddingLeft: 4 },
+  /** All of the height, or what a line under it leaves. */
+  row: { flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  title: { flex: 1, minWidth: 0, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: TITLE_GAP },
+  titleText: { flexShrink: 1, fontSize: 20, lineHeight: TITLE_LINE, fontWeight: '700', letterSpacing: -0.2 },
+  buttons: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  /** Up while a line stands under them; the bell's number has just room above. */
+  raised: { marginVertical: -RAISED },
+  /** Only as wide as its words, so the buttons above keep their taps; it may stand in the empty part under them. */
+  line: { flexDirection: 'row', marginTop: -LINE_OVERLAP },
   /** Wide enough for any name; nobody sees it. */
   measure: { position: 'absolute', left: 0, top: 0, width: 2000, flexDirection: 'row', opacity: 0 },
   dot: { width: 9, height: 9, borderRadius: 5 },
