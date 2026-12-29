@@ -797,6 +797,12 @@ export function WorkAnswerLine({
   const ticksOf = tickKey(owner, several === undefined ? '' : str(obj(several.command), 'key'));
   const ticked = useAskTicks((all) => all[ticksOf]) ?? NOTHING_TICKED;
   const setTicked = useCallback((labels: readonly string[]) => useAskTicks.setState({ [ticksOf]: labels }), [ticksOf]);
+  // An answer its agent took off the question since is ticked no longer: the computer would refuse it each time, and
+  // it has no box to clear it.
+  const offered = several === undefined ? ticked : ticked.filter((label) => words.includes(label));
+  useEffect(() => {
+    if (offered.length < ticked.length) setTicked(offered);
+  }, [offered, setTicked, ticked]);
   const back = JSON.stringify(Array.isArray(givenBack) ? givenBack : []);
   useEffect(() => {
     // Once for each Undo: what is ticked after it stays, also when the opened card draws this line anew.
