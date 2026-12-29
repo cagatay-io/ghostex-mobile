@@ -796,6 +796,7 @@ export function workingCrews(summary: Pick<GhostexMobileSummary, 'sessions' | 'p
     const key = coordinatorRowKey(session);
     if (
       (session.isCoordinator || session.isLead || session.isChief) &&
+      !isWorker(session) &&
       !autopilot.has(session.projectId)
     ) {
       counting.add(key);
@@ -833,7 +834,12 @@ export function holdFinishedTurns(summary: GhostexMobileSummary): GhostexMobileS
     ...summary,
     sessions: summary.sessions.map((session) =>
       waits(session) && crews.has(coordinatorRowKey(session))
-        ? { ...session, activity: 'idle', status: session.status === 'attention' ? 'idle' : session.status }
+        ? {
+            ...session,
+            activity: 'idle',
+            status: session.status === 'attention' ? 'idle' : session.status,
+            finishedTurnHeld: true,
+          }
         : session,
     ),
   };
