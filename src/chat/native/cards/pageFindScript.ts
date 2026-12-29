@@ -15,7 +15,7 @@ const DEFINE_FIND = String.raw`(() => {
   const drawn = !!(window.CSS && CSS.highlights && window.Highlight && document.adoptedStyleSheets);
   // An iPhone draws no highlight in a button, such as a question's choice: those get the layer's box.
   const iphone = !!(window.CSS && CSS.supports && CSS.supports('-webkit-touch-callout', 'none'));
-  const boxed = (hit) => !drawn || (iphone && !!hit.startContainer.parentElement.closest('button'));
+  const boxed = (hit) => !drawn || (iphone && !!hit.startContainer.parentElement?.closest('button'));
   let covers = false;
   let query = '', needle = '', hits = [], here = -1, open = false, stale = false, timer = 0, tall = 0, sheet = null, layer = null, frame = 0;
 
@@ -129,7 +129,7 @@ const DEFINE_FIND = String.raw`(() => {
   };
   const moved = () => {
     if (!covers || !open || frame) return;
-    frame = requestAnimationFrame(() => { frame = 0; if (open) cover(); });
+    frame = requestAnimationFrame(() => { frame = 0; if (open && covers) cover(); });
   };
 
   const parentOf = (el) => el.parentElement || (el.getRootNode().host || null);
@@ -250,6 +250,8 @@ const DEFINE_FIND = String.raw`(() => {
         addEventListener('resize', resized);
         if (window.visualViewport) visualViewport.addEventListener('resize', resized);
         document.addEventListener('scroll', moved, { capture: true, passive: true });
+        // A press on a tab changes what shows without a scroll.
+        document.addEventListener('click', moved);
         if (window.visualViewport) visualViewport.addEventListener('scroll', moved);
       }
       const from = here < 0 ? null : hits[here];
@@ -274,6 +276,7 @@ const DEFINE_FIND = String.raw`(() => {
         visualViewport.removeEventListener('scroll', moved);
       }
       document.removeEventListener('scroll', moved, { capture: true });
+      document.removeEventListener('click', moved);
       query = needle = '';
       hits = [];
       here = -1;
