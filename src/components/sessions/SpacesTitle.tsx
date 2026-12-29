@@ -204,7 +204,11 @@ export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
           </Pressable>
           <View style={[styles.buttons, props.line === null ? null : styles.raised]}>{props.buttons}</View>
         </View>
-        {props.line === null ? null : <View style={styles.line}>{props.line}</View>}
+        {props.line === null ? null : (
+          <View style={styles.line} pointerEvents="box-none">
+            {props.line}
+          </View>
+        )}
         {titleWidths.has(title) ? null : (
           <View
             pointerEvents="none"
