@@ -96,6 +96,6 @@ export function askForPicture(machine: MachineRecord, pageId: string, width: Pic
 }
 
 /** Its picture; null while there is none. */
-export function usePicture(key: string): string | null {
-  return usePictures((state) => state.byKey[key]?.uri ?? null);
+export function usePicture(key: string | null): string | null {
+  return usePictures((state) => (key === null ? null : (state.byKey[key]?.uri ?? null)));
 }

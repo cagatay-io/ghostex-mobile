@@ -1,5 +1,5 @@
 import type { LivePage, LivePagesAnswer } from './search';
-import { inOneOrder, projectChoices } from './useLivePages';
+import { inOneOrder, projectChoices, withPart } from './useLivePages';
 
 declare const describe: (name: string, body: () => void) => void;
 declare const test: (name: string, body: () => void) => void;
@@ -48,6 +48,13 @@ describe('Live pages of several computers', () => {
       computer('b', [page('b1', 7), page('b2', 2)]),
     ]);
     expect(listed.map(({ id }) => id)).toEqual(['a1', 'b1', 'a2']);
+  });
+
+  test('keep their count when a computer goes silent halfway, and the others go on', () => {
+    const silent = withPart(computer('a', [page('a1', 9), page('a2', 6)], 40), 'silent');
+    expect([silent.pages.length, silent.answer?.total, silent.missing]).toEqual([2, 40, 'silent']);
+    const listed = inOneOrder([silent, computer('b', [page('b1', 7), page('b2', 2)])]);
+    expect(listed.map(({ id }) => id)).toEqual(['a1', 'b1', 'a2', 'b2']);
   });
 
   test('share one row per project name, but two projects of one computer stay two', () => {
