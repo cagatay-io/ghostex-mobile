@@ -200,12 +200,14 @@ test('only exact IDs move ahead of the chats already on screen', () => {
     for (const late of [false, true]) {
       for (const touching of [false, true]) {
         const order = new SearchOrder();
-        const shown = (computers: SearchComputer[]) =>
-          order.arrange(id, search(computers, id, true, kind)).flatMap((group) => group.rows.map((row) => row.key));
+        const shown = (computers: SearchComputer[], on = true) =>
+          order.arrange(id, search(computers, id, on, kind), on).flatMap((group) => group.rows.map((row) => row.key));
         const initial = late ? [a] : [a, exact];
         const before = shown(initial);
         if (touching) order.touch();
         shown([...initial, b]);
+        // The switch alone moves no row.
+        if (late) for (const on of [false, true]) expect(shown([a, b], on)).toEqual(['open:A:G1aaa', 'open:B:G1bbb']);
         const after = shown([a, b, exact]);
         if (touching) {
           expect(after[0]).toEqual(before[0]);

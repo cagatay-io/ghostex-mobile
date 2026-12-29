@@ -38,6 +38,7 @@ export class SearchOrder {
   private last: Part[] = [];
   private touched = false;
   private shortIds = true;
+  private led = false;
   private fingers: Fingers = [];
   private moving: 'drag' | 'glide' | null = null;
   /** Something changes place once nothing holds the list. */
@@ -75,14 +76,16 @@ export class SearchOrder {
     const fresh = scope !== this.scope;
     if (fresh) this.moving = null;
     const holding = this.holding;
+    const chats = groups.find((group) => group.key === 'chats');
+    const exact = chats?.exactIds;
     if (fresh || (shortIds !== this.shortIds && !holding)) {
       this.scope = scope;
-      this.held = [];
+      // The switch alone moves no row, unless an ID led the list.
+      if (fresh || this.led) this.held = [];
       if (fresh) this.touched = false;
       this.shortIds = shortIds;
     } else if (holding && (shortIds || this.shortIds)) this.keep();
-    const chats = groups.find((group) => group.key === 'chats');
-    const exact = chats?.exactIds;
+    if (fresh || !holding) this.led = exact !== undefined;
     const placed = this.touched ? this.placedAfterTouch(groups) : this.placedInGroups(groups);
     if (chats && exact && (fresh || !holding)) {
       // Start with the order on screen. A full group may have left a late exact match out.
