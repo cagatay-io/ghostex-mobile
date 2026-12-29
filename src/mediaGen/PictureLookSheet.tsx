@@ -29,6 +29,24 @@ export function pictureLookWords(look: PictureLook): string {
   return `${MediaGenCopy[name]} · ${look.count}`;
 }
 
+/** A shape's outline inside a square of `size`; dashed when the model decides. */
+export function ShapeMark({ shape, size, color }: { shape: string | null; size: number; color: string }) {
+  const [, , width, height] = SHAPES.find(([key]) => key === shape) ?? SHAPES[0];
+  const scale = size / 32;
+  return (
+    <View
+      style={{
+        width: width * scale,
+        height: height * scale,
+        borderRadius: 4 * scale,
+        borderWidth: 1.5,
+        borderStyle: shape === null ? 'dashed' : 'solid',
+        borderColor: color,
+      }}
+    />
+  );
+}
+
 export default function PictureLookSheet({
   visible,
   onClose,
@@ -46,7 +64,7 @@ export default function PictureLookSheet({
     <BottomSheet visible={visible} onClose={onClose}>
       <DialogTitle>{MediaGenCopy.shape}</DialogTitle>
       <View style={styles.shapes}>
-        {SHAPES.map(([shape, name, width, height]) => {
+        {SHAPES.map(([shape, name]) => {
           const on = shape === look.shape;
           return (
             <Pressable
@@ -57,14 +75,7 @@ export default function PictureLookSheet({
               style={({ pressed }) => [styles.shape, (on || pressed) && styles.shapeOn]}
             >
               <View style={styles.markRoom}>
-                <View
-                  style={[
-                    styles.mark,
-                    { width, height },
-                    shape === null && styles.markAny,
-                    on && { borderColor: appearance.foreground },
-                  ]}
-                />
+                <ShapeMark shape={shape} size={32} color={on ? appearance.foreground : appearance.muted} />
               </View>
               <Text style={styles.name} numberOfLines={1}>
                 {MediaGenCopy[name]}
@@ -90,8 +101,6 @@ const createStyles = (appearance: Appearance) =>
     shape: { width: '31.8%', height: 84, alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12 },
     shapeOn: { backgroundColor: appearance.neutralFill },
     markRoom: { height: 32, justifyContent: 'center' },
-    mark: { borderRadius: 4, borderWidth: 1.5, borderColor: appearance.muted },
-    markAny: { borderStyle: 'dashed' },
     name: { color: appearance.foreground, fontSize: 14 },
     heading: {
       color: appearance.muted,

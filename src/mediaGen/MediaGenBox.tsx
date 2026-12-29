@@ -4,7 +4,7 @@
  * sharpness, and the send arrow with the price. The choices open as sheets.
  */
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Glyph, type GlyphName } from '../chat/native/cards/icons';
@@ -16,7 +16,7 @@ import { MediaGenCopy } from '../copy/mediaGen';
 import { useAppearance, type Appearance } from '../theme/useAppearance';
 import type { MediaKind, MediaPicture } from './api';
 import ModelSheet, { nameAndSource, type MediaModels } from './ModelSheet';
-import PictureLookSheet, { pictureLookWords, type PictureLook } from './PictureLookSheet';
+import PictureLookSheet, { pictureLookWords, ShapeMark, type PictureLook } from './PictureLookSheet';
 import { wishedSeconds, wishedVoice, type SoundFacts, type SoundWish } from './sound';
 import SoundSheet, { soundTypeName } from './SoundSheet';
 
@@ -162,7 +162,10 @@ export default function MediaGenBox({
             styles={styles}
             appearance={appearance}
             quiet
-            label={pictureLookWords(look)}
+            // The outline says the shape, so that the model's name has room.
+            mark={<ShapeMark shape={look.shape} size={20} color={appearance.muted} />}
+            label={String(look.count)}
+            spoken={pictureLookWords(look)}
             name={MediaGenCopy.pictureLook}
             onPress={() => setSheet('look')}
           />
@@ -266,7 +269,9 @@ function Choice({
   styles,
   appearance,
   icon,
+  mark,
   label,
+  spoken = label,
   name,
   quiet = false,
   shrinks = false,
@@ -276,7 +281,11 @@ function Choice({
   styles: ReturnType<typeof createStyles>;
   appearance: Appearance;
   icon?: GlyphName;
+  /** Drawn in the icon's place. */
+  mark?: ReactNode;
   label: string;
+  /** What a screen reader says for a label that is not a word. */
+  spoken?: string;
   /** What is chosen here, read before the choice by a screen reader. */
   name: string;
   quiet?: boolean;
@@ -287,11 +296,12 @@ function Choice({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${name}, ${label}`}
+      accessibilityLabel={`${name}, ${spoken}`}
       onPress={onPress}
       style={({ pressed }) => [styles.choice, shrinks && styles.choiceShrinks, pressed && styles.pressed]}
     >
       {icon === undefined ? null : <Glyph name={icon} size={18} color={appearance.foreground} />}
+      {mark}
       {iconOnly ? null : (
         <Text style={[styles.choiceLabel, quiet && { color: appearance.muted }]} numberOfLines={1}>
           {label}
