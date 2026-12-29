@@ -8,6 +8,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isLeftOutOfSearch, visibleSessions } from '../../../contract/mobileSummary';
 import { useInventoryStore } from '../../../inventory/store';
 import { machineDisplayLabel, type MachineRecord } from '../../../machines/store';
+import { chatId, useSearchNames } from '../../../search/names';
+import { useSettingsStore } from '../../../settings/store';
 import { searchClosedSessions } from '../../../sessions/closedSessions';
 import {
   searchSessions,
@@ -32,7 +34,12 @@ export function useClosedChats({
   projectId: string | null;
 }): { groups: SessionSearchGroup[]; loading: boolean; failures: readonly string[]; retry: () => void } {
   const inventoriesByMachineId = useInventoryStore((state) => state.inventoriesByMachineId);
-  const [closedByMachine, setClosedByMachine] = useState<Record<string, ClosedSession[]>>({});
+  const showShortIds = useSettingsStore((state) => state.settings.sessionsShowShortIds);
+  const names = useSearchNames((state) => state.byMachine);
+  const [answer, setAnswer] = useState<{ asked: string; closed: Record<string, ClosedSession[]> }>({
+    asked: '',
+    closed: {},
+  });
   const [chatMatchesByMachine, setChatMatchesByMachine] = useState<Record<string, ChatMatch[]>>({});
   const [loading, setLoading] = useState(true);
   const [failures, setFailures] = useState<string[]>([]);
@@ -68,7 +75,7 @@ export function useClosedChats({
               chats[machine.id] = found.chatMatches;
             }
           }
-          setClosedByMachine(next);
+          setAnswer({ asked: query.trim(), closed: next });
           setChatMatchesByMachine(chats);
           setFailures(failed);
           setLoading(false);
@@ -99,16 +106,25 @@ export function useClosedChats({
           open: visibleSessions(summary.sessions)
             .filter((session) => !isLeftOutOfSearch(session))
             .map((session) => ({ session, projectLabel: session.projectName.trim() })),
-          closed: closedByMachine[machine.id] ?? [],
+          closed: answer.closed[machine.id] ?? [],
+          asked: answer.asked,
+          listed: (project: string, id: string) => names[machine.id]?.byId.has(chatId(project, id)) === true,
+          active: summary.sessions,
           chatMatches: chatMatchesByMachine[machine.id] ?? [],
         },
       ];
     });
-  }, [machines, inventoriesByMachineId, closedByMachine, chatMatchesByMachine]);
+  }, [machines, inventoriesByMachineId, answer, names, chatMatchesByMachine]);
 
   const groups = useMemo(
-    () => searchSessions(sources, query, Date.now(), projectId !== null ? { closedOnly: true, projectId } : undefined),
-    [sources, query, projectId],
+    () =>
+      searchSessions(
+        sources,
+        query,
+        Date.now(),
+        projectId !== null ? { closedOnly: true, projectId, showShortIds } : undefined,
+      ),
+    [sources, query, projectId, showShortIds],
   );
   return { groups, loading, failures, retry: useCallback(() => setAttempt((count) => count + 1), []) };
 }

@@ -12,6 +12,7 @@ import { sessionAgentName } from '../contract/mobileSummary/agentIcons';
 import { effectiveSessionTag, resolveSessionTag } from '../contract/sessionTags';
 import type { GhostexCustomSessionTags, GhostexSession } from '../contract/mobileSummary';
 import { SessionSearchCopy } from '../copy';
+import { sessionIdWord } from './shortSessionId';
 
 // ---------------------------------------------------------------------------
 // Text normalization and matching (sessions.rs).
@@ -613,6 +614,10 @@ export type SessionSearchSource = {
   open: readonly { session: GhostexSession; projectLabel: string }[];
   /** Closed sessions the computer reported for this query, newest closed first. */
   closed: readonly ClosedSession[];
+  /** The actual previous-sessions request, which may predate the current text. */
+  asked?: string;
+  listed?: (projectId: string, sessionId: string) => boolean;
+  active?: readonly GhostexSession[];
   /** The chats whose words matched this query, open sessions' included. */
   chatMatches?: readonly ChatMatch[];
 };
@@ -820,6 +825,7 @@ function chatLine(found: ChatMatch | null, agentName: string, words: readonly st
 }
 
 export type SessionSearchOptions = {
+  showShortIds?: boolean;
   /** Closed sessions only (a project's History, mirroring gx-core `SessionScope::Closed`). */
   closedOnly?: boolean;
   /** Restrict results to one project id and lift the 14-day window (gx-core `has_filters`). */
@@ -846,6 +852,8 @@ export function searchSessions(
   const cutoff = nowMs - CLOSED_SESSIONS_VISIBLE_WINDOW_MS;
   const words = searchWords(query.trim());
   const rows: SessionSearchRow[] = [];
+  const exactIds = new Set<string>();
+  const parts = options?.showShortIds && closedOnly ? query.trim().split(/\s+/) : [];
   for (const source of sources) {
     const catalog = source.customSessionTags;
     const chatByKey = new Map<string, ChatMatch>();
@@ -895,7 +903,31 @@ export function searchSessions(
     const chatMatched = queryEmpty
       ? []
       : closedPool.filter((closed) => closed.chatMatch !== null && !titleSet.has(closed));
-    for (const closed of [...titleMatched, ...chatMatched]) {
+    const matches = [...titleMatched, ...chatMatched];
+    if (parts.some(sessionIdWord)) {
+      const seen = new Set(matches.map((item) => item.sessionId));
+      for (const closed of closedPool) {
+        const { sessionId, projectId } = closed;
+        const rest = parts.filter((word) => sessionIdWord(word) !== sessionId);
+        if (rest.length === parts.length) continue;
+        // Only a verbatim ID request can bypass the server's ordinary worker filter.
+        if ((source.asked === undefined || source.asked === sessionId) && !source.listed?.(projectId, sessionId))
+          continue;
+        if (source.active?.some((session) => session.projectId === projectId && session.sessionId === sessionId))
+          continue;
+        const text = searchText(closedFields(closed), catalog);
+        if (
+          !normalizeSessionSearchValue(rest.join(' '))
+            .split(/\s+/)
+            .every((word) => matchesToken(text, word))
+        )
+          continue;
+        exactIds.add(`closed:${source.machineId}:${projectId}:${sessionId}`);
+        if (!seen.has(sessionId)) matches.push(closed);
+        seen.add(sessionId);
+      }
+    }
+    for (const closed of matches) {
       const timestamp = closedTimestamp(closed);
       if (queryEmpty && !hasProjectFilter && timestamp < cutoff) continue;
       const matched = titleSet.has(closed);
@@ -926,7 +958,11 @@ export function searchSessions(
     }
   }
   rows.sort(
-    (left, right) => right.score - left.score || right.timestamp - left.timestamp || left.key.localeCompare(right.key)
+    (left, right) =>
+      Number(exactIds.has(right.key)) - Number(exactIds.has(left.key)) ||
+      right.score - left.score ||
+      right.timestamp - left.timestamp ||
+      left.key.localeCompare(right.key),
   );
   // A search is one list, best match first (as the desktop's), so no day headings.
   if (!queryEmpty) return rows.length === 0 ? [] : [{ heading: '', rows }];
