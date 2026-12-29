@@ -5183,5 +5183,6 @@
   "Shape and how many": "Format und Anzahl",
   "Tall": "Hoch",
   "Wide": "Breit",
-  "{made} of {count} were made.": "{made} von {count} wurden erstellt."
+  "{made} of {count} were made.": "{made} von {count} wurden erstellt.",
+  "This goes past today's limit of {limit}.": "Damit überschreiten Sie das heutige Limit von {limit}."
 }

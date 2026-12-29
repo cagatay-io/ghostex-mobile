@@ -5184,5 +5184,6 @@
   "Shape and how many": "形と枚数",
   "Tall": "縦長",
   "Wide": "横長",
-  "{made} of {count} were made.": "{count}枚中 {made}枚を作成しました。"
+  "{made} of {count} were made.": "{count}枚中 {made}枚を作成しました。",
+  "This goes past today's limit of {limit}.": "今日の上限 {limit} を超えます。"
 }
