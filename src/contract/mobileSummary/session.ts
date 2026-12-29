@@ -153,8 +153,12 @@ export type GhostexSession = {
   sessionNote: string;
   /** The session is a coordinator: its row draws the coordinator's crown instead of its agent logo. */
   isCoordinator: boolean;
-  /** The coordinator is its project's main one on its computer: the row's "Main" tag. */
+  /** The coordinator is its project's one main one, on whichever computers the project is: the gold crown (contract/oneMainCoordinator.ts). */
   isMainCoordinator: boolean;
+  /** Its own computer calls it the main one, also while another computer's leads the project. */
+  isComputersMain?: boolean;
+  /** When the user made it main (`mainCoordinatorPickedAt` on the wire); absent when Ghostex filled it in. */
+  mainCoordinatorPickedAt?: string;
   /** The computer's Chief: drawn as the Chief row under the Spaces tabs (contract/chief.ts). */
   isChief: boolean;
   /** One of Ghostex AI's earlier chats, which Earlier Chats lists (contract/homeChats.ts). */
