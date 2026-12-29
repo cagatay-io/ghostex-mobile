@@ -51,6 +51,8 @@ const UNDO_TOLD_FOR_MS = 100_000;
 export const ALREADY_ANSWERED = 'This is already answered.';
 /** How long a computer surely knows what it sent: its ledger keeps that for a day. */
 const KNOWN_FOR_MS = 23 * 60 * 60_000;
+/** How long an older Ghostex, which can't be asked, surely takes an answer only once: it forgets one after ten minutes. */
+const OLDER_KNOWS_FOR_MS = 9 * 60_000;
 /** A computer's words for a request that only a newer Ghostex knows. */
 const UNKNOWN_REQUEST = "The Inbox doesn't know this request.";
 /** The longest wait a computer takes that does not say its own (`waitsMs`). */
@@ -209,17 +211,16 @@ async function change(machineId: string, params: unknown): Promise<Outcome> {
 }
 
 /**
- * The change, tried again until `until` when its computer could not be reached and as long as it is `wanted`. A function
- * for params that say how much of its Undo is left; `again` for one that may have got there before.
+ * The change, tried again until `until` when its computer could not be reached and as long as it is `wanted`.
  */
 export async function keepChanging(
   machineId: string,
-  params: object | (() => object),
+  params: object,
   wanted: () => boolean,
-  { until = Date.now() + TRY_FOR_MS, again = false }: { until?: number; again?: boolean } = {},
+  { until = Date.now() + TRY_FOR_MS }: { until?: number } = {},
 ): Promise<Outcome> {
-  for (let tries = again ? 2 : 1; ; tries += 1) {
-    const answer = await change(machineId, typeof params === 'function' ? params() : params);
+  for (let tries = 1; ; tries += 1) {
+    const answer = await change(machineId, params);
     if (answer.ok || !wanted()) return answer;
     if (answer.code !== 'unreachable') {
       // An earlier try got there and only its reply was lost.
@@ -543,51 +544,52 @@ function failed(given: KeptAnswer, key: string, why: { code: string; message: st
 
 /**
  * Brings an answer on record to its computer; true once that has it, or it was taken back. From then on it is followed
- * until the computer says what became of it (`follow`). `again` for one that may have got there before: that is asked
- * first, as "not sent" for one that was sent makes the reader send it twice.
+ * until the computer says what became of it (`follow`). `again` for one that may have got there before. Before every
+ * further try the computer is asked first, as "not sent" for one that was sent makes the reader send it twice.
  */
 async function seeThrough(given: KeptAnswer, key: string, again: boolean): Promise<boolean> {
   const { id, machineId, projectId, sessionId, item, offer, command, untilMs } = given;
   const wanted = (): boolean => keptAnswer(id)?.undone === undefined && keptAnswer(id) !== undefined;
   const until = untilMs + triedFor(given);
-  let cut = false;
-  if (again) {
-    const became = await untilKnown(given);
-    if (became === null) return true;
-    if (became.answer !== 'unknown' && became.answer !== 'cut' && became.answer !== 'older') {
-      return came(given, key, became);
+  /** The first try that may have got there: its computer can have the answer since then. */
+  let triedMs = again ? untilMs : null;
+  for (let tries = 0; ; tries += 1) {
+    let cut = false;
+    if (triedMs !== null) {
+      const became = await untilKnown(given);
+      if (became === null) return true;
+      if (became.answer !== 'unknown' && became.answer !== 'cut' && became.answer !== 'older') {
+        return came(given, key, became);
+      }
+      cut = became.answer === 'cut';
+      const forgets = Math.min(until, Math.max(triedMs, untilMs) + OLDER_KNOWS_FOR_MS);
+      // An older Ghostex would take one it has forgotten a second time.
+      if (Date.now() > (became.answer === 'older' ? forgets : until)) {
+        const known = became.answer === 'unknown' && Date.now() - given.pressedMs < KNOWN_FOR_MS;
+        failed(given, key, known ? { code: 'unreachable', message: '' } : 'unsure');
+        return false;
+      }
     }
-    cut = became.answer === 'cut';
-    if (Date.now() > until) {
-      const known = became.answer === 'unknown' && Date.now() - given.pressedMs < KNOWN_FOR_MS;
-      failed(given, key, known ? { code: 'unreachable', message: '' } : 'unsure');
+    const began = Date.now();
+    const waitMs = Math.max(untilMs - began, 0);
+    const params = { op: 'answer', projectId, sessionId, item, offer, command, answerId: id, waitMs };
+    const answer = await change(machineId, params);
+    if (!wanted()) return true;
+    const had = !answer.ok && answer.message === ALREADY_ANSWERED && triedMs !== null;
+    if (answer.ok || had) {
+      wasTaken(key, Math.max(untilMs - Date.now(), 0));
+      // Otherwise it was taken by an earlier try, or somebody else was first.
+      void follow(given, key, answer.ok, cut);
+      return true;
+    }
+    if (answer.code !== 'unreachable') {
+      failed(given, key, cut ? 'unsure' : answer);
       return false;
     }
+    triedMs ??= began;
+    await new Promise((resolve) => setTimeout(resolve, Math.min(1000 * 2 ** Math.min(tries, 3), 8000)));
+    if (!wanted()) return true;
   }
-  const answer = await keepChanging(
-    machineId,
-    () => ({
-      op: 'answer',
-      projectId,
-      sessionId,
-      item,
-      offer,
-      command,
-      answerId: id,
-      waitMs: Math.max(untilMs - Date.now(), 0),
-    }),
-    wanted,
-    { until, again },
-  );
-  if (!wanted()) return true;
-  if (answer.ok) {
-    wasTaken(key, Math.max(untilMs - Date.now(), 0));
-    // Without a list it was taken by an earlier try, or somebody else was first.
-    void follow(given, key, answer.result !== null, cut);
-    return true;
-  }
-  failed(given, key, cut || answer.code === 'unreachable' ? 'unsure' : answer);
-  return false;
 }
 
 /** Asks the computer what became of an answer it has, once its Undo is over. */
@@ -694,7 +696,8 @@ export async function restoreInboxItem(
   comesBack(key);
   if (item.page !== null) comesBack(pageKey(item.page.id));
   if (answerId !== null) {
-    const undone = await keepChanging(machineId, { op: 'undo', answerId }, () => true);
+    const undo = { op: 'undo', projectId, sessionId: item.sessionId, answerId };
+    const undone = await keepChanging(machineId, undo, () => true);
     endAnswer(answerId, 'known');
     if (undone.ok) return true;
   }
