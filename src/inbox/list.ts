@@ -11,7 +11,7 @@
 import { coreText } from '../i18n/coreText';
 import type { ApprovalRequest } from '../security/approvalPayload';
 import type { Gone } from './gone';
-import { bySuggestionRating } from './rating';
+import { bySuggestionRating, ratingWords } from './rating';
 
 export type InboxAnswer = {
   label: string;
@@ -72,7 +72,7 @@ export type InboxItem = {
   finished: boolean;
   /** What a suggestion is about: the word in front of its title ("Save time") and its icon. */
   suggestion: { word: string; icon: string } | null;
-  /** "3 times +1": how often a suggestion came up and how many belong with it, empty for one of its own. */
+  /** "x3 +1": how often a suggestion came up and how many belong with it, empty for one of its own. */
   count: string;
   /** A suggestion's rating (`p0` to `p3`), empty for one without and for everything else. */
   rating: string;
@@ -304,7 +304,7 @@ function itemOf(row: Fields): InboxItem {
     rating: text(row.priority),
     ratings: list(row.rate).map((choice) => ({
       id: text(choice.id),
-      label: coreText(text(choice.label)),
+      label: ratingWords(choice.id) || coreText(text(choice.label)),
       checked: choice.checked === true,
     })),
     title: text(row.title),
