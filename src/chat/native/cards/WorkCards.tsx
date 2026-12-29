@@ -1008,14 +1008,14 @@ export function WorkDock({
                       value={section}
                       dispatch={dispatch}
                       onQueued={kept.keep}
+                      onOpened={(row) => revealInDock(dockScroll.current, row)}
                       onShow={setSheetKey}
                       scope={scope}
                       part="body"
                     />,
                   ])}
                   {statuses !== null && statusSections.length === 0 ? (
-                    // No swipe on a status: its Seen is the check at its end (InboxStatuses.tsx, Q706).
-                    // A to-do style status opens in the dock's sheet, as a to-do does.
+                    // No swipe on a status: a tap opens it in place with its buttons (InboxStatuses.tsx, Q706).
                     <DockStick>
                       <StatusesSection
                         value={shownStatuses ?? statuses}
@@ -1032,6 +1032,7 @@ export function WorkDock({
                     <StatusesSection
                       value={shownStatuses ?? statuses}
                       dispatch={dispatch}
+                      onOpened={(row) => revealInDock(dockScroll.current, row)}
                       onShow={setSheetKey}
                       scope={scope}
                       part="body"

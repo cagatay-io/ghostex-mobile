@@ -253,6 +253,7 @@ mockModule('./workItemParts', () => ({
       action === 'askForChanges' ? { label, replyTarget: row?.[action] } : { label, command: row?.[action] },
     ),
   openWorkReply: (target: unknown) => replies.push(target),
+  plainWords: (text: string) => text,
 }));
 
 const { StatusesSection } = await import('./InboxStatuses');

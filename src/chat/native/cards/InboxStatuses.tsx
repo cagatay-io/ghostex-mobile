@@ -1,10 +1,9 @@
 /**
  * The Inbox's Statuses section (gx-chat-core `extras::inbox_statuses`, the dock's `statuses`): the
- * Live pages that ask nothing and the to-do style statuses, under the asks, each with a gray mark
- * (a page, or a to-do's checkbox), its title, when it was sent and a small Seen check at its end
- * (no swipe). Its header folds it (the core keeps the fold); a tap opens the page, which moves it
- * to Recent, or a to-do style status in the dock's sheet with Seen in place of Done; "N more" shows
- * the rest in place; its header clears them all with the Inbox's Undo toast. The phone only
+ * Live pages that ask nothing and the to-do style statuses, under the asks, each one line: a mark
+ * (a page, or a to-do's checkbox), its title and when it was sent (no swipe). A tap opens the row
+ * in place with its buttons (`StatusRow`). Its header folds it (the core keeps the fold); "N more"
+ * shows the rest in place; its header clears them all with the Inbox's Undo toast. The phone only
  * lays out what the core gives; an older core sends no `statuses` (or no `seen`) and draws less.
  *
  * CDXC:Coordinators 2026-12-06 SEE-ALSO: the user's decision lives in the main repo's
@@ -12,7 +11,7 @@
  * (apps/desktop/src/app/native_chat/inbox_statuses.rs).
  */
 import { useRef, useState } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View, type ViewInstance } from 'react-native';
 
 import { coreText } from '../../../i18n/coreText';
 import { CountBadge } from '../../../components/common/CountBadge';
@@ -36,12 +35,14 @@ import {
   WorkDescription,
   WorkMenuList,
   openWorkReply,
+  plainWords,
   workMenuRows,
   type WorkMenuRow,
 } from './workItemParts';
 import { useDropWaitingReply, useQuestionReplyOwner } from '../transcript/QuestionReply';
 import { ratingMark } from '../../../inbox/rating';
 import { restMark } from '../../../inbox/restMark';
+import { nextSuggestion } from './SuggestionQueue';
 
 /** The dock's Statuses section, or null when no status is unread. */
 /**
@@ -152,6 +153,7 @@ export function StatusesSection({
   scope = null,
   part,
   onQueued,
+  onOpened,
   catchUp = null,
   openOverride,
   onToggle,
@@ -164,6 +166,8 @@ export function StatusesSection({
   part?: 'header' | 'body';
   /** Queue it was tapped on a row: the list keeps its height (SuggestionQueue.tsx). */
   onQueued?: () => void;
+  /** A row opened in place: the list brings all of it into view (`revealInDock`). */
+  onOpened?: (row: ViewInstance | null) => void;
   /** The Catch up over what finished (`dockFinishedCatchUp`), for the Finished header's ▶. */
   catchUp?: JsonRecord | null;
   openOverride?: boolean;
@@ -173,6 +177,8 @@ export function StatusesSection({
   const styles = useStyles();
   const owner = useQuestionReplyOwner();
   const [menuRow, setMenuRow] = useState<JsonRecord | null>(null);
+  /** The row open in place, one at a time. */
+  const [openRow, setOpenRow] = useState<string | null>(null);
   // The ⋯'s rows as they were when it opened: a row that arrives meanwhile is not in them.
   const [menu, setMenu] = useState<WorkMenuRow[] | null>(null);
   const afterMenuDismiss = useRef<(() => void) | null>(null);
@@ -289,119 +295,31 @@ export function StatusesSection({
     <View>
       {open
         ? rows.map((row) => {
-            if (obj(row.review) !== null) {
-              return (
-                <ReviewRow
-                  key={str(row, 'key')}
-                  list={listGuard}
-                  row={row}
-                  dispatch={dispatch}
-                  onShow={onShow}
-                  onMenu={() => setMenuRow(row)}
-                />
-              );
-            }
-            const openCommand = obj(row.open);
-            const seenCommand = obj(row.seen);
-            const note = isTrue(row, 'note');
-            // A suggestion's row has its word and title; its card names the thread.
-            const suggestion = note && str(row, 'noteKind') === 'suggestion';
-            const word = suggestionWord(row);
-            const rating = ratingMark(row.priority);
-            const thread = suggestion ? '' : str(row, 'thread');
             const key = str(row, 'key');
-            const sent = str(row, 'age') || str(row, 'sent');
-            const sentTime = sent.length > 0 ? <Text style={styles.rowSent}>{sent}</Text> : null;
-            const threadName =
-              thread.length > 0 ? (
-                <Text style={styles.rowThread} numberOfLines={1}>
-                  {thread}
-                </Text>
-              ) : null;
-            const belowTitle = finished && (thread.length > 0 || seenCommand !== null);
-            const seenLabel = str(row, 'seenLabel') || 'Seen';
-            const rowLabel = [word, str(row, 'title'), rating.word, thread, sent].filter((part) => part.length > 0).join(', ');
-            const hasLongPressMenu = arr(row.menu).length > 0;
-            // Queue it beside the check, so many can be queued one after the other (SuggestionQueue.tsx).
-            const queueIt = obj(obj(row.suggestion)?.doIt);
-            const queueCommand = queueIt !== null && isTrue(queueIt, 'queues') ? obj(queueIt.command) : null;
-            const queueLabel = coreText(str(queueIt, 'label'));
             return (
-              <View key={key} style={!finished && styles.suggestionRow}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={rowLabel}
-                  {...workActions(hasLongPressMenu ? () => setMenuRow(row) : undefined)}
-                  style={({ pressed }) => [
-                    styles.row,
-                    !finished && styles.suggestionText,
-                    belowTitle && styles.withFooter,
-                    pressed && { backgroundColor: P.ink(0.04) },
-                  ]}
-                  onPress={() => {
-                    if (note) onShow(key);
-                    else if (openCommand !== null) dispatch(openCommand as never);
-                  }}
-                >
-                  <View style={inboxRow.line}>
-                    <InboxRowIcon>
-                      <StatusRowMark row={row} inFinished={finished} size={13} />
-                    </InboxRowIcon>
-                    <View style={inboxRow.title}>
-                      <Text style={styles.rowTitle}>
-                        {word.length > 0 ? <Text style={styles.suggestionWord}>{`${word}  `}</Text> : null}
-                        {str(row, 'title')}
-                      </Text>
-                      {!finished && threadName !== null ? (
-                        <View style={styles.rowMeta}>
-                          {threadName}
-                          {sentTime}
-                        </View>
-                      ) : null}
-                    </View>
-                    {rating.word.length > 0 ? (
-                      <Text style={[styles.rowSent, rating.first && { color: P.foreground }]}>{rating.word}</Text>
-                    ) : null}
-                    {finished || threadName === null ? sentTime : null}
-                  </View>
-                  {belowTitle ? (
-                    <View style={[styles.rowMeta, styles.footer, seenCommand !== null && styles.withSeen]}>
-                      {threadName}
-                    </View>
-                  ) : null}
-                </Pressable>
-                {queueCommand !== null ? (
-                  <View style={[styles.seen, styles.queue]}>
-                    <WorkButton
-                      iconOnly
-                      icon="playlist-add"
-                      label={queueLabel}
-                      accessibilityLabel={`${queueLabel}: ${str(row, 'title')}`}
-                      hitSlop={7}
-                      onPress={() => {
-                        animateNextFold();
-                        onQueued?.();
-                        dispatch(queueCommand as never);
-                      }}
-                    />
-                  </View>
-                ) : null}
-                {/* CDXC:Coordinators 2026-12-21 DECISION: Match Pings' 30-point buttons, with
-                    a separate 44-point tap area. Finished puts Seen below the age (Q2168, Q2169). */}
-                {seenCommand !== null ? (
-                  <View style={[styles.seen, finished && styles.finishedSeen]}>
-                    <WorkButton
-                      iconOnly
-                      // A suggestion is dismissed, not seen (desktop native_chat/suggestion_queue.rs).
-                      icon={obj(row.suggestion) !== null ? 'x' : 'check'}
-                      label={seenLabel}
-                      accessibilityLabel={`${seenLabel}: ${str(row, 'title')}`}
-                      hitSlop={7}
-                      onPress={() => dispatch(seenCommand as never)}
-                    />
-                  </View>
-                ) : null}
-              </View>
+              <StatusRow
+                key={key}
+                row={row}
+                inFinished={finished}
+                open={openRow === key}
+                list={listGuard}
+                scope={scope}
+                dispatch={dispatch}
+                onToggle={() => {
+                  animateNextFold();
+                  setOpenRow(openRow === key ? null : key);
+                }}
+                onOpened={onOpened}
+                onShow={() => onShow(key)}
+                onMenu={arr(row.menu).length > 0 ? () => setMenuRow(row) : undefined}
+                onQueue={(command) => {
+                  animateNextFold();
+                  onQueued?.();
+                  // The next one opens in its place, as in the dock's sheet.
+                  setOpenRow(nextSuggestion(rows, key));
+                  dispatch(command as never);
+                }}
+              />
             );
           })
         : null}
@@ -461,84 +379,183 @@ export function StatusesSection({
   );
 }
 
+/** A few lines of Markdown as plain words, for an open row. */
+function plainLead(markdown: string): string {
+  return plainWords(markdown)
+    .replace(/^\s*(?:[-*+>]|#{1,6}|\d+[.)])\s+/gm, '')
+    .replace(/\*\*|`/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 /**
- * One item to review (desktop inbox_statuses.rs `dock_review_row`): its blue mark, its title and when it came, with
- * Merge? before the time on work that waits for a yes, and
- * under them its one button, Open and then Approve once opened. A tap on the row
- * opens it: a page as a page, the rest as its card in the dock's sheet, which says what to check. A long press has
- * its actions (`workMenuRows`). An opened one stays, dimmed, until its button is pressed.
+ * One row of Review, Suggestions or Finished: its mark, its title and when it came, on one line, with a suggestion's
+ * rating or Merge? before the time. A tap opens it in place: the whole title, the first lines of its text (a tap on
+ * them opens its card) and its buttons. A long press has its actions (`workMenuRows`).
  *
- * CDXC:Coordinators 2026-12-24 SEE-ALSO: the user's decisions live in the main repo's
- * packages/gx-chat-core/src/extras/inbox_review.rs.
+ * CDXC:Inbox 2026-12-29 DECISION:
+ * User, of a suggestion's row with its word, its time in the middle and two buttons over three lines: "I don't like the
+ * layout of this one ... It's a very bad layout". Of four one-line layouts they picked "Only the title": a row looks
+ * like a Ping's, no buttons until a tap opens it in place, one row at a time. The word (Bug, Risk) and the thread's name
+ * are left to the open row and the card. Supersedes, for the phone's Inbox above the chat box, the 2026-12-26 Queue it
+ * and Dismiss on every row, the 2026-12-21 check under a Finished row's age, and opening a page or card with the first tap.
+ * SEE-ALSO: packages/gx-chat-core/src/extras/inbox_review.rs in the main repo (what waits in Review, and its buttons).
  */
-function ReviewRow({
-  list,
+function StatusRow({
   row,
+  inFinished,
+  open,
+  list,
+  scope,
   dispatch,
+  onToggle,
+  onOpened,
   onShow,
   onMenu,
+  onQueue,
 }: {
+  row: JsonRecord;
+  inFinished: boolean;
+  open: boolean;
   /** What Approve belongs to: all that waits in Review and the rows as they stand, which move when one comes or goes. */
   list: AnswerGuard;
-  row: JsonRecord;
+  scope: ReplyDraftScope | null;
   dispatch: (action: never) => void;
-  onShow: (key: string) => void;
-  onMenu: () => void;
+  onToggle: () => void;
+  onOpened?: (row: ViewInstance | null) => void;
+  /** Opens the row's card in the dock's sheet. */
+  onShow: () => void;
+  onMenu?: () => void;
+  onQueue: (command: JsonRecord) => void;
 }) {
   const P = useTranscriptTheme();
   const styles = useStyles();
-  const review = obj(row.review) ?? {};
-  const button = obj(review.button);
+  const view = useRef<ViewInstance | null>(null);
+  const height = useRef(0);
+  const review = obj(row.review);
+  const suggestion = obj(row.suggestion);
   const title = str(row, 'title');
+  const word = suggestionWord(row);
+  const rating = ratingMark(row.priority);
   const asks = restMark(row);
+  const thread = str(row, 'noteKind') === 'suggestion' ? '' : str(row, 'thread');
   const sent = str(row, 'age') || str(row, 'sent');
-  const opened = isTrue(review, 'opened');
-  const openWith = (command: JsonRecord | null) => {
-    if (command !== null) dispatch(command as never);
-    else onShow(str(row, 'key'));
-    const onOpen = obj(review.onOpen);
-    if (onOpen !== null) dispatch(onOpen as never);
-  };
-  // Approve takes Open's place as soon as that was tapped, so a second quick tap would approve what nobody has seen yet.
-  const waits = useAnswerGuard(str(row, 'key'), [realStr(button, 'label')]);
-  const opens = isTrue(review, 'opens');
-  const guard: AnswerGuard = opens ? AT_ONCE : { ...waits, press: (send) => list.press(waits.press(send)) };
+  const text = plainLead(review !== null ? str(review, 'what') : str(row, 'body')) || str(row, 'foundBy');
   return (
-    <View>
+    <View
+      ref={view}
+      style={open && styles.openRow}
+      onLayout={(event) => {
+        // Only when it grew, so rows that come or go around an open one don't move the list.
+        const { height: now } = event.nativeEvent.layout;
+        if (open && now > height.current) onOpened?.(view.current);
+        height.current = now;
+      }}
+    >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={[title, asks, sent].filter((part) => part.length > 0).join(', ')}
+        accessibilityLabel={[word, title, rating.word, asks, thread, sent].filter((part) => part.length > 0).join(', ')}
+        accessibilityState={{ expanded: open }}
         {...workActions(onMenu)}
-        style={({ pressed }) => [styles.row, styles.withFooter, pressed && { backgroundColor: P.ink(0.04) }]}
-        onPress={() => openWith(isTrue(row, 'note') ? null : obj(row.open))}
+        style={({ pressed }) => [styles.row, pressed && { backgroundColor: P.ink(0.04) }]}
+        onPress={onToggle}
       >
         <View style={inboxRow.line}>
           <InboxRowIcon>
-            <StatusRowMark row={row} inFinished={false} size={13} />
+            <StatusRowMark row={row} inFinished={inFinished} size={13} />
           </InboxRowIcon>
-          <View style={inboxRow.title}>
-            <Text style={[styles.rowTitle, opened && { color: P.cardMuted }]}>{title}</Text>
-          </View>
+          <Text
+            numberOfLines={open ? undefined : 1}
+            style={[inboxRow.title, styles.rowTitle, isTrue(review, 'opened') && { color: P.cardMuted }]}
+          >
+            {title}
+          </Text>
+          {rating.word.length > 0 ? (
+            <Text style={[styles.rowSent, rating.first && { color: P.foreground }]}>{rating.word}</Text>
+          ) : null}
           <RestMark words={asks} />
           {sent.length > 0 ? <Text style={styles.rowSent}>{sent}</Text> : null}
         </View>
-        <View style={[styles.rowMeta, styles.footer, styles.reviewFooter]} />
       </Pressable>
-      {button !== null ? (
-        <View style={styles.reviewButton}>
+      {open && (text.length > 0 || word.length > 0) ? (
+        <Pressable accessibilityRole="button" accessibilityHint="Shows details" style={styles.openText} onPress={onShow}>
+          <Text style={styles.openWords} numberOfLines={3}>
+            {word.length > 0 ? <Text style={styles.openWord}>{`${word}  `}</Text> : null}
+            {text}
+          </Text>
+        </Pressable>
+      ) : null}
+      {!open ? null : suggestion !== null ? (
+        <SuggestionFoot
+          card={str(row, 'key')}
+          actions={suggestion}
+          busy={isTrue(row, 'busy')}
+          dispatch={dispatch}
+          scope={scope}
+          onQueue={onQueue}
+        />
+      ) : (
+        <StatusFoot row={row} thread={thread} list={list} dispatch={dispatch} onShow={onShow} />
+      )}
+    </View>
+  );
+}
+
+/** An open row's buttons in Review and Finished: Open, then Approve (or Merge) once it was opened, or Seen. */
+function StatusFoot({
+  row,
+  thread,
+  list,
+  dispatch,
+  onShow,
+}: {
+  row: JsonRecord;
+  thread: string;
+  list: AnswerGuard;
+  dispatch: (action: never) => void;
+  onShow: () => void;
+}) {
+  const styles = useStyles();
+  const title = str(row, 'title');
+  const review = obj(row.review);
+  const answer = review !== null && !isTrue(review, 'opens') ? obj(review.button) : null;
+  const answerCommand = obj(answer?.command);
+  const seen = review === null ? obj(row.seen) : null;
+  const seenLabel = coreText(str(row, 'seenLabel') || 'Seen');
+  // Approve comes beside Open as soon as that was tapped, so a second quick tap would approve what nobody has seen yet.
+  const waits = useAnswerGuard(str(row, 'key'), [realStr(answer, 'label')]);
+  const openIt = () => {
+    const page = isTrue(row, 'note') ? null : obj(row.open);
+    if (page !== null) dispatch(page as never);
+    else onShow();
+    const onOpen = obj(review?.onOpen);
+    if (onOpen !== null) dispatch(onOpen as never);
+  };
+  return (
+    <View style={styles.suggestionFoot}>
+      <Text style={styles.rowThread} numberOfLines={1}>
+        {thread}
+      </Text>
+      <View style={styles.suggestionRight}>
+        <WorkButton keep label={coreText('Open')} accessibilityLabel={`${coreText('Open')}: ${title}`} onPress={openIt} />
+        {answer !== null && answerCommand !== null ? (
           <WorkButton
             keep
-            label={str(button, 'label')}
-            accessibilityLabel={`${str(button, 'label')}: ${title}`}
-            hitSlop={7}
-            onPress={guard.press(() => {
-              const command = obj(button.command);
-              if (opens) openWith(command);
-              else if (command !== null) dispatch(command as never);
-            })}
+            label={coreText(str(answer, 'label'))}
+            accessibilityLabel={`${coreText(str(answer, 'label'))}: ${title}`}
+            onPress={list.press(waits.press(() => dispatch(answerCommand as never)))}
           />
-        </View>
-      ) : null}
+        ) : null}
+        {seen !== null ? (
+          <WorkButton
+            iconOnly
+            icon="check"
+            label={seenLabel}
+            accessibilityLabel={`${seenLabel}: ${title}`}
+            onPress={() => dispatch(seen as never)}
+          />
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -787,6 +804,9 @@ export function StatusActionButton({
   );
 }
 
+/** Where a row's title begins: under it stand an open row's text and buttons. */
+const OPEN_TEXT_LEFT = 8 + inboxRow.icon.width + inboxRow.line.gap;
+
 const useStyles = themedStyles((P) => ({
   head: {
     flexDirection: 'row',
@@ -800,8 +820,6 @@ const useStyles = themedStyles((P) => ({
   headMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
   headLabel: { flexShrink: 1, fontSize: PROSE_SIZE, lineHeight: PROSE_LINE, color: P.muted },
   catchUp: { width: 32, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  suggestionRow: { flexDirection: 'row', alignItems: 'center' },
-  suggestionText: { flex: 1, paddingRight: 0 },
   row: {
     alignSelf: 'stretch',
     minWidth: 0,
@@ -809,21 +827,15 @@ const useStyles = themedStyles((P) => ({
     paddingHorizontal: 8,
     borderRadius: 8,
   },
-  seen: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: 1 },
-  queue: { width: 40, marginRight: 0 },
-  finishedSeen: { position: 'absolute', bottom: 3, right: 0 },
-  withFooter: { paddingBottom: 3 },
-  footer: { paddingLeft: inboxRow.icon.width + inboxRow.line.gap },
-  withSeen: { minHeight: 44, paddingRight: 44 },
-  reviewFooter: { minHeight: 44, paddingRight: 96 },
+  openRow: { marginVertical: 2, borderRadius: 8, backgroundColor: P.ink(0.05) },
+  openText: { paddingLeft: OPEN_TEXT_LEFT, paddingRight: 18, paddingBottom: 10 },
+  openWords: { fontSize: PROSE_SIZE, lineHeight: PROSE_LINE, color: P.cardMuted },
+  openWord: { fontWeight: '500', color: P.muted },
   restMark: { flexShrink: 0, fontSize: PROSE_SIZE, lineHeight: PROSE_LINE, color: P.foreground },
-  reviewButton: { position: 'absolute', bottom: 10, right: 8 },
   whatToCheck: { marginTop: 10, gap: 2 },
   whatLabel: { fontSize: PROSE_SIZE, lineHeight: PROSE_LINE, fontWeight: '500', color: P.foreground },
   rowTitle: { fontSize: PROSE_SIZE, lineHeight: PROSE_LINE, color: P.foreground },
-  suggestionWord: { color: P.cardMuted },
   foundBy: { marginTop: 10, fontSize: PROSE_SIZE, lineHeight: PROSE_LINE, color: P.cardMuted },
-  rowMeta: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   rowThread: { flex: 1, minWidth: 0, fontSize: 12.5, lineHeight: 17, color: P.cardMuted },
   rowSent: {
     flexShrink: 0,
@@ -839,7 +851,7 @@ const useStyles = themedStyles((P) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingLeft: 31,
+    paddingLeft: OPEN_TEXT_LEFT,
     paddingRight: 8,
     paddingBottom: 8,
   },

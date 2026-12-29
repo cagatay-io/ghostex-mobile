@@ -276,7 +276,7 @@ export function TextArea({ style, children }: { style?: StyleProp<ViewStyle>; ch
 }
 
 /** A Markdown text as words to copy: a link becomes its label. */
-function plainWords(markdown: string): string {
+export function plainWords(markdown: string): string {
   return markdown.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
 }
 
