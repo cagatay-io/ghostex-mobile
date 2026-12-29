@@ -110,16 +110,18 @@ const DEFINE_FIND = String.raw`(() => {
     if (!layer) {
       const host = document.createElement('div');
       host.setAttribute('aria-hidden', 'true');
-      host.style.cssText = 'position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:2147483647';
+      // It hangs on the page, not on the window: an iPhone moves the window a moment after a scroll, unannounced.
+      host.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:2147483647';
       layer = { host, root: host.attachShadow({ mode: 'closed' }) };
     }
     if (!layer.host.isConnected) document.documentElement.appendChild(layer.host);
-    const boxes = [], low = Math.max(innerHeight, seen().bottom);
+    const boxes = [], low = Math.max(innerHeight, seen().bottom), wide = document.documentElement.clientWidth;
     const from = layer.host.getBoundingClientRect();
     hits.forEach((hit, index) => {
       if (!boxed(hit)) return;
       for (const r of hit.getClientRects()) {
-        if (r.bottom < 0 || r.top > low || !r.width) continue;
+        // Nothing beside the page either, or it would grow wider.
+        if (r.bottom < 0 || r.top > low || !r.width || r.left < 0 || r.right > wide) continue;
         const box = document.createElement('i');
         box.style.cssText = 'position:absolute;border-radius:2px;left:' + (r.left - from.left) + 'px;top:' + (r.top - from.top) + 'px;width:' + r.width + 'px;height:' + r.height + 'px;background:' + (index === here ? 'rgba(255,130,20,.6)' : 'rgba(255,214,0,.38)');
         boxes.push(box);
