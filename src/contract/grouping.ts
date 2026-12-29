@@ -1395,6 +1395,8 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
     const bucketSessions = sessionsByProjectKey.get(projectKey);
     if (bucketSessions === undefined) return;
     const project = projectKey.startsWith('id:') ? (projectById.get(projectKey.slice(3)) ?? null) : null;
+    // The list leaves this project out, and its coordinators' threads all moved under them (`foldCrossProjectThreads`).
+    if (project === null && bucketSessions.length === 0) return;
     // The Autopilot list draws Ghostex AI's card alone; Autopilot's rows were lifted (and its threads folded) into it.
     if (autopilotRows === 'only' && project?.isHome !== true) return;
     // Ghostex Help's chats stand in Chats, so its own project shows only where the computer has no Chats.
@@ -1596,7 +1598,12 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
     const threadProjectOf = (session: GhostexSession): { threadProject?: string } => {
       if (session.projectId === projectId || !movedThreads.has(coordinatorRowKey(session))) return {};
       const own = projectById.get(session.projectId);
-      if (own === undefined || own.isNoProject === true || own.isHome === true) return {};
+      // Active projects may leave out the project the thread works in; its session still names it.
+      if (own === undefined) {
+        const unlisted = homeChats.projectIds.has(session.projectId) ? '' : session.projectName.trim();
+        return unlisted.length > 0 && unlisted !== 'No project' ? { threadProject: unlisted } : {};
+      }
+      if (own.isNoProject === true || own.isHome === true) return {};
       const name = projectDisplayName(own).trim();
       return name.length > 0 ? { threadProject: name } : {};
     };
