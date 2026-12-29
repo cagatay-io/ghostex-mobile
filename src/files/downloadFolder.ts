@@ -29,7 +29,7 @@ export async function readDownloadFolder(): Promise<string | null> {
   return uri;
 }
 
-/** The folder's own name, read from its address (`…/tree/primary%3ADownload%2FGhostex`). */
+/** Where the folder is on the phone, read from its address: `…/tree/primary%3ADownload%2FGhostex` is Download/Ghostex. */
 export function downloadFolderName(uri: string): string {
   let path = uri.replace(/\/+$/u, '');
   path = path.slice(path.lastIndexOf('/') + 1);
@@ -38,7 +38,7 @@ export function downloadFolderName(uri: string): string {
   } catch {
     // Shown as it is.
   }
-  return path.split(/[/:]/u).pop() || path;
+  return path.slice(path.indexOf(':') + 1) || path;
 }
 
 /** Opens the system's folder picker and keeps what is picked; `null` when it was closed. */

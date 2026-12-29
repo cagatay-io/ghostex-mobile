@@ -19,7 +19,8 @@ import { create } from 'zustand';
 import { GhostexNative } from '../../modules/ghostex-native/src';
 import { clearToast, showToast } from '../components/common/toastStore';
 import { SaveFileCopy } from '../copy/savePhoneFile';
-import { computerBrowserLinkPath, computerFileUrl, viewerProject } from '../docs/mediaStream';
+import { computerBrowserLinkPath, computerFileUrl, projectRelativePath, viewerProject } from '../docs/mediaStream';
+import { remotePathForChatFile } from '../docs/openDoc';
 import { baseName } from '../docs/paths';
 import { useMachinesStore } from '../machines/store';
 import { mimeTypeForFileName, safeTransferFileName } from '../remoteScreen/filesApi';
@@ -54,8 +55,18 @@ export async function chatFileAddress({ machineId, projectId, sessionId, path }:
   const project = viewerProject(machine.id, projectId);
   const absolute = /^(\/|[a-z]:[\\/])/iu.test(path);
   if (project !== null && (absolute || sessionId.length === 0)) return computerFileUrl(machine, path, project);
-  const link = await computerBrowserLinkPath(machine, path, projectId, sessionId);
-  return `${await gxserverPhoneOrigin(machine)}${link}`;
+  try {
+    const link = await computerBrowserLinkPath(machine, path, projectId, sessionId);
+    return `${await gxserverPhoneOrigin(machine)}${link}`;
+  } catch (refusal) {
+    // The computer makes a browser link only for the kinds a browser shows, so not for a document or an archive. One
+    // of the project comes through the project's file link, as it does in Files; outside it the refusal stands.
+    const placed = project === null ? null : remotePathForChatFile(path, project.projectPath);
+    if (project === null || placed === null || projectRelativePath(placed, project.projectPath) === null) throw refusal;
+    return computerFileUrl(machine, placed, project).catch(() => {
+      throw refusal;
+    });
+  }
 }
 
 /** Download on a file of a chat or of Files. */
