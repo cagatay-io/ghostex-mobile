@@ -1643,6 +1643,10 @@ function useChatViewRequests(
             } else if (request.action === 'openSettingsPage' && pageOf(request.params) === 'agents') {
               // The model picker's "+": this computer's Agent CLIs, where agents are installed.
               navigation.navigate('MachineSection', { machineId, section: 'tools' });
+            } else if (request.action === 'openSettingsPage' && pageOf(request.params) === 'permissions') {
+              // "For all chats…" on an approval card and in the mode's list: the level of this chat's computer.
+              pickSettingsComputer(machineId);
+              navigation.navigate('SettingsPage', { page: 'permissions' });
             } else if (request.action === 'openSettingsPage' && pageOf(request.params) === 'connectors') {
               // The Session details panel's Connectors Manage: Settings › Connectors at this chat's computer.
               pickConnectorsComputer(machineId);

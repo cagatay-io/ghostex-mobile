@@ -1662,6 +1662,8 @@ export type QuestionCard = {
   realApprovalDetail?: string;
   /** Optional brief note explaining why an approval still reached the user (e.g. in Full access). */
   approvalReason?: string;
+  /** Which level asked, "Stop asking in this chat" and its notice (`questions/approval_why.rs`). Desktop: `approval_why.rs`. */
+  approvalWhy?: Json;
   /** Real-text twin of `approvalReason` while Broadcast mode masks it (never drawn). */
   realApprovalReason?: string;
   /** Processed approval display spans (hidden/bidi/control/escape markers + start/end shortening). */

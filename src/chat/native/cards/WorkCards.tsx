@@ -53,6 +53,7 @@ import { useMachinesStore } from '../../../machines/store';
 import { SidebarPalette, GhostexUiScale } from '../../../theme/palette';
 import { permissionMark } from './permissionMark';
 import { ApprovalCommand } from './ApprovalCommand';
+import { ApprovalWhy } from './ApprovalWhy';
 import { Glyph, type GlyphName } from './icons';
 import { useAnswerGuard } from './AnswerGuard';
 import { ApprovalSpansText, hasApprovalSpans, omittedApprovalChars } from './ApprovalText';
@@ -2296,6 +2297,12 @@ function DockRow({
       ) : !opened && str(row, 'command').trim().length > 0 ? (
         <CommandStrip row={row} dispatch={chat.dispatch} computerName={computerName} compact />
       ) : null}
+      {/* The row stays its title and command; an opened approval also says which level asked. */}
+      {opened && obj(row.approvalWhy) !== null ? (
+        <View style={styles.dockWhy}>
+          <ApprovalWhy why={row.approvalWhy} dispatch={chat.dispatch} />
+        </View>
+      ) : null}
       {answerLine}
       {autopilotButtons ? (
         <View style={styles.dockAnswersOpen}>
@@ -3418,6 +3425,7 @@ const useStyles = themedStyles((P) => ({
   dockPressOpen: { paddingBottom: 2 },
   dockDetailArea: { paddingHorizontal: 8, paddingBottom: 6 },
   // The answers' line sits `OPENED_ROW_GAP` under the text.
+  dockWhy: { paddingHorizontal: 16, paddingTop: 10 },
   dockDetailAreaAnswers: { paddingBottom: OPENED_ROW_GAP },
   // An opened row is its own card, a little lighter than the dock (desktop `dock_row`).
   // A dock row's ask in its sheet (`DockRow` with `onClose`): the sheet's own panel is its card.

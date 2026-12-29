@@ -370,6 +370,8 @@ export type ActionFields = {
   /** Pictures for the answer are being saved: its Send waits (core `questions/async_controller.rs`). */
   asyncQuestionImagesPending: { pending: boolean };
   dismissNotice: {};
+  /** An approval card's "Stop asking in this chat", its notice's buttons, and "Open my Claude rules" (`approvalWhy` carries each). */
+  stopAsking: { op: 'open' | 'back' | 'confirm' | 'rules'; id: string };
   noticePrimary: { kind?: string; choiceIndex?: number };
   noticeSecondary: { kind?: string; choiceIndex?: number };
 
