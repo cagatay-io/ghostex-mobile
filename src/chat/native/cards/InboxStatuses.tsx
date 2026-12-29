@@ -41,7 +41,7 @@ import {
 } from './workItemParts';
 import { useDropWaitingReply, useQuestionReplyOwner } from '../transcript/QuestionReply';
 import { ratingWords } from '../../../inbox/rating';
-import { RatingMark } from '../../../inbox/RatingMark';
+import { ageWidth, RatingMark } from '../../../inbox/RatingMark';
 import { restMark } from '../../../inbox/restMark';
 
 /** The dock's Statuses section, or null when no status is unread. */
@@ -311,7 +311,7 @@ export function StatusesSection({
             const thread = suggestion ? '' : str(row, 'thread');
             const key = str(row, 'key');
             const sent = str(row, 'age') || str(row, 'sent');
-            const sentTime = sent.length > 0 ? <Text style={styles.rowSent}>{sent}</Text> : null;
+            const sentTime = sent.length > 0 ? <Text style={[styles.rowSent, { minWidth: ageWidth(PROSE_SIZE) }]}>{sent}</Text> : null;
             const threadName =
               thread.length > 0 ? (
                 <Text style={styles.rowThread} numberOfLines={1}>
@@ -347,7 +347,6 @@ export function StatusesSection({
                     <InboxRowIcon>
                       <StatusRowMark row={row} inFinished={finished} size={13} />
                     </InboxRowIcon>
-                    <RatingMark rating={row.priority} light={P.light} muted={P.muted} size={PROSE_SIZE} />
                     <View style={inboxRow.title}>
                       <Text style={styles.rowTitle}>
                         {word.length > 0 ? <Text style={styles.suggestionWord}>{`${word}  `}</Text> : null}
@@ -360,6 +359,7 @@ export function StatusesSection({
                         </View>
                       ) : null}
                     </View>
+                    <RatingMark rating={row.priority} light={P.light} muted={P.muted} size={PROSE_SIZE} />
                     {finished || threadName === null ? sentTime : null}
                   </View>
                   {belowTitle ? (
@@ -828,6 +828,7 @@ const useStyles = themedStyles((P) => ({
     fontSize: PROSE_SIZE,
     lineHeight: PROSE_LINE,
     color: P.muted,
+    textAlign: 'right',
     fontVariant: ['tabular-nums'],
   },
   more: { paddingLeft: 31, paddingRight: 8, paddingTop: 2, paddingBottom: 6, fontSize: PROSE_SIZE, color: P.muted },

@@ -48,7 +48,7 @@ import { supportsShareLinks } from '../sharing/api';
 import { canSendToClaude } from '../sharing/sendToClaude';
 import { openInboxChat, openInboxItem, openInboxSender } from '../inbox/open';
 import { ratingWords } from '../inbox/rating';
-import { RatingMark } from '../inbox/RatingMark';
+import { ageWidth, RatingMark } from '../inbox/RatingMark';
 import { restMark } from '../inbox/restMark';
 import {
   canClearFinished,
@@ -858,7 +858,6 @@ export default function InboxScreen({ navigation }: Props) {
             onHold={(frame) => setMenu({ kind: 'item', project, item, frame })}
           >
             <Glyph name={mark.name} size={18} color={mark.color} />
-            <RatingMark rating={item.rating} light={appearance.light} muted={muted} />
             <View style={styles.itemLine}>
               <Text
                 numberOfLines={1}
@@ -884,7 +883,8 @@ export default function InboxScreen({ navigation }: Props) {
                 {asks}
               </Text>
             ) : null}
-            <Text style={[styles.age, { color: muted }]}>
+            <RatingMark rating={item.rating} light={appearance.light} muted={muted} />
+            <Text style={[styles.age, { color: muted, minWidth: ageWidth(13) }]}>
               {item.busy ? InboxCopy.sending : item.count || age(item.at)}
             </Text>
             <SuggestionButtons
@@ -1183,7 +1183,7 @@ const styles = StyleSheet.create({
   itemTitle: { fontSize: 15.5 },
   small: { fontSize: 13, lineHeight: 18 },
   asks: { flexShrink: 0, fontSize: 13 },
-  age: { fontSize: 13, fontVariant: ['tabular-nums'] },
+  age: { fontSize: 13, textAlign: 'right', fontVariant: ['tabular-nums'] },
   rowButtons: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   rowButton: { width: 34, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   fold: {

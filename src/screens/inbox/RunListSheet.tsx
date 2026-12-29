@@ -14,7 +14,7 @@ import { InboxCopy } from '../../copy';
 import { coreText } from '../../i18n/coreText';
 import { inboxMark } from '../../inbox/mark';
 import { plainTitle } from '../../inbox/list';
-import { RatingMark } from '../../inbox/RatingMark';
+import { ageWidth, RatingMark } from '../../inbox/RatingMark';
 import { sameStep, type InboxRun, type InboxRunEntry, type InboxRunSection, type InboxStepId } from '../../inbox/run';
 import { changeInboxRun, restoreInInboxRun, whyNotRestored } from '../../inbox/runStore';
 import { GhostexRadii } from '../../theme/palette';
@@ -81,14 +81,14 @@ function List({
         ) : (
           <Glyph name={mark.name} size={17} color={mark.color} />
         )}
-        {done ? null : <RatingMark rating={entry.item.rating} light={light} muted={muted} />}
         <Text numberOfLines={1} style={[styles.title, { color: done ? muted : foreground }]}>
           {entry.item.suggestion !== null ? (
             <Text style={{ color: muted }}>{`${coreText(entry.item.suggestion.word)}  `}</Text>
           ) : null}
           {title}
         </Text>
-        <Text style={[styles.small, { color: muted }]}>
+        {done ? null : <RatingMark rating={entry.item.rating} light={light} muted={muted} />}
+        <Text style={[styles.small, { color: muted, minWidth: ageWidth(13), textAlign: 'right' }]}>
           {entry.fresh && !done ? InboxCopy.newMark : entry.item.at === null ? '' : ageLabel(now, entry.item.at)}
         </Text>
         {restores ? (

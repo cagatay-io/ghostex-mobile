@@ -1,11 +1,11 @@
 /**
- * A suggestion's rating between its icon and its title: P0 to P3, each in a light colour of its own. The words are in
- * the row's menu and in what a screen reader says.
+ * A suggestion's rating right before its row's time: P0 to P3, each in a light colour of its own. The words are in the
+ * row's menu and in what a screen reader says.
  *
  * SEE-ALSO: `rating_mark` in the main repo's apps/desktop/src/app/native_chat/row_rest.rs, which has the user's decision
- * and the same colours.
+ * and the same colours and place.
  */
-import { StyleSheet, Text } from 'react-native';
+import { PixelRatio, StyleSheet, Text } from 'react-native';
 
 import { ratingOf, ratingWords, type Rating } from './rating';
 
@@ -23,6 +23,9 @@ const LIGHT: Record<Rating, Look> = {
   p2: { fill: 'rgba(58,114,168,0.12)', words: '#31506d' },
   p3: { fill: 'rgba(38,38,38,0.06)', words: null },
 };
+
+/** The room a row's time takes in text of `size`: its widest three characters, so what stands before it is never pushed. */
+export const ageWidth = (size: number): number => Math.ceil(size * 2.3 * PixelRatio.getFontScale());
 
 export function RatingMark({
   rating,
@@ -45,7 +48,7 @@ export function RatingMark({
       accessibilityLabel={ratingWords(known)}
       style={[
         styles.mark,
-        { backgroundColor: fill, color: words ?? muted, fontSize: size * 0.92, lineHeight: size * 1.4, minWidth: size * 2 },
+        { backgroundColor: fill, color: words ?? muted, fontSize: size * 0.92, lineHeight: size * 1.4, minWidth: size * 2 * PixelRatio.getFontScale() },
       ]}
     >
       {known.toUpperCase()}
