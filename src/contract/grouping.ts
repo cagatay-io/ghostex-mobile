@@ -5,7 +5,6 @@
  * Android reference implementation (GhostexDrawerItem.buildItems).
  */
 
-import { resolveAgentIconId } from './mobileSummary/agentIcons';
 import { CHATS_LABEL } from './chief';
 import { folderProblemOf, type FolderProblemView } from './folderProblem';
 import { SessionCopy } from '../copy';
@@ -461,10 +460,11 @@ function isGroupedWorking(session: GhostexSession): boolean {
  * gx-core `is_plain_terminal`: a terminal with no agent in it.
  *
  * CDXC:Sidebar 2026-12-29 SEE-ALSO: the DECISION on `is_plain_terminal` in packages/gx-core/src/sidebar_view/ordering.rs:
- * a project's plain terminals sit under Terminals, right below Sessions.
+ * a project's plain terminals sit under Terminals, right below Sessions. It asks for no agent at all, not for an icon:
+ * one this phone doesn't know yet (a newer computer's) is still a chat.
  */
 function isPlainTerminal(session: GhostexSession): boolean {
-  return session.kind === 'terminal' && resolveAgentIconId(session.agentIcon, session.agentName) === 'terminal';
+  return session.kind === 'terminal' && !session.agent && !session.agentIcon && !session.agentName;
 }
 
 /**
@@ -690,6 +690,11 @@ function sessionKindRank(session: GhostexSession): number {
 
 function pinnedRank(session: GhostexSession): number {
   return session.isPinned ? 0 : 1;
+}
+
+/** Plain terminals stand last in a session group too (gx-core `order_rows_for_display`). */
+function terminalRank(session: GhostexSession): number {
+  return isPlainTerminal(session) ? 1 : 0;
 }
 
 function activityPriority(session: GhostexSession): number {
@@ -1714,6 +1719,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
         (left, right) =>
           sessionKindRank(left) - sessionKindRank(right) ||
           pinnedRank(left) - pinnedRank(right) ||
+          terminalRank(left) - terminalRank(right) ||
           (isNewSidebarSession(left, nowMs) || isNewSidebarSession(right, nowMs)
             ? compareForSidebarOrder(left, right, nowMs)
             : 0),

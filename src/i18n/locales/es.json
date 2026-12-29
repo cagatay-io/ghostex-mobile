@@ -3511,6 +3511,7 @@
  "Tell us what is broken, confusing or missing. Start Agent opens a session on your computer where an agent gathers the details and drafts the issue for the Ghostex GitHub.": "Cuéntanos qué está roto, qué confunde o qué falta. Iniciar agente abre una sesión en tu equipo donde un agente reúne los detalles y redacta el issue para el GitHub de Ghostex.",
  "Tell us what is broken, confusing or missing. You review the issue before it is posted publicly on the Ghostex GitHub.": "Cuéntanos qué está roto, qué confunde o qué falta. Revisas el issue antes de que se publique en el GitHub de Ghostex.",
  "Terminal": "Terminal",
+ "Terminals": "Terminales",
  "Terminal appearance": "Apariencia de la terminal",
  "Terminal background": "Fondo de la terminal",
  "Terminal background color": "Color de fondo de la terminal",

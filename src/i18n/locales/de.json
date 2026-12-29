@@ -3511,6 +3511,7 @@
  "Tell us what is broken, confusing or missing. Start Agent opens a session on your computer where an agent gathers the details and drafts the issue for the Ghostex GitHub.": "Sagen Sie uns, was nicht funktioniert, verwirrend ist oder fehlt. Agent starten öffnet auf Ihrem Computer eine Sitzung, in der ein Agent die Details sammelt und das Issue für das Ghostex-GitHub entwirft.",
  "Tell us what is broken, confusing or missing. You review the issue before it is posted publicly on the Ghostex GitHub.": "Sagen Sie uns, was nicht funktioniert, verwirrend ist oder fehlt. Sie prüfen das Issue, bevor es öffentlich auf dem Ghostex-GitHub gepostet wird.",
  "Terminal": "Terminal",
+ "Terminals": "Terminals",
  "Terminal appearance": "Terminal-Erscheinungsbild",
  "Terminal background": "Terminalhintergrund",
  "Terminal background color": "Terminalhintergrundfarbe",

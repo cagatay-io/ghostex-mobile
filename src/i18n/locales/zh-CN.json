@@ -3512,6 +3512,7 @@
  "Tell us what is broken, confusing or missing. Start Agent opens a session on your computer where an agent gathers the details and drafts the issue for the Ghostex GitHub.": "告诉我们哪里有问题、令人困惑或缺失。启动智能体会在你的电脑上打开一个会话，由智能体收集详情，并为 Ghostex GitHub 起草议题。",
  "Tell us what is broken, confusing or missing. You review the issue before it is posted publicly on the Ghostex GitHub.": "告诉我们哪里有问题、令人困惑或缺失。你会先审阅议题，然后它才会公开发布到 Ghostex GitHub。",
  "Terminal": "终端",
+ "Terminals": "终端",
  "Terminal appearance": "终端外观",
  "Terminal background": "终端背景",
  "Terminal background color": "终端背景颜色",
