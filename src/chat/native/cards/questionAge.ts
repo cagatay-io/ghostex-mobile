@@ -38,7 +38,8 @@ export function shortAge(age: string): string {
 export function noteAge(row: Readonly<Record<string, unknown>> | null | undefined, nowMs: number = Date.now()): string {
   const own = typeof row?.age === 'string' ? row.age : '';
   const sent = typeof row?.sent === 'string' ? row.sent : '';
-  const noTime = own.length > 0 ? own === row?.count : sent.length > 0;
+  // That core sends the clock time as the row's `age` too.
+  const noTime = own.length > 0 ? own === row?.count || own === sent : sent.length > 0;
   return noTime && typeof row?.at === 'number' ? ageLabel(nowMs, row.at) : shortAge(own || sent);
 }
 
