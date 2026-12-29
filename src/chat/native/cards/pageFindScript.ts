@@ -177,7 +177,9 @@ const DEFINE_FIND = String.raw`(() => {
     };
     if (inner()) return;
     const view = seen(), high = view.bottom - view.top;
-    settle(root, view, high * 0.12, Math.max(high * 0.3, bar + 8));
+    // Where little shows, a phone with its keyboard up, the box for changes can cover the lower half.
+    const under = Math.max(high * 0.3, bar + 8, Math.min(high * 0.5, 170));
+    settle(root, { ...view, bottom: view.bottom - under }, high * 0.12, 0);
     inner();
   };
   const tell = () => {
