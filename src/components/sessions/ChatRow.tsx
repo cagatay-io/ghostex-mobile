@@ -197,7 +197,7 @@ function ChatRow(props: ChatRowProps) {
   const maskedName = useWasmMaskedText(name);
   // Ghostex AI's name and a computer's own name stay real.
   const shownName = fixedName === undefined ? maskedName : name;
-  const id = useShortSessionId(fixedName === undefined ? session.sessionId : '', ink);
+  const id = useShortSessionId(item.chiefRow === true ? '' : session.sessionId, ink);
 
   const tag = resolveSessionTag(session, props.customSessionTags);
   const iconId = resolveAgentArtId(session.agentIcon, session.agentName.length > 0 ? session.agentName : session.agent);
