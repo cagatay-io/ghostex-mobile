@@ -11,12 +11,7 @@
 import { localized } from '../../i18n';
 import { ANDROID_SELF_UPDATE_ENABLED } from '../../config/featureFlags';
 import { DemoCopy } from '../../demo/copy';
-import {
-  ChatMenuCopy,
-  LicencesCopy,
-  NotificationSoundsCopy,
-  NotificationsCopy,
-} from '../../copy';
+import { ChatMenuCopy, LicencesCopy, NotificationSoundsCopy, NotificationsCopy } from '../../copy';
 import { CrashReportsSettingsCopy } from '../../copy/crashReports';
 import { MacPermissionsCopy } from '../../copy/macPermissions';
 import { PastRecordingsCopy } from '../../copy/pastRecordings';
