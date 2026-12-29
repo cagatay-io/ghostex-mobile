@@ -483,7 +483,8 @@ function StatusRow({
           >
             {title}
           </Text>
-          {suggestion !== null ? (
+          {/* Not `suggestion`: an older computer sends the rating and the count without the buttons. */}
+          {str(row, 'noteKind') === 'suggestion' ? (
             <View style={[styles.marks, { height: PROSE_LINE * fontScale }]}>
               <RepeatMark count={str(row, 'count')} muted={P.muted} size={PROSE_SIZE} />
               <RatingMark rating={row.priority} light={P.light} muted={P.muted} size={PROSE_SIZE} />
