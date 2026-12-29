@@ -349,10 +349,11 @@ function ChatRow(props: ChatRowProps) {
   return (
     <Animated.View style={{ opacity: dimSleeping && asleep ? 0.5 : opacity }}>
       <Pressable
+        // Android keeps the last spoken words when label and value go away; a new view starts without any.
+        key={spokenValue === undefined ? 'plain' : 'spoken'}
         ref={rowRef}
         accessibilityRole="button"
         // On Android a value alone would take the place of the words in the row.
-        // And there an empty label leaves the old words standing; only the value going away clears them.
         accessibilityLabel={spokenValue === undefined ? undefined : shownName}
         accessibilityValue={spokenValue}
         onPress={() => actions.open(item)}
