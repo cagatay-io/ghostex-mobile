@@ -46,6 +46,7 @@ import {
 import MediaDetails from '../mediaGen/MediaDetails';
 import MediaGallery, { type MediaInTheMaking } from '../mediaGen/MediaGallery';
 import MediaGenBox, { type VideoLook } from '../mediaGen/MediaGenBox';
+import type { PictureLook } from '../mediaGen/PictureLookSheet';
 import {
   estimateSoundUsd,
   usdWords,
@@ -103,6 +104,7 @@ export default function MediaGenScreen({ navigation, route }: Props) {
   /** The model picked here for this kind; empty means the computer's usual one. */
   const [pickedModel, setPickedModel] = useState('');
   const [everyTime, setEveryTime] = useState(false);
+  const [look, setLook] = useState<PictureLook>({ shape: null, count: 1 });
   const [video, setVideo] = useState<VideoLook>({ seconds: 5, resolution: '720p' });
   const [soundWish, setSoundWish] = useState<SoundWish>({ sound: 'voice', voice: null, language: null, seconds: null });
   /** The picture Edit changes or Video starts from; kept while switching between the two. */
@@ -254,16 +256,24 @@ export default function MediaGenScreen({ navigation, route }: Props) {
       }
     }
     if (everyTime && usualModel.length === 0) await setMediaGenConfig(machine, { kind, primary: modelSpec });
-    const res = await generateMedia(machine, {
+    const ask = {
       kind,
       prompt: words,
       model: modelSpec,
+      ...(isPicture && look.shape !== null ? { size: look.shape } : {}),
       durationSecs: kind === 'video' ? video.seconds : undefined,
       resolution: kind === 'video' ? video.resolution : undefined,
       inputImages,
       ...(kind === 'audio' ? soundParams() : {}),
       spendApproved: priceApproved,
-    });
+    };
+    const count = isPicture ? look.count : 1;
+    let made = 0;
+    let res = await generateMedia(machine, ask);
+    while (res.ok && ++made < count) {
+      await loadAll();
+      res = await generateMedia(machine, ask);
+    }
     if (!res.ok && res.code === 'spendApprovalRequired') {
       setMaking(null);
       setPrompt((current) => (current.length > 0 ? current : sent.prompt));
@@ -271,7 +281,8 @@ export default function MediaGenScreen({ navigation, route }: Props) {
       return;
     }
     if (!res.ok) {
-      failed(MediaGenCopy.failedTitle, res.error);
+      failed(made === 0 ? MediaGenCopy.failedTitle : MediaGenCopy.someMade(made, count), res.error);
+      if (made > 0) void loadAll();
       return;
     }
     await loadAll();
@@ -302,9 +313,22 @@ export default function MediaGenScreen({ navigation, route }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [askedPrice]);
 
-  const soundPrice = (model: MediaCatalogModel): string => {
-    const usd = model.sound ? estimateSoundUsd(model.sound, soundWish, prompt) : null;
-    return usd === null || usd <= 0 ? model.priceLabel : MediaGenCopy.about(usdWords(usd));
+  const isPicture = kind === 'image' || kind === 'edit';
+  /** What `model` costs for what is asked now; `null` while that can't be said, as for a voice without words. */
+  const priceNow = (model: MediaCatalogModel): string | null => {
+    if (kind === 'video') return `~$${estimateVideoCost(model, video.seconds, video.resolution).toFixed(2)}`;
+    if (kind === 'audio') {
+      const usd = model.sound ? estimateSoundUsd(model.sound, soundWish, prompt) : null;
+      return usd === null || usd <= 0 ? null : `~${usdWords(usd)}`;
+    }
+    if (typeof model.estCostUsd !== 'number') return null;
+    return `~${usdWords(model.estCostUsd * look.count).replace(/(\.\d\d)0$/, '$1')}`;
+  };
+  const chosenModel = snapshot?.models.find((model) => model.spec === modelSpec);
+  const pickSecond = async (spec: string) => {
+    const res = await setMediaGenConfig(machine as MachineRecord, { kind, secondary: spec.length === 0 ? null : spec });
+    if (res.ok) await loadAll();
+    else setProblem({ title: MediaGenCopy.secondNotSaved, detail: res.error });
   };
 
   const pickPicture = async () => {
@@ -439,19 +463,26 @@ export default function MediaGenScreen({ navigation, route }: Props) {
             choices: modelChoices,
             spec: modelSpec,
             label: modelSpec.length === 0 ? MediaGenCopy.chooseModel : modelLabel(modelSpec),
-            price: (model) =>
-              model.includedInPlan
-                ? MediaGenCopy.included
-                : kind === 'video'
-                  ? MediaGenCopy.about(`$${estimateVideoCost(model, video.seconds, video.resolution).toFixed(2)}`)
-                  : kind === 'audio'
-                    ? soundPrice(model)
-                    : model.priceLabel,
+            price: (model) => priceNow(model) ?? model.priceLabel,
             onPick: setPickedModel,
+            second: {
+              spec: secondModel,
+              label: modelLabel(secondModel),
+              onPick: (spec) => void pickSecond(spec),
+            },
             ...(usualModel.length === 0 && kind !== 'video'
               ? { everyTime: { on: everyTime, onChange: setEveryTime } }
               : {}),
           }}
+          price={
+            modelSpec.length === 0 || chosenModel?.includedInPlan === true
+              ? null
+              : chosenModel === undefined
+                ? MediaGenCopy.priceUnknown
+                : priceNow(chosenModel)
+          }
+          look={look}
+          onLook={setLook}
           video={video}
           onVideo={setVideo}
           {...(hasSound

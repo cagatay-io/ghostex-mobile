@@ -238,6 +238,8 @@ export async function generateMedia(
     model: string;
     durationSecs?: number;
     resolution?: string;
+    /** A picture's shape, as `16:9`. */
+    size?: string;
     soundType?: SoundType;
     voice?: string;
     language?: string;
