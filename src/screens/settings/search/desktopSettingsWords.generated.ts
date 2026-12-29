@@ -1082,8 +1082,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     ]
   },
   "remoteScreenEnabled": {
-    "title": "Allow remote screen",
-    "subtitle": "Let your other computers and phone view and control this screen. Turns on by itself when one of your computers connects to this one, unless you turned it off. A new phone asks first.",
+    "title": "Show this screen on my other devices",
+    "subtitle": "Allow remote screen: your other computers and phone can view and control this screen. It turns on by itself when one of your computers connects to this one, unless you turned it off. A new phone asks first.",
     "options": [],
     "keywords": [
       "remote desktop",
@@ -1120,8 +1120,15 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "sessionChatDetailedView": {
     "title": "New chats open in",
-    "subtitle": "Normal view, or Detailed view: Quiet View with every line open, so all the work between replies shows. More actions > View in a chat picks Summary, Normal or Detailed for that chat.",
-    "options": [],
+    "subtitle": "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.",
+    "options": [
+      "Summary",
+      "summary",
+      "Normal",
+      "normal",
+      "Detailed",
+      "detailed"
+    ],
     "keywords": []
   },
   "sessionChatFileEditPreviews": {
