@@ -5,6 +5,7 @@
 
 import { chatMachineLink, unreachableMessage } from '../chat/rust/machine-link';
 import { uploadSessionChatLocalFile } from '../chat/session-chat-helpers';
+import { SaveFileCopy } from '../copy/savePhoneFile';
 import { pictureFile } from '../files/handToPhone';
 import { pairingEpoch } from '../machines/pairingEpoch';
 import type { MachineRecord } from '../machines/store';
@@ -278,6 +279,13 @@ export async function readMediaFileDataUri(
 export async function readMediaSound(machine: MachineRecord, id: string): Promise<string> {
   const uri = await readMediaFileDataUri(machine, id, false);
   if (uri === null) throw new Error('The computer did not send the sound.');
+  return uri;
+}
+
+/** The item's whole file as a `data:` address, for Download; throws when the computer didn't send it. */
+export async function readMediaFile(machine: MachineRecord, id: string): Promise<string> {
+  const uri = await readMediaFileDataUri(machine, id, false);
+  if (uri === null) throw new Error(SaveFileCopy.noFile);
   return uri;
 }
 

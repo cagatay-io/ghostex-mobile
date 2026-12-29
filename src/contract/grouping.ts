@@ -391,6 +391,7 @@ export type SessionKindSection =
   | 'pinned'
   | 'autopilot'
   | 'sessions'
+  | 'terminals'
   | 'drafts'
   | 'parked'
   | 'working'
@@ -402,6 +403,7 @@ const SESSION_KIND_LABELS: Readonly<Record<SessionKindSection, string>> = {
   pinned: SessionCopy.pinnedKindLabel,
   autopilot: SessionCopy.autopilotKindLabel,
   sessions: SessionCopy.sessionsKindLabel,
+  terminals: SessionCopy.terminalsKindLabel,
   drafts: SessionCopy.draftsKindLabel,
   parked: SessionCopy.parkedKindLabel,
   working: SessionCopy.workingKindLabel,
@@ -455,8 +457,19 @@ function isGroupedWorking(session: GhostexSession): boolean {
 }
 
 /**
+ * gx-core `is_plain_terminal`: a terminal with no agent in it.
+ *
+ * CDXC:Sidebar 2026-12-29 SEE-ALSO: the DECISION on `is_plain_terminal` in packages/gx-core/src/sidebar_view/ordering.rs:
+ * a project's plain terminals sit under Terminals, right below Sessions. It asks for no agent at all, not for an icon:
+ * one this phone doesn't know yet (a newer computer's) is still a chat.
+ */
+function isPlainTerminal(session: GhostexSession): boolean {
+  return session.kind === 'terminal' && !session.agent && !session.agentIcon && !session.agentName;
+}
+
+/**
  * gx-core `section_of` (sidebar_view/ordering.rs): Browser, Snoozed, Parked (while parking is on), Drafts, Pinned,
- * Working (while Group working sessions is on), else Sessions.
+ * Terminals, Working (while Group working sessions is on), else Sessions.
  */
 export function sessionKindSection(
   session: GhostexSession,
@@ -469,6 +482,7 @@ export function sessionKindSection(
   if (rules.autopilotProjectIds?.has(session.projectId) === true) return 'autopilot';
   if (isSidebarDraftSectionSession(session, nowMs)) return 'drafts';
   if (session.isPinned) return 'pinned';
+  if (isPlainTerminal(session)) return 'terminals';
   if (rules.groupWorking && rules.held?.has(session.sessionId) !== true && isGroupedWorking(session)) return 'working';
   return 'sessions';
 }
@@ -676,6 +690,11 @@ function sessionKindRank(session: GhostexSession): number {
 
 function pinnedRank(session: GhostexSession): number {
   return session.isPinned ? 0 : 1;
+}
+
+/** Plain terminals stand last in a session group too (gx-core `order_rows_for_display`). */
+function terminalRank(session: GhostexSession): number {
+  return isPlainTerminal(session) ? 1 : 0;
 }
 
 function activityPriority(session: GhostexSession): number {
@@ -1443,8 +1462,13 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
     const snoozedSessions = tree.sessions.filter((session) => sectionOf(session) === 'snoozed');
     const draftSessions = tree.sessions.filter((session) => sectionOf(session) === 'drafts');
     const workingSessions = tree.sessions.filter((session) => sectionOf(session) === 'working');
+    const ordinarySessions = tree.sessions.filter(
+      (session) => ![...SECTIONS_APART, 'working'].includes(sectionOf(session)),
+    );
     const projectSessions = [
-      ...tree.sessions.filter((session) => ![...SECTIONS_APART, 'working'].includes(sectionOf(session))),
+      ...ordinarySessions.filter((session) => sectionOf(session) !== 'terminals'),
+      // Right below Sessions, as gx-core's section order.
+      ...ordinarySessions.filter((session) => sectionOf(session) === 'terminals'),
       ...allProjectSessions.filter(inNamedGroup),
     ];
     /*
@@ -1611,7 +1635,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
       const labelledSections = new Set<SessionKindSection>();
       for (const session of sessions) {
         const section = sectionOf(session);
-        if (section === 'sessions') emitDraftSection();
+        if (section === 'sessions' || section === 'terminals') emitDraftSection();
         const kindCollapseKey = sessionKindCollapseKey(projectKey, section);
         const unlabelled = section === 'sessions' && loneSessionsSection;
         // Drafts, Working, Parked and Snoozed start folded (gx-core sidebar_view/inputs.rs). The Autopilot list has no
@@ -1695,6 +1719,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
         (left, right) =>
           sessionKindRank(left) - sessionKindRank(right) ||
           pinnedRank(left) - pinnedRank(right) ||
+          terminalRank(left) - terminalRank(right) ||
           (isNewSidebarSession(left, nowMs) || isNewSidebarSession(right, nowMs)
             ? compareForSidebarOrder(left, right, nowMs)
             : 0),
