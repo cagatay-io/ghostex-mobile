@@ -1,0 +1,252 @@
+import { parseMobileSummary } from '../contract/mobileSummary';
+import { EMPTY_INBOX } from '../inbox/list';
+import { parseClosedSessionsPage, searchSessions } from '../sessions/sessionSearch';
+import { searchGroups, type SearchComputer, type SearchInput } from './groups';
+import { chatId, closedChats } from './names';
+import { SearchOrder } from './order';
+import { rowOfSession } from './rows';
+
+declare const test: (name: string, body: () => void) => void;
+declare const expect: (value: unknown) => { toEqual(expected: unknown): void };
+
+const id = 'G4k2p';
+const projectId = 'P1abc';
+const chat = (sessionId: string, title: string) => ({ projectId, sessionId, title, provider: 'zmx' });
+const closed = parseClosedSessionsPage({
+  results: [chat('G1aaa', 'Report'), chat(id, 'Report'), { ...chat('G1bbb', id), projectId: 'P2def' }],
+}).sessions;
+
+function computer(machineId: string, sessions: Record<string, unknown>[]): SearchComputer {
+  const summary = parseMobileSummary(JSON.stringify({ projects: [{ projectId, name: 'Docs' }], sessions }));
+  if (!summary) throw new Error('Missing summary');
+  return {
+    machineId,
+    label: machineId,
+    summary,
+    prompts: [],
+    names: undefined,
+    files: undefined,
+    messages: undefined,
+    closedProjects: undefined,
+  };
+}
+
+function search(computers: SearchComputer[], query = id, showShortIds = true, kind: SearchInput['kind'] = 'chats') {
+  return searchGroups({
+    kind,
+    computers,
+    query,
+    showShortIds,
+    inbox: EMPTY_INBOX,
+    settings: [],
+    rankFiles: () => [],
+    opened: new Set(),
+  });
+}
+
+const keys = (groups: ReturnType<typeof search>) => groups.flatMap((group) => group.found.map((hit) => hit.key));
+
+test('both searches keep title matches, skip workers and rank each matching computer before names', () => {
+  const a = computer('A', [chat(id, 'Session 1'), chat('G1aaa', id)]);
+  const b = computer('B', [chat(id, 'Report')]);
+  const c = computer('C', [{ ...chat(id, 'Task'), coordinatorSessionId: 'G1aaa' }]);
+  for (const kind of ['all', 'chats'] as const) {
+    expect(keys(search([a, b, c], id, false, kind))).toEqual(['open:A:G1aaa']);
+    expect(keys(search([a, b, c], id, true, kind))).toEqual(['open:A:G4k2p', 'open:B:G4k2p', 'open:A:G1aaa']);
+    expect(keys(search([a, b, c], 'g4K2p.M12 Report', true, kind))).toEqual(['open:B:G4k2p']);
+  }
+  for (const query of ['G4k', 'G4k2q', 'G4k2p.M0', 'G4k2p.M1x', 'g4ḱ2p', 'XG4k2p', 'G4k2p other']) {
+    expect(keys(search([b], query))).toEqual([]);
+  }
+});
+
+test('matching IDs on different computers keep their existing title order', () => {
+  const a = computer('A', [chat(id, 'Report G4k2p')]);
+  const b = computer('B', [chat(id, 'G4k2p report')]);
+  for (const kind of ['all', 'chats'] as const) {
+    for (const enabled of [false, true]) {
+      const groups = search([a, b], id, enabled, kind);
+      const rows = new SearchOrder().arrange(id, groups).flatMap((group) => group.rows);
+      expect(rows.map((row) => row.key)).toEqual(['open:B:G4k2p', 'open:A:G4k2p']);
+    }
+    const order = new SearchOrder();
+    const shown = (computers: SearchComputer[]) =>
+      order.arrange(id, search(computers, id, true, kind)).flatMap((group) => group.rows.map((row) => row.key));
+    expect(shown([a])).toEqual(['open:A:G4k2p']);
+    expect(shown([a, b])).toEqual(['open:A:G4k2p', 'open:B:G4k2p']);
+  }
+});
+
+test('new ID-only matches use recent activity and keep arrival order for a tie', () => {
+  const a = computer('A', [{ ...chat(id, 'Notes'), lastInteractionAt: '2025-01-02T10:00:00Z' }]);
+  const b = computer('B', [{ ...chat(id, 'Report'), lastInteractionAt: '2025-01-02T11:00:00Z' }]);
+  const c = computer('C', [{ ...chat(id, 'Release'), lastInteractionAt: '2025-01-02T11:00:00Z' }]);
+  for (const kind of ['all', 'chats'] as const) {
+    expect(keys(search([a, c, b], id, true, kind))).toEqual(['open:C:G4k2p', 'open:B:G4k2p', 'open:A:G4k2p']);
+  }
+});
+
+test('exact IDs retain name rank before additional chats and ordinary title matches', () => {
+  const a = computer('A', [{ ...chat(id, 'G4k2p release'), lastInteractionAt: '2025-01-02T10:00:00Z' }]);
+  const b = computer('B', [{ ...chat(id, 'Notes'), lastInteractionAt: '2025-01-02T11:00:00Z' }]);
+  const c = computer('C', []);
+  const chats = closedChats(
+    parseClosedSessionsPage({
+      results: [{ ...chat(id, 'Report G4k2p'), closedAt: '2025-01-02T12:00:00Z' }],
+    }).sessions,
+  );
+  c.messages = { query: 'g4k2p', value: { closed: chats, hits: [], building: null } };
+  const names = computer('N', [{ ...chat('G1aaa', id), lastInteractionAt: '2025-01-02T13:00:00Z' }]);
+  const computers = [b, c, names, a];
+  for (const kind of ['all', 'chats'] as const) {
+    const order = new SearchOrder();
+    for (const enabled of [false, true, false]) {
+      const groups = search(computers, 'g4k2p', enabled, kind);
+      const rows = order.arrange(kind + enabled, groups).flatMap((group) => group.rows);
+      const targets = rows.map((row) => row.target.kind === 'chat' && row.target.machineId);
+      expect(targets).toEqual(enabled ? ['A', 'C', 'B', 'N'] : ['N', 'A', 'C']);
+      expect(rows[0]?.target.kind === 'chat' && rows[0].target.find).toEqual(null);
+    }
+  }
+});
+
+test('a late name-and-ID match follows visible IDs after release without taking a held target', () => {
+  const a = computer('A', [chat(id, 'Report G4k2p')]);
+  const b = computer('B', [chat(id, 'Notes')]);
+  const late = computer('C', [chat(id, 'G4k2p release')]);
+  const names = computer('N', [chat('G1aaa', id), chat('G1bbb', id)]);
+  for (const kind of ['all', 'chats'] as const) {
+    const order = new SearchOrder();
+    const shown = (computers: SearchComputer[]) =>
+      order.arrange(id, search(computers, id, true, kind)).flatMap((group) => group.rows);
+    const before = shown([b, a, names]);
+    expect(before.map((row) => row.key)).toEqual(['open:A:G4k2p', 'open:B:G4k2p', 'open:N:G1aaa', 'open:N:G1bbb']);
+    order.touch();
+    const during = shown([late, b, a, names]);
+    expect(during.slice(0, 4)).toEqual(before);
+    order.release();
+    const after = shown([late, b, a, names]);
+    expect(after.slice(0, 4).map((row) => row.key)).toEqual([
+      'open:A:G4k2p',
+      'open:B:G4k2p',
+      'open:C:G4k2p',
+      'open:N:G1aaa',
+    ]);
+    order.touch();
+    const removed = shown([late, b, names]);
+    expect(removed.some((row) => row.key === before[0]?.key)).toEqual(false);
+    expect(removed[0]?.target).toEqual(before[1]?.target);
+  }
+});
+
+test('a late exact ID leads even a full group, but not during a touch', () => {
+  const titles = computer(
+    'A',
+    Array.from({ length: 205 }, (_, i) => chat('name' + i, id)),
+  );
+  const late = computer('B', [chat(id, 'Report')]);
+  for (const touching of [true, false]) {
+    const order = new SearchOrder();
+    const first = () => order.arrange(id, search([titles, late], id, true, 'all'))[0]?.rows[0]?.key;
+    const before = order.arrange(id, search([titles], id, true, 'all'))[0]?.rows[0]?.key;
+    if (touching) {
+      order.touch();
+      expect(first()).toEqual(before);
+      order.release();
+    }
+    expect(first()).toEqual('open:B:G4k2p');
+  }
+});
+
+test('closed chats need ordinary eligibility; a real message still opens at its own position', () => {
+  const a = computer('A', []);
+  const chats = closedChats(closed.slice(0, 2));
+  const hit = { projectId, sessionId: id, messageId: 'M6', snippet: 'g4k2p', fromUser: true, at: 1, quality: 1 };
+  a.messages = { query: id, value: { closed: chats, hits: [], building: null } };
+  expect(keys(search([a], 'g4k2p'))).toEqual([]);
+  a.messages = { query: 'g4k2p', value: { closed: chats, hits: [hit], building: null } };
+  const groups = search([a], 'g4k2p');
+  expect(keys(groups)).toEqual(['closed:A:P1abc:G4k2p', 'message:closed:A:P1abc:G4k2p']);
+  expect(
+    groups.map((group) => {
+      const target = group.found[0]?.row().target;
+      return target?.kind === 'chat' ? target.find : undefined;
+    }),
+  ).toEqual([null, { query: 'g4k2p', messageId: 'M6' }]);
+  a.messages = undefined;
+  a.names = {
+    chats,
+    byId: new Map(chats.map((c) => [chatId(projectId, c.closed.sessionId), c])),
+    revisions: {},
+    pages: [],
+    automations: [],
+    visualBase: '',
+  };
+  expect(keys(search([a], 'G4k2p.M12'))).toEqual(['closed:A:P1abc:G4k2p']);
+  expect(keys(search([a], 'G4k2p.M12', false))).toEqual([]);
+  const worker = computer('A', [{ ...chat(id, 'Task'), coordinatorSessionId: 'G1aaa' }]);
+  worker.names = a.names;
+  expect(keys(search([worker], 'G4k2p.M12'))).toEqual([]);
+});
+
+test('only exact IDs move ahead of the chats already on screen', () => {
+  const a = computer('A', [chat('G1aaa', 'Report G4k2p')]);
+  const b = computer('B', [chat('G1bbb', id)]);
+  const exact = computer('C', [chat(id, 'Report')]);
+  for (const kind of ['all', 'chats'] as const) {
+    for (const late of [false, true]) {
+      for (const touching of [false, true]) {
+        const order = new SearchOrder();
+        const shown = (computers: SearchComputer[]) =>
+          order.arrange(id, search(computers, id, true, kind)).flatMap((group) => group.rows.map((row) => row.key));
+        const initial = late ? [a] : [a, exact];
+        const before = shown(initial);
+        if (touching) order.touch();
+        shown([...initial, b]);
+        const after = shown([a, b, exact]);
+        if (touching) {
+          expect(after[0]).toEqual(before[0]);
+          order.release();
+        }
+        expect(shown([a, b, exact])).toEqual(['open:C:G4k2p', 'open:A:G1aaa', 'open:B:G1bbb']);
+      }
+    }
+  }
+});
+
+test('a late chat cannot dislodge the last ready row during selection', () => {
+  const a = computer(
+    'A',
+    Array.from({ length: 205 }, (_, i) => chat('name' + i, id)),
+  );
+  const b = computer('B', [chat(id, 'Report')]);
+  const order = new SearchOrder();
+  const shown = (computers: SearchComputer[]) =>
+    order.arrange(id, search(computers)).flatMap((group) => group.rows.map((row) => row.key));
+  const before = shown([a]);
+  order.touch();
+  expect(shown([a, b])[199]).toEqual(before[199]);
+  order.release();
+  expect(shown([a, b])[0]).toEqual('open:B:G4k2p');
+});
+
+test('project history checks the actual request before adding a duplicate title by ID', () => {
+  const history = (asked: string, query: string, showShortIds = true) => {
+    const source = { machineId: 'A', machineLabel: '', customSessionTags: undefined, open: [], closed, asked };
+    return searchSessions([source], query, 0, { projectId, closedOnly: true, showShortIds }).flatMap((group) =>
+      group.rows.map((row) => rowOfSession(row, query, false).key),
+    );
+  };
+  expect(history(id, 'g4k2p')).toEqual([]);
+  expect(history('g4k2p', id)).toEqual(['closed:A:P1abc:G4k2p']);
+  expect(history('G4k2p.M12', 'G4k2p.M12 Report')).toEqual(['closed:A:P1abc:G4k2p']);
+  expect(history('', 'g4k2p other')).toEqual([]);
+  expect(history('', id, false)).toEqual([]);
+});
+
+test('an accented word matches titles but never promotes a similar ID', () => {
+  const a = computer('A', [chat(id, 'Report G4k2p'), chat('G1aaa', 'G4k2p notes')]);
+  for (const kind of ['all', 'chats'] as const) {
+    expect(keys(search([a], 'g4ḱ2p', true, kind))).toEqual(['open:A:G1aaa', 'open:A:G4k2p']);
+  }
+});

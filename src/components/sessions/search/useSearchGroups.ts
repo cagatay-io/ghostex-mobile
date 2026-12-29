@@ -15,6 +15,7 @@ import { searchMessages } from '../../../search/messages';
 import { knownOlderComputer, refreshSearchNames, useSearchNames } from '../../../search/names';
 import { SearchOrder, type ShownGroup } from '../../../search/order';
 import { useComputerSearch } from '../../../search/useComputerSearch';
+import { useSettingsStore } from '../../../settings/store';
 import { useListedSettingsPages } from '../../../screens/settings/listedPages';
 import { SETTINGS_PAGES } from '../../../screens/settings/pages';
 import { useSettingsResults } from '../../../screens/settings/search/useSettingsResults';
@@ -33,6 +34,7 @@ function searchFiles(machine: MachineRecord, query: string): Promise<ProjectFile
 }
 
 export type SearchGroups = {
+  showShortIds: boolean;
   groups: ShownGroup[];
   /** Whether a computer is still looking for the words typed now. */
   loading: boolean;
@@ -41,8 +43,9 @@ export type SearchGroups = {
   /** Chats read so far, while a computer still builds what it finds messages with. */
   building: { checked: number; total: number } | null;
   retry: () => void;
-  /** The list was touched: nothing on screen moves from here on. */
+  /** Keep a late ID from moving a row under the finger. */
   touch: () => void;
+  release: () => void;
   /** Shows the rest of a group that has no kind of its own. */
   openGroup: (group: GroupKey) => void;
 };
@@ -67,6 +70,7 @@ export function useSearchGroups({
   const { pages } = useListedSettingsPages();
   const found = useSettingsResults(open ? query : '', pages);
   const words = query.trim();
+  const showShortIds = useSettingsStore((state) => state.settings.sessionsShowShortIds);
 
   // A computer that comes back while the search is open is read then.
   const read = useRef(new Set<string>());
@@ -133,12 +137,13 @@ export function useSearchGroups({
   const [more, setMore] = useState<{ scope: string; opened: ReadonlySet<GroupKey> }>({ scope, opened: NONE_OPENED });
   const opened = more.scope === scope ? more.opened : NONE_OPENED;
   const [order] = useState(() => new SearchOrder());
+  const [interacting, setInteracting] = useState(false);
   const groups = useMemo(() => {
     // Without words All and Chats list the chats by day instead (useClosedChats.ts).
     if (!open || (words === '' && (kind === 'all' || kind === 'chats'))) return [];
-    const input = { kind, query: words, computers, inbox, settings, rankFiles: rankFileHits, opened };
-    return order.arrange(`${scope}\u0000${[...opened].join()}`, searchGroups(input));
-  }, [open, words, kind, computers, inbox, settings, opened, order, scope]);
+    const input = { kind, query: words, computers, inbox, settings, rankFiles: rankFileHits, opened, showShortIds };
+    return order.arrange(`${scope}\u0000${[...opened].join()}\u0000${showShortIds}`, searchGroups(input));
+  }, [open, words, kind, computers, inbox, settings, opened, order, scope, showShortIds, interacting]);
 
   const asked = words !== '' && (kind === 'all' || kind === 'chats');
   const building = machines.reduce<SearchGroups['building']>((sum, machine) => {
@@ -148,13 +153,21 @@ export function useSearchGroups({
   }, null);
   return {
     groups,
+    showShortIds,
     loading: messages.loading || files.loading,
     unanswered: machines
       .filter((machine) => asked && messages.byMachine[machine.id]?.value === null)
       .map((machine) => machineDisplayLabel(machine)),
     building,
     retry: messages.retry,
-    touch: useCallback(() => order.touch(), [order]),
+    touch: useCallback(() => {
+      order.touch();
+      if (showShortIds) setInteracting(true);
+    }, [order, showShortIds]),
+    release: useCallback(() => {
+      order.release();
+      setInteracting(false);
+    }, [order]),
     openGroup: useCallback((group) => setMore({ scope, opened: new Set([...opened, group]) }), [opened, scope]),
   };
 }

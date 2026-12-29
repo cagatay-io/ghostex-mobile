@@ -293,7 +293,10 @@ export default function SearchPanel({
               returnKeyType="search"
               submitBehavior="blurAndSubmit"
               // CDXC:Sessions 2026-12-24 DECISION: User picked "No row looks chosen before you touch it": the first row has no highlight, though the keyboard's Search key still opens it.
-              onSubmitEditing={() => setSubmitted(typed)}
+              onSubmitEditing={() => {
+                if (!search.showShortIds || typed !== query) setSubmitted(typed);
+                else if (first !== undefined) openRow(first);
+              }}
             />
             {typed.length > 0 && restoringKey === null ? (
               <Pressable
@@ -357,6 +360,10 @@ export default function SearchPanel({
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           onTouchStart={search.touch}
+          onTouchEnd={search.release}
+          onTouchCancel={search.release}
+          onMomentumScrollBegin={search.showShortIds ? search.touch : undefined}
+          onMomentumScrollEnd={search.release}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           ListEmptyComponent={nothing}

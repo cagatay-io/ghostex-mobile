@@ -4,7 +4,7 @@
  * Typing or picking another kind starts the list over, best match first. After that a row on screen keeps its place: a
  * slower computer's rows go under the ones of their group that are there. Once the list has been touched nothing on
  * screen moves at all, and rows that arrive later get a place of their own at the end, so a tap always lands on the
- * row under the finger.
+ * row under the finger. Exact session IDs can take the lead once the interaction ends.
  */
 
 import type { GroupKey, SearchGroup } from './groups';
@@ -35,12 +35,18 @@ export class SearchOrder {
   /** What is on screen. */
   private last: Part[] = [];
   private touched = false;
+  private interacting = false;
 
   /** The list was touched or scrolled. */
   touch(): void {
+    this.interacting = true;
     if (this.touched) return;
     this.touched = true;
     this.held = this.last;
+  }
+
+  release(): void {
+    this.interacting = false;
   }
 
   /** `groups` as they show now; `scope` is the words and kind they are for. */
@@ -50,7 +56,19 @@ export class SearchOrder {
       this.held = [];
       this.touched = false;
     }
+    const chats = groups.find((group) => group.key === 'chats');
+    const exact = chats?.exactIds;
     const placed = this.touched ? this.placedAfterTouch(groups) : this.placedInGroups(groups);
+    if (chats && exact && !this.interacting) {
+      // Start with the order on screen. A full group may have left a late exact match out.
+      const visible = new Set(placed.flatMap((part) => (part.group === 'chats' ? part.keys : [])));
+      for (const key of exact) visible.add(key);
+      const keys = [...visible].sort((a, b) => Number(exact.has(b)) - Number(exact.has(a))).slice(0, chats.cap);
+      for (let i = placed.length - 1; i >= 0; i--) {
+        if (placed[i]?.group === 'chats') placed.splice(i, 1);
+      }
+      placed.unshift({ group: 'chats', keys, late: false });
+    }
     const settled = new Set(groups.filter((group) => group.settled).map((group) => group.key));
     // The rows an older answer still stands for may change place once the first answer is there.
     this.last = placed;
@@ -81,6 +99,7 @@ export class SearchOrder {
         .slice(0, group.cap)
         .map((found) => found.key)
         .filter((key) => !known.has(key));
+      if (group.exactIds && this.interacting) late.splice(Math.max(0, group.cap - this.keysOf(group.key).length));
       const last = placed[placed.length - 1];
       if (last?.group === group.key) last.keys.push(...late);
       else if (late.length > 0) {
