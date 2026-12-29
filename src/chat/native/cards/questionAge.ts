@@ -21,6 +21,16 @@ export function rowAge(row: Pick<QuestionListRow, 'atMs' | 'age'>, nowMs: number
 }
 
 /**
+ * The time of an Inbox row from the chat core (`at`, `age`, `sent`), worked out here from `at`: the core inside an
+ * installed app stays until the next store build, and one from before 15.1 says "30h" or "2 times" there.
+ */
+export function noteAge(row: Readonly<Record<string, unknown>> | null | undefined, nowMs: number = Date.now()): string {
+  const own = typeof row?.age === 'string' ? row.age : '';
+  if (own.length > 0 && typeof row?.at === 'number') return ageLabel(nowMs, row.at);
+  return own || (typeof row?.sent === 'string' ? row.sent : '');
+}
+
+/**
  * The statuses of a form or page that can be put off: one waiting for an answer, and a page that asks
  * nothing (`unread` until it is opened, then `opened`: gx-chat-core `UNREAD_STATUS`, `OPENED_STATUS`).
  */
