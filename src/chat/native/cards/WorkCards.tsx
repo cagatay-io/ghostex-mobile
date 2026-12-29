@@ -116,7 +116,7 @@ import { nextSuggestion, queuesAny, useKeptListHeight } from './SuggestionQueue'
 import { useQueueListHeight } from '../composer/QueueList';
 import { DockStick, StickyDockScroll, type DockArtPlace } from './DockStick';
 import { foldAll, foldAllLook, type FoldSection } from '../../../inbox/foldAll';
-import { ratingMark } from '../../../inbox/rating';
+import { RatingMark } from '../../../inbox/RatingMark';
 import { restMark } from '../../../inbox/restMark';
 import { DOCK_HEADER_PAD_R, DockHeaderEnd, PingsHeader, dockPings, pingsOpen } from './InboxPings';
 import { InboxRowIcon, inboxRow } from './InboxRow';
@@ -2132,13 +2132,9 @@ function DockRow({
           <View style={inboxRow.title}>
             {opened ? null : titleLine}
             <View style={styles.dockChips}>
+              {opened ? <RatingMark rating={row.priority} light={P.light} muted={P.muted} size={PROSE_SIZE} /> : null}
               {opened && suggestionWord(row).length > 0 ? (
                 <Text style={styles.suggestionWord}>{suggestionWord(row)}</Text>
-              ) : null}
-              {opened && ratingMark(row.priority).word.length > 0 ? (
-                <Text style={[styles.suggestionWord, ratingMark(row.priority).first && { color: P.foreground }]}>
-                  {ratingMark(row.priority).word}
-                </Text>
               ) : null}
               {opened && str(row, 'availability').trim().length > 0 ? (
                 <StatusAvailabilityPill text={str(row, 'availability')} inline />

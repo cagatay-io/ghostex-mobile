@@ -2641,6 +2641,13 @@ export const InboxCopy = localized({
   asksSecret: 'Secret',
   /** A suggestion's rating, in its menu (`inbox/rating.ts`). */
   rating: 'Rating',
+  /** How high each rating is (the main repo's packages/gx-protocol/src/suggestion_ratings.rs has the same words). */
+  ratings: {
+    p0: 'P0, highest: broken or unsafe right now',
+    p1: 'P1, high: hurts many people or comes up every day',
+    p2: 'P2, medium: good, can wait',
+    p3: 'P3, low: nice to have',
+  },
   ratingNotSaved: 'Rating not saved',
   whatToCheck: 'What to check',
   /** Before a reviewed item's title while it can be taken back. */

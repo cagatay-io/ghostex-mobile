@@ -47,7 +47,8 @@ import { runPageAction } from '../inbox/pageActions';
 import { supportsShareLinks } from '../sharing/api';
 import { canSendToClaude } from '../sharing/sendToClaude';
 import { openInboxChat, openInboxItem, openInboxSender } from '../inbox/open';
-import { ratingMark } from '../inbox/rating';
+import { ratingWords } from '../inbox/rating';
+import { RatingMark } from '../inbox/RatingMark';
 import { restMark } from '../inbox/restMark';
 import {
   canClearFinished,
@@ -671,7 +672,9 @@ export default function InboxScreen({ navigation }: Props) {
         ];
       }
       const rating = turn('rating', InboxCopy.rating, RATING, 'arrows-sort');
-      items.splice(items.findIndex(({ key }) => key === 'openSender') + 1, 0, rating);
+      const words = ratingWords(item.rating);
+      const own: ContextMenuItem[] = words === '' ? [rating] : [rating, { kind: 'note', key: 'rating-words', label: words }];
+      items.splice(items.findIndex(({ key }) => key === 'openSender') + 1, 0, ...own);
     }
     const under = more === null ? null : inboxMenu(item, { onScreen: false }).find(({ rows }) => rows !== undefined);
     if (under !== null && under !== undefined) {
@@ -834,7 +837,6 @@ export default function InboxScreen({ navigation }: Props) {
         const answered = item.answeredBy === '' ? '' : InboxCopy.answeredBy(masked(item.answeredBy));
         const beside = [answered, named ? masked(project.name) : ''].filter((part) => part.length > 0).join(' · ');
         const asks = item.busy ? '' : restMark(item);
-        const rating = ratingMark(item.rating);
         // What is to review reads like a ping until it was opened.
         const quiet =
           item.kind === 'suggestion' || item.kind === 'savedAnswer'
@@ -844,7 +846,7 @@ export default function InboxScreen({ navigation }: Props) {
               : !item.unread;
         return (
           <HeldRow
-            label={[title, answered, masked(item.refused), asks, masked(item.from), named ? masked(project.name) : '', age(item.at)]
+            label={[title, ratingWords(item.rating), answered, masked(item.refused), asks, masked(item.from), named ? masked(project.name) : '', age(item.at)]
               .filter((part) => part.length > 0)
               .join('. ')}
             style={styles.item}
@@ -856,6 +858,7 @@ export default function InboxScreen({ navigation }: Props) {
             onHold={(frame) => setMenu({ kind: 'item', project, item, frame })}
           >
             <Glyph name={mark.name} size={18} color={mark.color} />
+            <RatingMark rating={item.rating} light={appearance.light} muted={muted} />
             <View style={styles.itemLine}>
               <Text
                 numberOfLines={1}
@@ -880,9 +883,6 @@ export default function InboxScreen({ navigation }: Props) {
               >
                 {asks}
               </Text>
-            ) : null}
-            {rating.word.length > 0 && !item.busy ? (
-              <Text style={[styles.asks, { color: rating.first ? appearance.foreground : muted }]}>{rating.word}</Text>
             ) : null}
             <Text style={[styles.age, { color: muted }]}>
               {item.busy ? InboxCopy.sending : item.count || age(item.at)}
