@@ -88,7 +88,8 @@ function scanInventoryTransitions(): void {
   const doubles = doubledEntries();
   for (const [machineId, inventory] of Object.entries(inventories)) {
     if (doubles.has(machineId)) continue;
-    const summary = inventory.summary;
+    // The computer's own list: the drawn one holds a coordinator's finished turn back (`holdFinishedTurns`).
+    const summary = inventory.serverSummary ?? inventory.summary;
     if (!inventory.hasLoaded || inventory.fromCache || summary === null) continue;
     const firstSnapshot = !observedMachines.has(machineId);
     const seenKeys = new Set<string>();

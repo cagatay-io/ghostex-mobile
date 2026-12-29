@@ -796,6 +796,30 @@ export function workingCrews(summary: Pick<GhostexMobileSummary, 'sessions' | 'p
   return new Set([...above].filter((key) => counting.has(key)));
 }
 
+/**
+ * `summary` as the lists draw it: a coordinator's finished turn (blue) waits while a worker under it works, on its row
+ * and in every count, and shows once none works. A turn that stopped to ask something keeps its mark. Alerts and
+ * marking a turn as seen read the computer's own summary instead.
+ *
+ * CDXC:Coordinators 2026-12-28 SEE-ALSO: the user's decision on gx-core `SessionView::counted_tile_status` in
+ * packages/gx-core/src/sidebar_view/view.rs ("ALWAYS no blue on coordinator except as i said above").
+ */
+export function holdFinishedTurns(summary: GhostexMobileSummary): GhostexMobileSummary {
+  const waits = (session: GhostexSession): boolean =>
+    session.activity === 'attention' && session.attentionKind !== 'needsInput' && !session.programStatusFailed;
+  if (!summary.sessions.some(waits)) return summary;
+  const crews = workingCrews(summary);
+  if (crews.size === 0) return summary;
+  return {
+    ...summary,
+    sessions: summary.sessions.map((session) =>
+      waits(session) && crews.has(coordinatorRowKey(session))
+        ? { ...session, activity: 'idle', status: session.status === 'attention' ? 'idle' : session.status }
+        : session,
+    ),
+  };
+}
+
 /** Whether `session`, no worker itself, counts as working for a worker under it: nothing on it waits on the user. */
 function worksThroughCrew(
   session: GhostexSession,
