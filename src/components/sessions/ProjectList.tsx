@@ -178,9 +178,11 @@ export function useProjectList(input: ProjectListInput): {
           case 'chief':
           case 'chat': {
             const { item } = row;
+            const elsewhere = row.kind === 'chief' ? row.elsewhere : null;
             if (item === null) {
               return (
                 <ChiefPlaceholderRow
+                  elsewhere={elsewhere}
                   onPress={() => actions.openHomeChief(row.machineId)}
                   onLongPress={() => actions.openHomeChiefMenu(row.machineId)}
                 />
@@ -191,6 +193,7 @@ export function useProjectList(input: ProjectListInput): {
             return (
               <ChatRow
                 item={item}
+                elsewhere={elsewhere}
                 active={selectedSessionKey === key || item.nesting?.containsActive === true}
                 listMachineId={row.machineId}
                 // Ghostex AI stands where a project's name does, so its flower is under the projects' icons.

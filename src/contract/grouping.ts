@@ -6,6 +6,7 @@
  */
 
 import { CHATS_LABEL } from './chief';
+import type { GhostexAiStatus } from './ghostexAiElsewhere';
 import { folderProblemOf, type FolderProblemView } from './folderProblem';
 import { SessionCopy } from '../copy';
 import {
@@ -161,7 +162,13 @@ export type ProjectHeaderItem = {
   /** Muted, by itself or with its Space: dimmed, with a crossed bell. */
   muted?: boolean;
   /** On the home project's header: Ghostex AI's one row, on the computer it stands for (drawerModel.ts `withOneChiefRow`). */
-  chiefRow?: { machineId: string; /** `null` before its first open. */ item: SessionItem | null };
+  chiefRow?: {
+    machineId: string;
+    /** `null` before its first open. */
+    item: SessionItem | null;
+    /** The dot of another computer's Ghostex AI, drawn in place of the row's own (ghostexAiElsewhere.ts). */
+    elsewhere?: GhostexAiStatus | null;
+  };
   /** Legacy per-session groupId carried for sparse payloads. */
   legacyGroupId: string;
   title: string;

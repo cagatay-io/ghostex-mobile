@@ -9,10 +9,27 @@
 
 import { StyleSheet, View } from 'react-native';
 
+import type { GhostexAiStatus } from '../../contract/ghostexAiElsewhere';
 import type { TileStatusCounts } from '../../contract/grouping';
 import { SidebarPalette } from '../../theme/palette';
 import { ds, STATUS_DOT_SIZE } from './rows';
 import { statusStackColors } from './sessionStatus';
+
+const GHOSTEX_AI_COLOR: Record<GhostexAiStatus, string> = {
+  approval: SidebarPalette.ROW_FAILED,
+  failed: SidebarPalette.ROW_FAILED,
+  question: SidebarPalette.ROW_QUESTION,
+  attention: SidebarPalette.ROW_ATTENTION,
+};
+
+/** The dot of a Ghostex AI on another computer (contract/ghostexAiElsewhere.ts), `size` across. */
+export function GhostexAiDot({ status, size }: { status: GhostexAiStatus; size: number }) {
+  return (
+    <View
+      style={[styles.dot, { width: size, height: size, flexShrink: 0, backgroundColor: GHOSTEX_AI_COLOR[status] }]}
+    />
+  );
+}
 
 /** A Space or computer tile's one dot: the colour of its most urgent state (desktop status.rs `TileCounts`). */
 export function tileStatusColor(counts: TileStatusCounts): string | null {
