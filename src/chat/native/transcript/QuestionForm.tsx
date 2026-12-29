@@ -79,6 +79,7 @@ const INFO_ICON_ROOM = 20;
 
 import { InfoHint } from './InfoHint';
 import { chatTextSheet } from './chatText';
+import { IN_CHAT_BOX } from './inChatBox';
 import { useWasmMaskedText } from '../../../broadcast/wasmMask';
 
 export { InfoHint };
@@ -313,7 +314,9 @@ export function QuestionFormCard({
               : 'Canceled: it takes no answer.'
             : sendError.length > 0
               ? sendError
-              : '';
+              : typeof form.inBox === 'string'
+                ? IN_CHAT_BOX
+                : '';
   const sendLabel = phase === 'answered' ? 'Sent' : phase === 'queued' ? 'Queued' : str(form, 'submit');
   const footer = (
     <>

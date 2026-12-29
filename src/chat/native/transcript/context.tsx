@@ -506,6 +506,8 @@ export type TranscriptFlags = {
   workCards: WorkCardIndex;
   /** The question tags work items ask, uppercased (`workAskTags`): a one-click question asking one is not drawn. */
   workAskTags: ReadonlySet<string>;
+  /** What the chat box answers now, not sent yet, by question tag (`answersInBox`): an ask card marks that answer. */
+  answersInBox: Readonly<Record<string, string>>;
   /** The cards the user's messages answered, by their chip's `ref` (`replyCards`, `ReplyChip.tsx`). */
   replyCards: { [ref: string]: Json };
   /**
@@ -613,6 +615,7 @@ const EMPTY_FLAGS: TranscriptFlags = {
   relayedApprovals: {},
   workCards: { byAnchor: {}, byTurn: {} },
   workAskTags: new Set(),
+  answersInBox: {},
   replyCards: {},
   boardItemTitles: null,
   chatLook: DEFAULT_CHAT_LOOK,
@@ -701,6 +704,7 @@ export function transcriptFlags(document: ChatDocument | null): TranscriptFlags 
         .filter((tag): tag is string => typeof tag === 'string')
         .map((tag) => tag.toUpperCase()),
     ),
+    answersInBox: document.answersInBox ?? {},
     replyCards: obj(document.replyCards) === null ? {} : (document.replyCards ?? {}),
     boardItemTitles: boardItemTitles(document),
     chatLook: chatLookOf(document),

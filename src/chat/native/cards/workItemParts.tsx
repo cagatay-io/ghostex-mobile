@@ -42,7 +42,8 @@ import { arr, isTrue, obj, realStr, str, type JsonRecord } from './json';
 import { Sheet } from '../composer/Sheet';
 import { RecommendedStar, spokenAnswer } from './askCard';
 import { PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
-import { useChatInView } from '../transcript/context';
+import { useChatInView, useTranscriptFlags } from '../transcript/context';
+import { IN_CHAT_BOX, inBoxChoice } from '../transcript/inChatBox';
 import {
   openQuestionReply,
   useDropWaitingReply,
@@ -409,6 +410,7 @@ export function WorkButton({
   iconOnly,
   hitSlop,
   hasDot,
+  chosen,
 }: {
   label: string;
   icon?: GlyphName;
@@ -425,6 +427,8 @@ export function WorkButton({
   keep?: boolean;
   /** Small top-right dot when the inline Reply button has an unsent draft. */
   hasDot?: boolean;
+  /** The answer that waits in the chat box: filled, as the chosen answer under a question is. */
+  chosen?: boolean;
 }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
@@ -441,13 +445,21 @@ export function WorkButton({
         styles.button,
         keep === true && styles.kept,
         iconOnly === true && styles.iconButton,
-        { backgroundColor: pressed ? P.neutralFillPressed : P.neutralFill },
+        { backgroundColor: chosen === true ? P.foreground : pressed ? P.neutralFillPressed : P.neutralFill },
         disabled === true && styles.disabled,
       ]}
     >
       {icon !== undefined ? <Glyph name={icon} size={iconOnly === true ? 16 : 14} color={P.foreground} /> : null}
       {iconOnly === true ? null : (
-        <Text style={[styles.buttonLabel, keep === true && styles.kept, { color: P.foreground }]}>{label}</Text>
+        <Text
+          style={[
+            styles.buttonLabel,
+            keep === true && styles.kept,
+            { color: chosen !== true ? P.foreground : P.light ? '#fafafa' : '#111113' },
+          ]}
+        >
+          {label}
+        </Text>
       )}
       {iconOnly === true ? null : trailing}
       {hasDot === true ? (
@@ -774,6 +786,14 @@ export function WorkAnswerLine({
   const words = answers.map((choice) => realStr(choice, 'label'));
   const guard = useAnswerGuard(card, words);
   const inView = useChatInView();
+  // The answer that waits in the chat box, not sent yet (gx-chat-core `questions/box_answers.rs`). An Inbox row's answers
+  // are sent, so none is marked there.
+  const { answersInBox } = useTranscriptFlags();
+  const boxTag = answers
+    .map((choice) => obj(choice.command))
+    .find((command) => command !== null && str(command, 'ask').length > 0 && str(command, 'undoable').length === 0);
+  const boxWords = boxTag != null ? answersInBox[str(boxTag, 'ask').toUpperCase()] : undefined;
+  const inBox = boxWords === undefined ? null : inBoxChoice(words, boxWords);
   // A pick-several ask's boxes ticked so far (`PickChoices`), sent together by its Send. Another question or list
   // starts with none, and so does this one when it comes back.
   const [ticked, setTicked] = useState<string[]>([]);
@@ -985,8 +1005,11 @@ export function WorkAnswerLine({
         key={answersNothing(command) ? `opens:${index}` : `answer:${index}`}
         keep={keep}
         label={label}
-        trailing={trailing}
-        accessibilityLabel={recommended ? spokenAnswer(str(choice, 'label'), true) : undefined}
+        chosen={inBox === index}
+        trailing={inBox === index ? undefined : trailing}
+        accessibilityLabel={
+          inBox === index ? `${label}, ${IN_CHAT_BOX}` : recommended ? spokenAnswer(str(choice, 'label'), true) : undefined
+        }
         disabled={(busy || locked) && !picked}
         onPress={() => (command !== null ? answer(command) : undefined)}
       />

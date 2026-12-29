@@ -1805,6 +1805,9 @@ export class RustChatHost {
       case 'clearComposerIfUnchanged':
         this.composer.clearIfUnchanged(effect.text);
         return;
+      case 'swapComposerText':
+        this.composer.swap(effect.expected, effect.content);
+        return;
       case 'restoreReturnedPrompt':
         this.composer.returnedPrompt(effect.text);
         return;
