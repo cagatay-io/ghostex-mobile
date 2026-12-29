@@ -994,7 +994,8 @@ const createStyles = (appearance: Appearance) => StyleSheet.create({
   noteNumber: {
     color: appearance.muted,
     fontSize: 13,
-    width: 20,
+    minWidth: 20,
+    flexShrink: 0,
   },
   noteText: {
     flex: 1,
