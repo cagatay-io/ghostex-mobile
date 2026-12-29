@@ -5,6 +5,7 @@
  * Android reference implementation (GhostexDrawerItem.buildItems).
  */
 
+import { resolveAgentIconId } from './mobileSummary/agentIcons';
 import { CHATS_LABEL } from './chief';
 import { folderProblemOf, type FolderProblemView } from './folderProblem';
 import { SessionCopy } from '../copy';
@@ -463,7 +464,7 @@ function isGroupedWorking(session: GhostexSession): boolean {
  * a project's plain terminals sit under Terminals, right below Sessions.
  */
 function isPlainTerminal(session: GhostexSession): boolean {
-  return session.kind === 'terminal' && session.agentIcon.length === 0;
+  return session.kind === 'terminal' && resolveAgentIconId(session.agentIcon, session.agentName) === 'terminal';
 }
 
 /**
