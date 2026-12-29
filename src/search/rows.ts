@@ -28,7 +28,14 @@ export type ChatTarget = {
 export type OtherTarget =
   | { kind: 'project'; machineId: string; projectId: string; title: string; closed: boolean }
   | { kind: 'inbox'; machineId: string; item: InboxItem }
-  | { kind: 'page'; machineId: string; url: string; pageId: string; video: boolean }
+  | {
+      kind: 'page';
+      machineId: string;
+      url: string;
+      /** The page its small picture is of; null shows the page icon. */
+      pageId: string | null;
+      video: boolean;
+    }
   | { kind: 'space'; machineId: string; space: SpaceRowItem; workspaceId: string | null }
   | { kind: 'setting'; result: SettingsSearchResult }
   | { kind: 'file'; file: ProjectFileHit }

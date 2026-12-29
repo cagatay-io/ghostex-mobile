@@ -28,7 +28,7 @@ export type LivePagesFilter = {
 
 export type ListedPage = LivePage & { machineId: string; url: string };
 
-/** Why a computer's pages are not in the list. */
+/** Why a computer's pages, or the rest of them, are not in the list. */
 type Missing = NoPageSearch | 'silent';
 
 type Computer = {
@@ -38,7 +38,9 @@ type Computer = {
   missing: Missing | null;
 };
 
-const hasMore = ({ pages, answer }: Computer): boolean => answer !== null && pages.length < answer.total;
+/** A computer that went silent holds the others' pages back no longer. */
+const hasMore = ({ pages, answer, missing }: Computer): boolean =>
+  answer !== null && missing === null && pages.length < answer.total;
 
 const inOrder = (left: LivePage, right: LivePage): number => right.score - left.score || right.at - left.at;
 
@@ -57,6 +59,16 @@ export function inOneOrder(computers: readonly Computer[]): ListedPage[] {
     .flatMap((computer) => computer.pages.slice(-1))
     .sort(inOrder);
   return knownTo === undefined ? pages : pages.filter((page) => inOrder(page, knownTo) <= 0);
+}
+
+/** A computer with the next part of its pages. Without one it keeps its pages and their count, and says why. */
+export function withPart(computer: Computer, part: LivePagesAnswer | Missing): Computer {
+  if (typeof part === 'string') return { ...computer, missing: part };
+  const seen = new Set(computer.pages.map((page) => page.id));
+  const added = part.pages.filter((page) => !seen.has(page.id));
+  const pages = [...computer.pages, ...added];
+  // Nothing new came: there is no more, whatever the total says.
+  return { ...computer, pages, answer: added.length === 0 ? { ...part, total: pages.length } : part };
 }
 
 /** Every computer's projects with pages, the ones with the most first. */
@@ -165,14 +177,9 @@ export function useLivePages(machines: readonly MachineRecord[], filter: LivePag
     askingMore.current = true;
     const parts = wanted.map(async (computer): Promise<Computer> => {
       const machine = known.find((entry) => entry.id === computer.machineId);
-      const asked = machine === undefined ? null : await ask(machine, computer.pages.length).catch(() => null);
-      const answer = typeof asked === 'string' ? null : asked;
-      const seen = new Set(computer.pages.map((page) => page.id));
-      const added = answer?.pages.filter((page) => !seen.has(page.id)) ?? [];
-      const pages = [...computer.pages, ...added];
-      const last = answer ?? computer.answer!;
-      // Nothing came: there is no more, whatever the total says.
-      return { ...computer, pages, answer: added.length === 0 ? { ...last, total: pages.length } : last };
+      const part =
+        machine === undefined ? 'silent' : await ask(machine, computer.pages.length).catch(() => 'silent' as const);
+      return withPart(computer, part);
     });
     void Promise.all(parts).then((found) => {
       if (now !== question.current) return;

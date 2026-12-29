@@ -20,7 +20,8 @@ export default function PagePicture({
   style,
 }: {
   machineId: string;
-  pageId: string;
+  /** Null when its computer has no small picture of it. */
+  pageId: string | null;
   video: boolean;
   width: PictureWidth;
   /** Its size and corners. */
@@ -29,9 +30,9 @@ export default function PagePicture({
   const { light, muted, neutralFill } = useAppearance();
   const hidden = useBroadcastMode();
   const machine = useMachinesStore((state) => state.machines.find((entry) => entry.id === machineId));
-  const uri = usePicture(pictureKey(machineId, pageId, width, light));
+  const uri = usePicture(pageId === null ? null : pictureKey(machineId, pageId, width, light));
   useEffect(() => {
-    if (!hidden && uri === null && machine !== undefined) askForPicture(machine, pageId, width, light);
+    if (!hidden && uri === null && pageId !== null && machine !== undefined) askForPicture(machine, pageId, width, light);
   }, [hidden, light, machine, pageId, uri, width]);
   const small = width === 192;
   const shown = !hidden && uri !== null;

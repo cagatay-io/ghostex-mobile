@@ -355,7 +355,8 @@ function pageGroup(input: SearchInput, matcher: Matcher): SearchGroup {
           kind: 'page',
           machineId,
           url: `${names?.visualBase ?? ''}${page.id}`,
-          pageId: page.id,
+          // A Ghostex from before the page search sends its pictures in full size.
+          pageId: null,
           video: false,
         } as const;
         found.push({
