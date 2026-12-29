@@ -5126,5 +5126,15 @@
  "Rating not saved": "Prioritas tidak tersimpan",
  "Copy Path on {computer}": "Salin path di {computer}",
  "Copy path on {computer}": "Salin path di {computer}",
- "Copied path on {computer}": "Path di {computer} disalin"
+ "Copied path on {computer}": "Path di {computer} disalin",
+ "Document": "Dokumen",
+ "PDF": "PDF",
+ "Download": "Unduh",
+ "Download {name}": "Unduh {name}",
+ "Downloading {name}…": "Mengunduh {name}…",
+ "Couldn't download {name}": "{name} tidak bisa diunduh",
+ "No app on this phone opens this file.": "Tidak ada aplikasi di ponsel ini yang membuka file ini.",
+ "The computer did not send the file.": "Komputer tidak mengirim file ini.",
+ "This computer is not on the phone any more.": "Komputer ini sudah tidak ada di ponsel.",
+ "{name} is saved on this phone.": "{name} tersimpan di ponsel ini."
 }

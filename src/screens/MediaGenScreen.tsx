@@ -31,6 +31,7 @@ import {
   formatModelSpec,
   generateMedia,
   listMediaHistory,
+  readMediaFile,
   readMediaFileDataUri,
   readMediaGen,
   readMediaSound,
@@ -209,6 +210,11 @@ export default function MediaGenScreen({ navigation, route }: Props) {
   const readSound = useCallback(
     (item: MediaGenerationItem) =>
       machine ? readMediaSound(machine, item.id) : Promise.reject(new Error('No computer')),
+    [machine],
+  );
+  const readFile = useCallback(
+    (item: MediaGenerationItem) =>
+      machine ? readMediaFile(machine, item.id) : Promise.reject(new Error('No computer')),
     [machine],
   );
   const pickKind = (next: MediaKind) => {
@@ -482,6 +488,7 @@ export default function MediaGenScreen({ navigation, route }: Props) {
         onNeedThumb={needThumb}
         readFull={readFull}
         readSound={readSound}
+        readFile={readFile}
         onEdit={(full) => {
           pickKind('edit');
           setPicture(full);

@@ -544,6 +544,8 @@ export type ProjectedMessage = {
   /** The sounds its tools made and the sound files it links: `{path, name, lengthMs, state, failure}`.
    * Desktop: `native_chat/sounds.rs`. */
   sounds?: Json[];
+  /** The films, PDFs, documents and archives it links: `{path, name, kind}`. Desktop: `native_chat/media_files.rs`. */
+  mediaFiles?: Json[];
   /** The pictures this row's tool calls opened from disk, in row order (each tool row also carries
    * its own `images`); gx-chat-core `read_images.rs`. */
   readImages?: Json[];

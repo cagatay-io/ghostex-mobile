@@ -5125,5 +5125,15 @@
  "Rating not saved": "Einstufung nicht gespeichert",
  "Copy Path on {computer}": "Pfad auf {computer} kopieren",
  "Copy path on {computer}": "Pfad auf {computer} kopieren",
- "Copied path on {computer}": "Pfad auf {computer} kopiert"
+ "Copied path on {computer}": "Pfad auf {computer} kopiert",
+ "Document": "Dokument",
+ "PDF": "PDF",
+ "Download": "Herunterladen",
+ "Download {name}": "{name} herunterladen",
+ "Downloading {name}…": "{name} wird heruntergeladen…",
+ "Couldn't download {name}": "{name} konnte nicht heruntergeladen werden",
+ "No app on this phone opens this file.": "Keine App auf diesem Handy öffnet diese Datei.",
+ "The computer did not send the file.": "Der Computer hat die Datei nicht gesendet.",
+ "This computer is not on the phone any more.": "Dieser Computer ist nicht mehr auf dem Handy.",
+ "{name} is saved on this phone.": "{name} ist auf diesem Handy gespeichert."
 }

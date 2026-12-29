@@ -5126,5 +5126,15 @@
  "Rating not saved": "Важность не сохранена",
  "Copy Path on {computer}": "Копировать путь на {computer}",
  "Copy path on {computer}": "Копировать путь на {computer}",
- "Copied path on {computer}": "Скопирован путь на {computer}"
+ "Copied path on {computer}": "Скопирован путь на {computer}",
+ "Document": "Документ",
+ "PDF": "PDF",
+ "Download": "Скачать",
+ "Download {name}": "Скачать {name}",
+ "Downloading {name}…": "{name}: скачивание…",
+ "Couldn't download {name}": "Не удалось скачать {name}",
+ "No app on this phone opens this file.": "На этом телефоне нет приложения, которое открывает этот файл.",
+ "The computer did not send the file.": "Компьютер не прислал файл.",
+ "This computer is not on the phone any more.": "Этого компьютера больше нет на телефоне.",
+ "{name} is saved on this phone.": "Файл {name} сохранён на этом телефоне."
 }

@@ -5126,5 +5126,15 @@
  "Rating not saved": "重要度を保存できませんでした",
  "Copy Path on {computer}": "{computer} のパスをコピー",
  "Copy path on {computer}": "{computer} のパスをコピー",
- "Copied path on {computer}": "{computer} のパスをコピーしました"
+ "Copied path on {computer}": "{computer} のパスをコピーしました",
+ "Document": "書類",
+ "PDF": "PDF",
+ "Download": "ダウンロード",
+ "Download {name}": "{name}をダウンロード",
+ "Downloading {name}…": "{name}をダウンロード中…",
+ "Couldn't download {name}": "{name}をダウンロードできませんでした",
+ "No app on this phone opens this file.": "このファイルを開けるアプリがこのスマホにありません。",
+ "The computer did not send the file.": "パソコンからファイルが届きませんでした。",
+ "This computer is not on the phone any more.": "このパソコンはもうスマホに登録されていません。",
+ "{name} is saved on this phone.": "{name}をこのスマホに保存しました。"
 }

@@ -5125,5 +5125,15 @@
  "Rating not saved": "Prioridade não salva",
  "Copy Path on {computer}": "Copiar caminho em {computer}",
  "Copy path on {computer}": "Copiar caminho em {computer}",
- "Copied path on {computer}": "Caminho em {computer} copiado"
+ "Copied path on {computer}": "Caminho em {computer} copiado",
+ "Document": "Documento",
+ "PDF": "PDF",
+ "Download": "Baixar",
+ "Download {name}": "Baixar {name}",
+ "Downloading {name}…": "Baixando {name}…",
+ "Couldn't download {name}": "Não foi possível baixar {name}",
+ "No app on this phone opens this file.": "Nenhum app deste celular abre este arquivo.",
+ "The computer did not send the file.": "O computador não enviou o arquivo.",
+ "This computer is not on the phone any more.": "Este computador não está mais no celular.",
+ "{name} is saved on this phone.": "{name} foi salvo neste celular."
 }

@@ -5126,5 +5126,15 @@
  "Rating not saved": "Nie zapisano ważności",
  "Copy Path on {computer}": "Kopiuj ścieżkę na {computer}",
  "Copy path on {computer}": "Kopiuj ścieżkę na {computer}",
- "Copied path on {computer}": "Skopiowano ścieżkę na {computer}"
+ "Copied path on {computer}": "Skopiowano ścieżkę na {computer}",
+ "Document": "Dokument",
+ "PDF": "PDF",
+ "Download": "Pobierz",
+ "Download {name}": "Pobierz {name}",
+ "Downloading {name}…": "Pobieranie {name}…",
+ "Couldn't download {name}": "Nie udało się pobrać {name}",
+ "No app on this phone opens this file.": "Żadna aplikacja na tym telefonie nie otwiera tego pliku.",
+ "The computer did not send the file.": "Komputer nie przysłał pliku.",
+ "This computer is not on the phone any more.": "Tego komputera nie ma już w telefonie.",
+ "{name} is saved on this phone.": "Plik {name} jest zapisany na tym telefonie."
 }

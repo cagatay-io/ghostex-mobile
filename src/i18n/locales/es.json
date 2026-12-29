@@ -5125,5 +5125,15 @@
  "Rating not saved": "Prioridad no guardada",
  "Copy Path on {computer}": "Copiar ruta en {computer}",
  "Copy path on {computer}": "Copiar ruta en {computer}",
- "Copied path on {computer}": "Se copió la ruta en {computer}"
+ "Copied path on {computer}": "Se copió la ruta en {computer}",
+ "Document": "Documento",
+ "PDF": "PDF",
+ "Download": "Descargar",
+ "Download {name}": "Descargar {name}",
+ "Downloading {name}…": "Descargando {name}…",
+ "Couldn't download {name}": "No se pudo descargar {name}",
+ "No app on this phone opens this file.": "Ninguna app de este teléfono abre este archivo.",
+ "The computer did not send the file.": "El ordenador no envió el archivo.",
+ "This computer is not on the phone any more.": "Este ordenador ya no está en el teléfono.",
+ "{name} is saved on this phone.": "{name} se guardó en este teléfono."
 }

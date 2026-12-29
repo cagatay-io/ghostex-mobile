@@ -5126,5 +5126,15 @@
  "Rating not saved": "重要程度未保存",
  "Copy Path on {computer}": "复制 {computer} 上的路径",
  "Copy path on {computer}": "复制 {computer} 上的路径",
- "Copied path on {computer}": "已复制 {computer} 上的路径"
+ "Copied path on {computer}": "已复制 {computer} 上的路径",
+ "Document": "文档",
+ "PDF": "PDF",
+ "Download": "下载",
+ "Download {name}": "下载 {name}",
+ "Downloading {name}…": "正在下载 {name}…",
+ "Couldn't download {name}": "无法下载 {name}",
+ "No app on this phone opens this file.": "这部手机上没有能打开此文件的应用。",
+ "The computer did not send the file.": "电脑没有发送该文件。",
+ "This computer is not on the phone any more.": "这台电脑已不在手机上。",
+ "{name} is saved on this phone.": "{name} 已保存到这部手机。"
 }

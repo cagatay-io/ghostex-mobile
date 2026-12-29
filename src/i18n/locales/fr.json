@@ -5124,5 +5124,15 @@
  "Rating not saved": "Priorité non enregistrée",
  "Copy Path on {computer}": "Copier le chemin sur {computer}",
  "Copy path on {computer}": "Copier le chemin sur {computer}",
- "Copied path on {computer}": "Chemin sur {computer} copié"
+ "Copied path on {computer}": "Chemin sur {computer} copié",
+ "Document": "Document",
+ "PDF": "PDF",
+ "Download": "Télécharger",
+ "Download {name}": "Télécharger {name}",
+ "Downloading {name}…": "Téléchargement de {name}…",
+ "Couldn't download {name}": "Impossible de télécharger {name}",
+ "No app on this phone opens this file.": "Aucune app de ce téléphone n’ouvre ce fichier.",
+ "The computer did not send the file.": "L’ordinateur n’a pas envoyé le fichier.",
+ "This computer is not on the phone any more.": "Cet ordinateur n’est plus sur le téléphone.",
+ "{name} is saved on this phone.": "{name} est enregistré sur ce téléphone."
 }
