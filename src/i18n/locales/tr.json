@@ -5126,5 +5126,7 @@
  "Rating not saved": "Önem kaydedilmedi",
  "Copy Path on {computer}": "{computer} üzerindeki yolu kopyala",
  "Copy path on {computer}": "{computer} üzerindeki yolu kopyala",
- "Copied path on {computer}": "{computer} üzerindeki yol kopyalandı"
+ "Copied path on {computer}": "{computer} üzerindeki yol kopyalandı",
+ "Suggested {count} times": "{count} kez önerildi",
+ "Belongs with it: {count}": "Bununla ilgili: {count}"
 }

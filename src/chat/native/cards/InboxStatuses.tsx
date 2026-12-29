@@ -11,7 +11,7 @@
  * (apps/desktop/src/app/native_chat/inbox_statuses.rs).
  */
 import { useRef, useState } from 'react';
-import { Platform, Pressable, Text, View, type ViewInstance } from 'react-native';
+import { Platform, Pressable, Text, View, useWindowDimensions, type ViewInstance } from 'react-native';
 
 import { coreText } from '../../../i18n/coreText';
 import { CountBadge } from '../../../components/common/CountBadge';
@@ -40,8 +40,9 @@ import {
   type WorkMenuRow,
 } from './workItemParts';
 import { useDropWaitingReply, useQuestionReplyOwner } from '../transcript/QuestionReply';
-import { ratingWords } from '../../../inbox/rating';
-import { ageWidth, RatingMark } from '../../../inbox/RatingMark';
+import { ratingWords, repeatWords } from '../../../inbox/rating';
+import { ageLabel } from './questionAge';
+import { ageWidth, RatingMark, RepeatMark } from '../../../inbox/RatingMark';
 import { restMark } from '../../../inbox/restMark';
 import { nextSuggestion } from './SuggestionQueue';
 
@@ -441,13 +442,17 @@ function StatusRow({
   const styles = useStyles();
   const view = useRef<ViewInstance | null>(null);
   const height = useRef(0);
+  const { fontScale } = useWindowDimensions();
   const review = obj(row.review);
   const suggestion = obj(row.suggestion);
   const title = str(row, 'title');
   const word = suggestionWord(row);
   const asks = restMark(row);
   const thread = str(row, 'noteKind') === 'suggestion' ? '' : str(row, 'thread');
-  const sent = str(row, 'age') || str(row, 'sent');
+  // A chat core from before 15.1 has the count in the time's place.
+  const own = str(row, 'age');
+  const counted = own.length > 0 && own === str(row, 'count') && typeof row.at === 'number';
+  const sent = counted ? ageLabel(Date.now(), row.at as number) : own || str(row, 'sent');
   const text = plainLead(review !== null ? str(review, 'what') : str(row, 'body')) || str(row, 'foundBy');
   return (
     <View
@@ -462,7 +467,7 @@ function StatusRow({
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={[word, title, ratingWords(row.priority), asks, thread, sent].filter((part) => part.length > 0).join(', ')}
+        accessibilityLabel={[word, title, repeatWords(str(row, 'count')), ratingWords(row.priority), asks, thread, sent].filter((part) => part.length > 0).join(', ')}
         accessibilityState={{ expanded: open }}
         {...workActions(onMenu)}
         style={({ pressed }) => [styles.row, pressed && { backgroundColor: P.ink(0.04) }]}
@@ -478,7 +483,12 @@ function StatusRow({
           >
             {title}
           </Text>
-          <RatingMark rating={row.priority} light={P.light} muted={P.muted} size={PROSE_SIZE} />
+          {suggestion !== null ? (
+            <View style={[styles.marks, { height: PROSE_LINE * fontScale }]}>
+              <RepeatMark count={str(row, 'count')} muted={P.muted} size={PROSE_SIZE} />
+              <RatingMark rating={row.priority} light={P.light} muted={P.muted} size={PROSE_SIZE} />
+            </View>
+          ) : null}
           <RestMark words={asks} />
           {sent.length > 0 ? <Text style={[styles.rowSent, { minWidth: ageWidth(PROSE_SIZE) }]}>{sent}</Text> : null}
         </View>
@@ -842,6 +852,8 @@ const useStyles = themedStyles((P) => ({
     paddingHorizontal: 8,
     borderRadius: 8,
   },
+  // Beside the title's first line, as its icon.
+  marks: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
   openRow: { marginVertical: 2, borderRadius: 8, backgroundColor: P.ink(0.05) },
   openText: { paddingLeft: OPEN_TEXT_LEFT, paddingRight: 18, paddingBottom: 10 },
   openWords: { fontSize: PROSE_SIZE, lineHeight: PROSE_LINE, color: P.cardMuted },

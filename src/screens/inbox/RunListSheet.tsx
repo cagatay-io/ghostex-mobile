@@ -14,7 +14,7 @@ import { InboxCopy } from '../../copy';
 import { coreText } from '../../i18n/coreText';
 import { inboxMark } from '../../inbox/mark';
 import { plainTitle } from '../../inbox/list';
-import { ageWidth, RatingMark } from '../../inbox/RatingMark';
+import { ageWidth, RatingMark, RepeatMark } from '../../inbox/RatingMark';
 import { sameStep, type InboxRun, type InboxRunEntry, type InboxRunSection, type InboxStepId } from '../../inbox/run';
 import { changeInboxRun, restoreInInboxRun, whyNotRestored } from '../../inbox/runStore';
 import { GhostexRadii } from '../../theme/palette';
@@ -87,6 +87,7 @@ function List({
           ) : null}
           {title}
         </Text>
+        {done ? null : <RepeatMark count={entry.item.count} muted={muted} />}
         {done ? null : <RatingMark rating={entry.item.rating} light={light} muted={muted} />}
         <Text style={[styles.small, { color: muted, minWidth: ageWidth(13), textAlign: 'right' }]}>
           {entry.fresh && !done ? InboxCopy.newMark : entry.item.at === null ? '' : ageLabel(now, entry.item.at)}

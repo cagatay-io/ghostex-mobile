@@ -2648,6 +2648,9 @@ export const InboxCopy = localized({
     p2: 'P2, medium: good, can wait',
     p3: 'P3, low: nice to have',
   },
+  /** What a suggestion's "x3 +1" means; `{count}` is the number. */
+  repeated: 'Suggested {count} times',
+  related: 'Belongs with it: {count}',
   ratingNotSaved: 'Rating not saved',
   whatToCheck: 'What to check',
   /** Before a reviewed item's title while it can be taken back. */

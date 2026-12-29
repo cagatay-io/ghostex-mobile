@@ -5125,5 +5125,7 @@
  "Rating not saved": "Einstufung nicht gespeichert",
  "Copy Path on {computer}": "Pfad auf {computer} kopieren",
  "Copy path on {computer}": "Pfad auf {computer} kopieren",
- "Copied path on {computer}": "Pfad auf {computer} kopiert"
+ "Copied path on {computer}": "Pfad auf {computer} kopiert",
+ "Suggested {count} times": "{count}-mal vorgeschlagen",
+ "Belongs with it: {count}": "Gehört dazu: {count}"
 }

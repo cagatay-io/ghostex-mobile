@@ -5126,5 +5126,7 @@
  "Rating not saved": "重要度を保存できませんでした",
  "Copy Path on {computer}": "{computer} のパスをコピー",
  "Copy path on {computer}": "{computer} のパスをコピー",
- "Copied path on {computer}": "{computer} のパスをコピーしました"
+ "Copied path on {computer}": "{computer} のパスをコピーしました",
+ "Suggested {count} times": "{count}回提案されました",
+ "Belongs with it: {count}": "関連する提案: {count}"
 }
