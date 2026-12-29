@@ -11,7 +11,7 @@
  */
 
 import { useIsFocused } from '@react-navigation/native';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ComputerNameText } from '../../broadcast/ComputerName';
@@ -56,8 +56,15 @@ export function DevicesList({
     [entries],
   );
   const { entriesByMachineId } = useMachinesScreenEntries(reachable, { live });
+  const order = useRef<string[]>([]);
   if (entries.length + hidden.length === 0) return null;
-  const sorted = [...entries].sort((a, b) => LINK_STATUS_ORDER.indexOf(a.status) - LINK_STATUS_ORDER.indexOf(b.status));
+  // Problems first when the page opens. While it is open every row keeps its place, and a new one comes last.
+  const places = order.current;
+  const byStatus = [...entries].sort(
+    (a, b) => LINK_STATUS_ORDER.indexOf(a.status) - LINK_STATUS_ORDER.indexOf(b.status),
+  );
+  for (const { machine } of byStatus) if (!places.includes(machine.id)) places.push(machine.id);
+  const sorted = byStatus.sort((a, b) => places.indexOf(a.machine.id) - places.indexOf(b.machine.id));
 
   function actionFor(entry: ConnectionEntry, name: string): Action | null {
     const id = entry.machine.id;

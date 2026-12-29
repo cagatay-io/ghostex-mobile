@@ -247,6 +247,7 @@ function Network({
   openComputer,
   entries,
   checked,
+  others,
   busy,
   recheck,
   keyButton,
@@ -266,6 +267,8 @@ function Network({
   origins: Map<string, { name: string; machine: string }>;
   openComputer: (id: string) => void;
   checked: boolean;
+  /** Draws the computers only another computer knows. They come with the check, so from the next opening on. */
+  others: boolean;
   busy: boolean;
   /** Check all shows only while a connection has failed. */
   recheck?: () => void;
@@ -285,7 +288,7 @@ function Network({
     nodes.set(k, entry.name);
     direct.set(k, entry);
   }
-  for (const e of pcs) if (!nodes.has(e.dest)) nodes.set(e.dest, e.target);
+  if (others) for (const e of pcs) if (!nodes.has(e.dest)) nodes.set(e.dest, e.target);
   const keys = [...nodes.keys()];
   const chosen = edges.find((e) => e.id === selected);
   const active = chosen ? chosen.dest : (keys.find((k) => (direct.get(k)?.machine.id ?? k) === focus) ?? keys[0]);
@@ -728,6 +731,12 @@ function directionStatus(row: Device | undefined, known: boolean) {
   if (row.state === 'waiting') return 'Waiting for approval';
   return 'Saved · not checked yet';
 }
+/**
+ * The last check's answers while the app runs, so Devices opens with them and nothing on it moves when the new ones
+ * come. Only for drawing: Devices checks again when it opens, and a press waits for that.
+ */
+let lastCheck: { identities: string; reports: Map<string, Report>; at: number } | null = null;
+
 export function DeviceChecks({
   entries,
   openComputer,
@@ -744,9 +753,11 @@ export function DeviceChecks({
   const [steps, setSteps] = useState<Set<string>>(new Set());
   const identities = JSON.stringify(entries.map(({ machine: m }) => [m.id, m.deviceId, m.pairedAt]));
   const lastIdentities = useRef(identities);
+  const [known] = useState(() => (lastCheck?.identities === identities ? lastCheck : null));
   useEffect(() => {
     if (lastIdentities.current === identities) return;
     lastIdentities.current = identities;
+    lastRows.current = [];
     select('');
     setFocus('');
     setConfirm('');
@@ -762,10 +773,10 @@ export function DeviceChecks({
   const [trial, setTrial] = useState('');
   const lock = useRef(false);
   const [outcomes, setOutcomes] = useState<Record<string, string>>({});
-  const [reports, setReports] = useState<Map<string, Report>>(new Map());
+  const [reports, setReports] = useState<Map<string, Report>>(known?.reports ?? new Map());
   const [busy, setBusy] = useState(false);
   const [stale, setStale] = useState(false);
-  const [lastFull, setLastFull] = useState(0);
+  const [lastFull, setLastFull] = useState(known?.at ?? 0);
   const [phone, setPhone] = useState<string | null>(null);
   useEffect(() => {
     if (!lastFull) return;
@@ -797,6 +808,7 @@ export function DeviceChecks({
   const trouble = failing.length > 0;
   const checkRef = useRef<(() => Promise<void>) | null>(null);
   const autoRun = useRef('');
+  const lastRows = useRef<{ key: string; render: (first: boolean) => ReactNode }[]>([]);
   useEffect(() => {
     if (!computers.length || autoRun.current === identities) return;
     autoRun.current = identities;
@@ -873,9 +885,7 @@ export function DeviceChecks({
     lock.current = true;
     if (!only) {
       setOutcomes({});
-      setReports(new Map());
       setStale(false);
-      setLastFull(0);
     } else setOutcomes((old) => ({ ...old, [only]: '' }));
     setBusy(true);
 
@@ -889,9 +899,13 @@ export function DeviceChecks({
         ),
       ]);
       setPhone(tailscale == null ? 'Unknown' : tailscale ? 'Up' : 'Down');
-      setReports((old) => new Map([...old, ...results]));
+      const all = new Map([...(only ? reports : []), ...results]);
+      setReports(all);
       if (results.some(([, r]) => r.complete && expired(r))) setStale(true);
-      if (!only) setLastFull(Date.now());
+      if (!only) {
+        setLastFull(Date.now());
+        lastCheck = { identities, reports: all, at: Date.now() };
+      }
     } finally {
       lock.current = false;
       setBusy(false);
@@ -1044,6 +1058,14 @@ export function DeviceChecks({
         ),
       });
   }
+  // A check takes its time: until it is done the rows stay as they were, and the first one has its room.
+  if (busy && !linking && !active && !review) rows.push(...lastRows.current);
+  if (!rows.length && computers.length > 1 && (busy || !reports.size))
+    rows.push({
+      key: 'checking',
+      render: (first) => <ListRow first={first} title="Checking…" onPress={() => {}} />,
+    });
+  if (ready && !active && !review) lastRows.current = [...rows];
   if (reports.size && trouble)
     rows.push({
       key: 'details',
@@ -1075,11 +1097,12 @@ export function DeviceChecks({
         selected={selected}
         stale={stale}
         checked={reports.size > 0}
+        others={known !== null}
         busy={busy || linking}
         recheck={trouble ? () => void check() : undefined}
       />
       <View style={{ gap: 9, marginTop: 8 }}>
-        {trouble && !busy && !stale ? (
+        {trouble && !stale ? (
           <Caption>Can’t reach {failing.join(', ')}. Open Connection details below to troubleshoot.</Caption>
         ) : null}
         {stale && trouble ? <Caption>Connection status needs a refresh.</Caption> : null}
