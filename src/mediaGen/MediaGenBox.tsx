@@ -180,7 +180,6 @@ export default function MediaGenBox({
             styles={styles}
             appearance={appearance}
             quiet
-            shrinks
             label={soundWords(audio.facts, audio.wish)}
             name={MediaGenCopy.sound}
             onPress={() => setSheet('sound')}
