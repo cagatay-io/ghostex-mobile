@@ -440,7 +440,7 @@ export default function SessionsScreen({ navigation }: Props) {
   const [levelSheetOpen, setLevelSheetOpen] = useState(false);
   const [levelSheetSettledId, setLevelSheetSettledId] = useState<string | null>(null);
   const alertOpen = useSyncExternalStore(subscribeAlerts, () => alertState().queue.length > 0);
-  const justPairedId = useJustPairedStore((state) => state.machineId);
+  const justPairedId = useJustPairedStore((state) => state.levelMachineId);
   const justPairedMachine = useMemo(
     () => (justPairedId === null ? null : machines.find((entry) => entry.id === justPairedId) ?? null),
     [justPairedId, machines],
@@ -2837,7 +2837,7 @@ export default function SessionsScreen({ navigation }: Props) {
       />
 
       <PairingLevelSheet
-        canPresent={overlay.kind === 'none' && !alertOpen}
+        canPresent={isFocused && overlay.kind === 'none' && !alertOpen}
         onOpenChange={setLevelSheetOpen}
         onSettled={setLevelSheetSettledId}
         onSaved={(message) => setTransientStatus(message, { title: PermissionsCopy.savedTitle })}
