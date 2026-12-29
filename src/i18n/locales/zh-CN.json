@@ -5194,5 +5194,11 @@
  "This is already answered. Look in the chat before you send it again.": "此问题已有回答。再次发送前，请先在聊天中查看。",
  "Undo not confirmed. Your answer may still arrive": "撤销未确认。你的回答仍可能送达",
  "Moving…": "正在移动…",
- "This goes past today's limit of {limit}.": "这会超过今日上限 {limit}。"
+ "This goes past today's limit of {limit}.": "这会超过今日上限 {limit}。",
+ "Allow remote screen: your other computers and phone can view and control this screen. It turns on by itself when one of your computers connects to this one, unless you turned it off. A new phone asks first.": "允许远程屏幕：你的其他电脑和手机可以查看并控制这个屏幕。当你的某台电脑连接到这台电脑时会自动开启，除非你已将其关闭。新手机会先询问。",
+ "Detailed": "详细",
+ "Enable leads for this project": "为此项目启用主导者",
+ "Normal": "常规",
+ "Show this screen on my other devices": "在我的其他设备上显示这个屏幕",
+ "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "摘要将每条较早的回复折叠成一行。常规显示所有回复。详细还会显示回复之间的全部工作。聊天中的 更多操作 > 视图 可为该聊天选择视图。"
 }

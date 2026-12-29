@@ -5194,5 +5194,11 @@
  "This is already answered. Look in the chat before you send it again.": "Bu zaten yanıtlandı. Yeniden göndermeden önce sohbete bakın.",
  "Undo not confirmed. Your answer may still arrive": "Geri alma doğrulanmadı. Yanıtınız yine de ulaşabilir",
  "Moving…": "Taşınıyor…",
- "This goes past today's limit of {limit}.": "Bu, bugünün {limit} sınırını aşar."
+ "This goes past today's limit of {limit}.": "Bu, bugünün {limit} sınırını aşar.",
+ "Allow remote screen: your other computers and phone can view and control this screen. It turns on by itself when one of your computers connects to this one, unless you turned it off. A new phone asks first.": "Uzak ekrana izin ver: diğer bilgisayarlarınız ve telefonunuz bu ekranı görüp kontrol edebilir. Siz kapatmadıysanız, bilgisayarlarınızdan biri buna bağlandığında kendiliğinden açılır. Yeni bir telefon önce sorar.",
+ "Detailed": "Ayrıntılı",
+ "Enable leads for this project": "Bu proje için liderleri etkinleştir",
+ "Normal": "Normal",
+ "Show this screen on my other devices": "Bu ekranı diğer cihazlarımda göster",
+ "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "Özet, eski yanıtların her birini tek satıra katlar. Normal tüm yanıtları gösterir. Ayrıntılı, yanıtlar arasındaki tüm işi de gösterir. Bir sohbette Diğer eylemler > Görünüm, o sohbetin görünümünü seçer."
 }

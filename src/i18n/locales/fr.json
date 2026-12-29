@@ -5192,5 +5192,11 @@
  "This is already answered. Look in the chat before you send it again.": "Une réponse a déjà été donnée. Regardez dans le chat avant de renvoyer la vôtre.",
  "Undo not confirmed. Your answer may still arrive": "Annulation non confirmée. Votre réponse peut encore arriver",
  "Moving…": "Déplacement…",
- "This goes past today's limit of {limit}.": "Cela dépasse la limite d'aujourd'hui de {limit}."
+ "This goes past today's limit of {limit}.": "Cela dépasse la limite d'aujourd'hui de {limit}.",
+ "Allow remote screen: your other computers and phone can view and control this screen. It turns on by itself when one of your computers connects to this one, unless you turned it off. A new phone asks first.": "Autoriser l'écran à distance : vos autres ordinateurs et votre téléphone peuvent voir et contrôler cet écran. Cela s'active tout seul quand l'un de vos ordinateurs se connecte à celui-ci, sauf si vous l'avez désactivé. Un nouveau téléphone demande d'abord.",
+ "Detailed": "Détaillé",
+ "Enable leads for this project": "Activer les responsables pour ce projet",
+ "Normal": "Normal",
+ "Show this screen on my other devices": "Montrer cet écran sur mes autres appareils",
+ "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "Résumé replie chaque ancienne réponse sur une ligne. Normal affiche toutes les réponses. Détaillé affiche aussi tout le travail entre les réponses. Plus d'actions > Vue dans un chat choisit la vue de ce chat."
 }
