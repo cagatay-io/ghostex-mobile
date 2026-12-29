@@ -661,7 +661,7 @@ export function SuggestionFoot({
         {reply !== null ? (
           <WorkButton
             keep
-            label="Reply"
+            label={coreText('Reply')}
             icon="arrow-back-up"
             hasDot={draft.trim().length > 0}
             disabled={busy}
