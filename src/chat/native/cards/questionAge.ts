@@ -21,13 +21,20 @@ export function rowAge(row: Pick<QuestionListRow, 'atMs' | 'age'>, nowMs: number
 }
 
 /**
- * The time of an Inbox row from the chat core (`at`, `age`, `sent`), worked out here from `at`: the core inside an
- * installed app stays until the next store build, and one from before 15.1 says "30h" or "2 times" there.
+ * The chat core's own `age` in at most three characters: "30h" reads "1d", "63d" reads "9w". The core inside an
+ * installed app stays until the next store build, and one from before 15.1 still sends the long ones. Every other
+ * wording stays as it is ("back in 30h" on a snoozed row, "now", none).
  */
+export function shortAge(age: string): string {
+  const [, count, unit] = /^(\d+)([hd])$/.exec(age) ?? [];
+  return count === undefined ? age : ageLabel(Number(count) * (unit === 'h' ? 3_600_000 : 86_400_000), 0);
+}
+
+/** The time of an Inbox row. A chat core from before 15.1 has a suggestion's count ("2 times") in the time's place. */
 export function noteAge(row: Readonly<Record<string, unknown>> | null | undefined, nowMs: number = Date.now()): string {
   const own = typeof row?.age === 'string' ? row.age : '';
-  if (own.length > 0 && typeof row?.at === 'number') return ageLabel(nowMs, row.at);
-  return own || (typeof row?.sent === 'string' ? row.sent : '');
+  if (own.length > 0 && own === row?.count && typeof row?.at === 'number') return ageLabel(nowMs, row.at);
+  return shortAge(own || (typeof row?.sent === 'string' ? row.sent : ''));
 }
 
 /**
