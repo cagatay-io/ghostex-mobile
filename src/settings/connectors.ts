@@ -86,7 +86,15 @@ export type ConnectorsMapWorkspace = {
   found: ConnectorsMapFound[];
 };
 
-export type ConnectorsMap = { signInsReadable: boolean; workspaces: ConnectorsMapWorkspace[] };
+/** A connector from an agent's own settings that runs on the computer, and the agents that have it. */
+export type ConnectorProgram = { name: string; agents: string[] };
+
+export type ConnectorsMap = {
+  signInsReadable: boolean;
+  workspaces: ConnectorsMapWorkspace[];
+  /** Null: the computer's Ghostex can't start connectors only when used, so the phone doesn't offer it. */
+  programs: ConnectorProgram[] | null;
+};
 
 export type ComposioApp = { slug: string; name: string; connected: boolean };
 
@@ -237,13 +245,23 @@ function parseMap(result: unknown): ConnectorsMap | null {
     workspaces: list(answer.workspaces)
       .map(parseWorkspace)
       .filter((workspace) => workspace.workspaceId.length > 0),
+    programs: Array.isArray(answer.programs)
+      ? list(answer.programs).map((program) => ({ name: text(program.name), agents: strings(program.agents) }))
+      : null,
   };
 }
 
-/** The computer's map, or why the phone can't show it. */
-export async function readConnectorsMap(machine: MachineConnectionTarget): Promise<ConnectorsReading> {
+/**
+ * The computer's map, or why the phone can't show it. It lists its `programs` while Start connectors only when used is
+ * on, or when `withPrograms` asks for them.
+ */
+export async function readConnectorsMap(
+  machine: MachineConnectionTarget,
+  withPrograms = false,
+): Promise<ConnectorsReading> {
   try {
-    const answer = await chatMachineLink(machine).rpc('readConnectorsMap', {}, READ_TIMEOUT_MS);
+    const params = withPrograms ? { programs: true } : {};
+    const answer = await chatMachineLink(machine).rpc('readConnectorsMap', params, READ_TIMEOUT_MS);
     if (answer.error !== null) {
       if (answer.error.code === 'unreachable') return { kind: 'failed', message: answer.error.message };
       // An older computer has no such endpoint (notFound); one with Connectors off refuses it (badRequest).

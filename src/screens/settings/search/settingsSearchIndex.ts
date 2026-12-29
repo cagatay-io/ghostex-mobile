@@ -1368,6 +1368,14 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     description: 'Connect an app once for every agent, or for one of them.',
     keywords: ['composio', 'mcp', 'gmail', 'slack', 'linear', 'github', 'share with all agents'],
   },
+  {
+    page: 'connectors',
+    section: 'settings:connectors:start',
+    group: 'When connectors start',
+    title: 'Start connectors only when used',
+    description: 'Connector programs start when an agent first uses them, so many open chats take less memory.',
+    catalog: 'connectorsStartWhenUsed',
+  },
 
   // Coordinators
   {

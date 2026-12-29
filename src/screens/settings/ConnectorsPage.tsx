@@ -35,6 +35,7 @@ import {
 import type { MachineRecord } from '../../machines/store';
 import { useAppearance } from '../../theme/useAppearance';
 import { ClaudeSlackSection } from './ClaudeSlackSection';
+import { ConnectorsStartSection } from './ConnectorsStartSection';
 import { openAddComputer } from './openAddComputer';
 import { SettingsSection } from './SectionBoundary';
 import {
@@ -90,13 +91,20 @@ export default function ConnectorsPage() {
 
   const reread = useCallback(() => void read(false), [read]);
 
+  const readPrograms = useCallback(async () => {
+    if (machine === null) return;
+    const map = await readConnectorsMap(machine, true);
+    if (shown.current === machine.id && map.kind === 'values') setReading(map);
+  }, [machine]);
+
   useEffect(() => {
     setReading(null);
     setHub(null);
     setConnectError(null);
     setWorkspaceId(null);
     setView({ kind: 'home' });
-  }, [machine]);
+    // Another computer, not every store update of the same one, which would empty the page under the finger.
+  }, [machine?.id]);
 
   useFocusEffect(
     useCallback(() => {
@@ -215,6 +223,14 @@ export default function ConnectorsPage() {
           opening={opening}
           connectError={connectError}
           onConnect={(app) => void connect(app)}
+        />
+      ) : null}
+      {view.kind === 'home' && map !== null && map.programs !== null ? (
+        <ConnectorsStartSection
+          key={machine.id}
+          machine={machine}
+          programs={map.programs}
+          onReadPrograms={readPrograms}
         />
       ) : null}
     </SettingsScreenLayout>
