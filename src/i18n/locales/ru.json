@@ -3512,6 +3512,7 @@
  "Tell us what is broken, confusing or missing. Start Agent opens a session on your computer where an agent gathers the details and drafts the issue for the Ghostex GitHub.": "Расскажите, что сломано, непонятно или отсутствует. «Запустить агента» открывает сессию на вашем компьютере, где агент собирает сведения и составляет черновик задачи для GitHub Ghostex.",
  "Tell us what is broken, confusing or missing. You review the issue before it is posted publicly on the Ghostex GitHub.": "Расскажите, что сломано, непонятно или отсутствует. Вы проверяете задачу, прежде чем она будет публично опубликована на GitHub Ghostex.",
  "Terminal": "Терминал",
+ "Terminals": "Терминалы",
  "Terminal appearance": "Оформление терминала",
  "Terminal background": "Фон терминала",
  "Terminal background color": "Цвет фона терминала",

@@ -3512,6 +3512,7 @@
  "Tell us what is broken, confusing or missing. Start Agent opens a session on your computer where an agent gathers the details and drafts the issue for the Ghostex GitHub.": "Neyin bozuk, kafa karıştırıcı veya eksik olduğunu bize söyleyin. Ajanı başlat, bilgisayarınızda bir ajanın ayrıntıları topladığı ve Ghostex GitHub'ı için issue'yu taslak olarak hazırladığı bir oturum açar.",
  "Tell us what is broken, confusing or missing. You review the issue before it is posted publicly on the Ghostex GitHub.": "Neyin bozuk, kafa karıştırıcı veya eksik olduğunu bize söyleyin. Issue, Ghostex GitHub'ında herkese açık olarak yayınlanmadan önce siz incelersiniz.",
  "Terminal": "Terminal",
+ "Terminals": "Terminaller",
  "Terminal appearance": "Terminal görünümü",
  "Terminal background": "Terminal arka planı",
  "Terminal background color": "Terminal arka plan rengi",

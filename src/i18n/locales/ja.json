@@ -3512,6 +3512,7 @@
  "Tell us what is broken, confusing or missing. Start Agent opens a session on your computer where an agent gathers the details and drafts the issue for the Ghostex GitHub.": "壊れている、わかりにくい、足りないものを教えてください。「エージェントを開始」は、エージェントが詳細を集め、Ghostex の GitHub 向けのイシューを下書きするセッションを、コンピューターで開きます。",
  "Tell us what is broken, confusing or missing. You review the issue before it is posted publicly on the Ghostex GitHub.": "壊れている、わかりにくい、足りないものを教えてください。Ghostex の GitHub に公開で投稿する前に、イシューを確認できます。",
  "Terminal": "ターミナル",
+ "Terminals": "ターミナル",
  "Terminal appearance": "ターミナルの外観",
  "Terminal background": "ターミナルの背景",
  "Terminal background color": "ターミナルの背景色",
