@@ -35,6 +35,8 @@ import {
   changeInboxRun,
   clearInboxRun,
   endInboxRunAtList,
+  hideInboxUndo,
+  offerInboxUndo,
   inboxRun,
   putOffInboxItem,
   skipInboxProject,
@@ -85,7 +87,21 @@ export default function InboxCatchUpScreen({ navigation }: Props) {
   const run = useInboxRunStore((state) => state.run);
   const [size, setSize] = useState<SheetSize | null>(null);
   useStatusBarStyle(appearance.light);
-  useEffect(() => navigation.addListener('beforeRemove', stopInboxRun), [navigation]);
+  // `Run`'s, for a notice that outlives it.
+  const masked = useRef<(text: string) => string>(() => InboxCopy.replied);
+  useEffect(() => {
+    const offer = (): void => offerInboxUndo((text) => masked.current(text));
+    const stops = [
+      navigation.addListener('beforeRemove', () => {
+        offer();
+        stopInboxRun();
+      }),
+      // A chat opened over it.
+      navigation.addListener('blur', offer),
+      navigation.addListener('focus', hideInboxUndo),
+    ];
+    return () => stops.forEach((stop) => stop());
+  }, [navigation]);
   // Reopened without its run, by a reload of the app: the Inbox is under it.
   useEffect(() => {
     if (inboxRun() === null) navigation.goBack();
@@ -96,7 +112,7 @@ export default function InboxCatchUpScreen({ navigation }: Props) {
   return (
     <View style={[styles.fill, { backgroundColor: appearance.background }]}>
       <CatchUpBackdrop open onSize={setSize} />
-      {run !== null ? <Run run={run} size={size} back={back} onLeave={leave} /> : null}
+      {run !== null ? <Run run={run} size={size} back={back} mask={masked} onLeave={leave} /> : null}
     </View>
   );
 }
@@ -108,17 +124,22 @@ function Run({
   run,
   size,
   back,
+  mask,
   onLeave,
 }: {
   run: InboxRun;
   size: SheetSize | null;
   /** What the way out is called at the end. */
   back: string;
+  mask: RefObject<(text: string) => string>;
   onLeave: () => void;
 }) {
   const appearance = useAppearance();
   const safe = useModalSafeArea();
   const masked = useRunMask(run);
+  useEffect(() => {
+    mask.current = masked;
+  }, [mask, masked]);
   const keyboardUp = useKeyboardTop() !== null;
   const [listOpen, setListOpen] = useState(false);
   const [changeBox, setChangeBox] = useState(false);

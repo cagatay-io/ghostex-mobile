@@ -286,6 +286,8 @@ export type GhostexSession = {
   quotaWaitState?: GhostexQuotaWaitState;
   /** When a snoozed session wakes ('' when it is not snoozed): the Unified list's Snoozed shelf. */
   snoozedUntil?: string;
+  /** The project a chat is being moved to from this phone, where it is listed meanwhile (`inventory/optimistic.ts`). */
+  movingTo?: string;
   /** Normalized so a live session is never marked sleeping (isSleeping && !isLive). */
   isSleeping: boolean;
   isLive: boolean;

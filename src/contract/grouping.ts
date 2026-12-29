@@ -1547,7 +1547,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
     };
     // A chat of the home project listed in Chats, and Ghostex AI's own, still open and act in their own project.
     const actsAtHome = (session: GhostexSession): boolean =>
-      session.projectId !== projectId && (session.isChief || homeChats.projectIds.has(session.projectId));
+      session.projectId !== projectId && (session.isChief || session.movingTo !== undefined || homeChats.projectIds.has(session.projectId));
     const sessionItemOf = (session: GhostexSession, groupId: string): SessionItem => ({
       type: 'SESSION',
       key: `session:${projectKey}:${session.sessionId}`,

@@ -3,8 +3,9 @@
  * computer says when its Inbox changed on the live channel the notifications already keep open
  * (`notifications/feedStream.ts`), and it is read again then and whenever that channel opens, so nothing here polls.
  *
- * An answer waits out its Undo on the computer, not here, so leaving the app never loses it;
- * what takes many items away at once is the exception (`takeMany.ts`).
+ * An answer waits out its Undo on the computer, not here, so leaving the app never loses it; until the computer says
+ * that it was sent, the phone keeps it too and its open chat shows it (`onRecord.ts`). What takes many items away at once
+ * is the exception (`takeMany.ts`).
  */
 
 import { useMemo } from 'react';
@@ -39,11 +40,13 @@ import {
   type InboxProject,
   type InboxSnoozed,
 } from './list';
+import { endAnswer, keptAnswer, markUndone, putOnRecord, readRecord, triedFor, type KeptAnswer } from './onRecord';
 import { withRating } from './rating';
 
 const READ_TIMEOUT_MS = 15_000;
 /** How long an answer whose computer cannot be reached is tried again before its item is back. */
 const TRY_FOR_MS = 60_000;
+const UNDO_TOLD_FOR_MS = 100_000;
 /** What gxserver says to an answer it already has (server/src/server/inbox_http.rs). */
 export const ALREADY_ANSWERED = 'This is already answered.';
 /** The longest wait a computer takes that does not say its own (`waitsMs`). */
@@ -201,11 +204,18 @@ async function change(machineId: string, params: unknown): Promise<Outcome> {
   }
 }
 
-/** The change, tried again for a while when its computer could not be reached and as long as it is `wanted`. */
-export async function keepChanging(machineId: string, params: unknown, wanted: () => boolean): Promise<Outcome> {
-  const until = Date.now() + TRY_FOR_MS;
-  for (let tries = 1; ; tries += 1) {
-    const answer = await change(machineId, params);
+/**
+ * The change, tried again until `until` when its computer could not be reached and as long as it is `wanted`. A function
+ * for params that say how much of its Undo is left; `again` for one that may have got there before.
+ */
+export async function keepChanging(
+  machineId: string,
+  params: object | (() => object),
+  wanted: () => boolean,
+  { until = Date.now() + TRY_FOR_MS, again = false }: { until?: number; again?: boolean } = {},
+): Promise<Outcome> {
+  for (let tries = again ? 2 : 1; ; tries += 1) {
+    const answer = await change(machineId, typeof params === 'function' ? params() : params);
     if (answer.ok || !wanted()) return answer;
     if (answer.code !== 'unreachable') {
       // An earlier try got there and only its reply was lost.
@@ -213,7 +223,7 @@ export async function keepChanging(machineId: string, params: unknown, wanted: (
       return { ok: true, result: null };
     }
     if (Date.now() >= until) return answer;
-    await new Promise((resolve) => setTimeout(resolve, Math.min(1000 * 2 ** (tries - 1), 8000)));
+    await new Promise((resolve) => setTimeout(resolve, Math.min(1000 * 2 ** Math.min(tries - 1, 3), 8000)));
     if (!wanted()) return answer;
   }
 }
@@ -435,6 +445,13 @@ export async function sendInboxAnswer(
   const refused = 'refused' in item && useInboxStore.getState().notSent[key] === undefined ? item.refused : '';
   leaves(key, { machineId, sessionId, asked: { offer, refused }, taken: null, inChat: false });
   const own = ownerAnswer(command);
+  if (own === null && !tellsNoAgent(command)) {
+    const pressedMs = Date.now();
+    const answer = { id: answerId, machineId, projectId, sessionId, item: item.id, offer, command, ...words };
+    const given: KeptAnswer = { ...answer, pressedMs, untilMs: pressedMs + waitMs };
+    putOnRecord(given);
+    return seeThrough(given, key, false);
+  }
   const answer =
     own === null
       ? await keepChanging(
@@ -450,6 +467,12 @@ export async function sendInboxAnswer(
     if (own !== null) void refreshInbox(machineId, true);
     return true;
   }
+  notThrough(machineId, key, words, answer);
+  return false;
+}
+
+/** An answer that did not go through: its item is back with a line that says so. */
+function notThrough(machineId: string, key: string, words: InboxWords, answer: { code: string; message: string }): void {
   const why = answer.code === 'unreachable' ? InboxCopy.notReached : answer.message || InboxCopy.notReached;
   if (answer.message === ALREADY_ANSWERED) {
     // Someone was first: it is no longer open.
@@ -464,7 +487,93 @@ export async function sendInboxAnswer(
   // The row may have changed under the tap: what it is now.
   void refreshInbox(machineId);
   showToast(why, { error: true, title: InboxCopy.answerNotSent });
+}
+
+/**
+ * Brings an answer on record to its computer; true once that has it, or it was taken back. From then on it is followed
+ * until the computer says what became of it (`follow`). `again` for one that may have got there before.
+ */
+async function seeThrough(given: KeptAnswer, key: string, again: boolean): Promise<boolean> {
+  const { id, machineId, projectId, sessionId, item, offer, command, untilMs } = given;
+  const wanted = (): boolean => keptAnswer(id)?.undone === undefined && keptAnswer(id) !== undefined;
+  const answer = await keepChanging(
+    machineId,
+    () => ({
+      op: 'answer',
+      projectId,
+      sessionId,
+      item,
+      offer,
+      command,
+      answerId: id,
+      waitMs: Math.max(untilMs - Date.now(), 0),
+    }),
+    wanted,
+    { until: untilMs + triedFor(given), again },
+  );
+  if (!wanted()) return true;
+  if (answer.ok) {
+    wasTaken(key, Math.max(untilMs - Date.now(), 0));
+    // Without a list it was taken by an earlier try, or somebody else was first.
+    void follow(given, key, again, answer.result !== null);
+    return true;
+  }
+  endAnswer(id, 'back');
+  notThrough(machineId, key, given, answer);
   return false;
+}
+
+/** Asks the computer what became of an answer it has, once its Undo is over. */
+async function follow(given: KeptAnswer, key: string, again: boolean, taken: boolean): Promise<void> {
+  const { id, machineId, untilMs } = given;
+  const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+  await wait(Math.max(untilMs - Date.now(), 0));
+  for (let tries = 0; ; ) {
+    const now = keptAnswer(id);
+    if (now === undefined || now.undone === true) return;
+    const outcome = await ask(machineId, 'updateInbox', { op: 'outcome', answerId: id }).catch(
+      (): Outcome => ({ ok: false, code: 'unreachable', message: '' }),
+    );
+    if (!outcome.ok) {
+      // Any other refusal is an older Ghostex, which says nothing of it: it has the answer.
+      if (outcome.code !== 'unreachable' || Date.now() > untilMs + triedFor(given)) {
+        endAnswer(id, { message: null });
+        return;
+      }
+      await wait(Math.min(500 * 2 ** Math.min(tries, 4), 8000));
+      tries += 1;
+      continue;
+    }
+    const { answer, message, words } = obj(outcome.result) ?? {};
+    if (answer === 'waiting') continue;
+    if (answer === 'undone') endAnswer(id, 'back');
+    else if (answer === 'refused' || (answer === 'unknown' && again && !taken)) {
+      endAnswer(id, 'back');
+      comesBack(key);
+      notThrough(machineId, key, given, {
+        code: '',
+        message: typeof words === 'string' ? words : InboxCopy.answeredAlready,
+      });
+    } else if (answer === 'unknown' && !again) {
+      // Started again meanwhile, so it forgot. An item that is still open is answered again.
+      void seeThrough(given, key, true);
+    } else endAnswer(id, { message: message ?? null });
+    return;
+  }
+}
+
+/** Sees through what an earlier run of the app left. */
+export async function resumeInboxAnswers(): Promise<void> {
+  for (const left of await readRecord()) {
+    const { id, machineId, sessionId, item, offer } = left;
+    if (left.undone === true) {
+      void keepChanging(machineId, { op: 'undo', answerId: id }, () => true).then(() => endAnswer(id, 'known'));
+      continue;
+    }
+    const key = inboxItemKey(machineId, { sessionId, id: item });
+    leaves(key, { machineId, sessionId, asked: { offer, refused: '' }, taken: null, inChat: false });
+    void seeThrough(left, key, true);
+  }
 }
 
 export async function takeBackInboxAnswer(
@@ -475,9 +584,14 @@ export async function takeBackInboxAnswer(
   reply?: string,
 ): Promise<void> {
   const key = keyOf(machineId, item);
-  takenBack.add(answerId);
+  if (keptAnswer(answerId) === undefined) takenBack.add(answerId);
+  else markUndone(answerId);
   comesBack(key);
-  const answer = await keepChanging(machineId, { op: 'undo', answerId }, () => true);
+  // Told past the longest wait there: until then the answer would still go out.
+  const answer = await keepChanging(machineId, { op: 'undo', answerId }, () => true, {
+    until: Date.now() + UNDO_TOLD_FOR_MS,
+  });
+  endAnswer(answerId, 'known');
   if (answer.ok) {
     // Now that the list has its item again: words for one it lacks are let go. Unless it was answered again meanwhile.
     if (reply !== undefined && useInboxStore.getState().gone[key] === undefined)
@@ -485,7 +599,8 @@ export async function takeBackInboxAnswer(
     return;
   }
   void refreshInbox(machineId);
-  showToast(answer.message || InboxCopy.unreachable, { error: true, title: InboxCopy.tooLate });
+  const title = answer.code === 'unreachable' ? InboxCopy.undoUnsure : InboxCopy.tooLate;
+  showToast(answer.message || InboxCopy.unreachable, { error: true, title });
 }
 
 /** Makes one item open again that was seen, snoozed or dismissed: `answerId` while its answer still waits to be sent. */
@@ -495,10 +610,15 @@ export async function restoreInboxItem(
   answerId: string | null,
 ): Promise<boolean> {
   const key = keyOf(machineId, item);
-  if (answerId !== null) takenBack.add(answerId);
+  if (answerId !== null && keptAnswer(answerId) === undefined) takenBack.add(answerId);
+  else if (answerId !== null) markUndone(answerId);
   comesBack(key);
   if (item.page !== null) comesBack(pageKey(item.page.id));
-  if (answerId !== null && (await keepChanging(machineId, { op: 'undo', answerId }, () => true)).ok) return true;
+  if (answerId !== null) {
+    const undone = await keepChanging(machineId, { op: 'undo', answerId }, () => true);
+    endAnswer(answerId, 'known');
+    if (undone.ok) return true;
+  }
   const { sessionId } = item;
   const answer = await keepChanging(machineId, { op: 'restore', projectId, sessionId, item: item.id }, () => true);
   if (answer.ok) return true;
