@@ -22,7 +22,7 @@ import {
 } from 'react';
 import { CountBadge } from '../components/common/CountBadge';
 import { setNewChatOpener } from './sessions-screen/newChatOpener';
-import { setNewSessionOpener } from './sessions-screen/newSessionOpener';
+import { setAgentMenuOpener, setNewSessionOpener, type AgentMenuPlace } from './sessions-screen/newSessionOpener';
 import { prefetchCoordinatorDetails } from '../coordinators/coordinatorCache';
 import { SessionsScreenOverlays, tileCountsLine } from './sessions-screen/SessionsScreenOverlays';
 import {
@@ -2005,6 +2005,22 @@ export default function SessionsScreen({ navigation }: Props) {
   });
   // A pane's empty list offers New session through this screen (sessions-screen/newSessionOpener.ts).
   useEffect(() => setNewSessionOpener(() => openNewSessionRef.current()), []);
+  // "Start chat here" after Add project opens the agent menu on that project (addProject/startChatHere.ts). Its notice
+  // outlives this screen, so it can be pressed from a chat opened meanwhile: back here first.
+  const openAgentMenuOnRef = useRef<(place: AgentMenuPlace) => void>(() => {});
+  useEffect(() => {
+    openAgentMenuOnRef.current = (place) => {
+      const target = machineById(place.machineId);
+      const inventory = inventoriesByMachineId[place.machineId];
+      navigation.navigate('Sessions');
+      menus.openAgentMenuAt({
+        ...place,
+        connected: inventory?.hasLoaded === true && !inventory.fromCache && inventory.lastError === null,
+        label: target === null ? '' : machineDisplayLabel(target),
+      });
+    };
+  });
+  useEffect(() => setAgentMenuOpener((place) => openAgentMenuOnRef.current(place)), []);
   // The share picker's "New chat in…" starts its chat through this screen (sessions-screen/newChatOpener.ts).
   const openNewChatRef = useRef(menus.openNewChatFor);
   useEffect(() => {

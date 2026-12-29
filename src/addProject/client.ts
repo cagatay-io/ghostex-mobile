@@ -767,13 +767,13 @@ export async function cloneRepository(
   return { projectPath: readString(job.projectPath) };
 }
 
-/** Register a directory as a Ghostex project, creating it when asked. */
+/** Register a directory as a Ghostex project, creating it when asked; its project id, when the computer names it. */
 export async function addProjectPath(
   machine: MachineConnectionTarget,
   path: string,
   options: { createIfMissing: boolean },
-): Promise<void> {
-  await runAddProjectCli(
+): Promise<string | null> {
+  const json = await runAddProjectCli(
     machine,
     addProjectCommand(path, {
       createIfMissing: options.createIfMissing,
@@ -781,4 +781,6 @@ export async function addProjectPath(
     }),
     INVENTORY_EXEC_TIMEOUT_MS,
   );
+  const projectId = isObject(json.project) ? readString(json.project.projectId) : '';
+  return projectId.length > 0 ? projectId : null;
 }

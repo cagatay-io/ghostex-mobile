@@ -27,6 +27,7 @@ import {
   ProjectPathInput,
   SectionHeaderRow,
 } from '../addProject/primitives';
+import { projectIdsOn, sayProjectAdded, sayProjectExists } from '../addProject/startChatHere';
 import {
   ADD_PROJECT_DEFAULT_PATH,
   duplicateProjectFor,
@@ -45,7 +46,6 @@ import { useMachinesStore } from '../machines/store';
 import type { RootStackParamList } from '../navigation/types';
 import { GhostexUiScale, GhostexRadii, GhostexStrokeWidth } from '../theme/palette';
 import { useAppearance, type Appearance } from '../theme/useAppearance';
-import { showAlert } from '../components/common/dialog/alert';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'AddProjectLocal'>;
 
@@ -92,20 +92,19 @@ export default function AddProjectLocalScreen({ navigation, route }: Props): Rea
     const resolved = resolveSubmittedPath(trimmed, browse);
     const duplicate = duplicateProjectFor(machineId, resolved);
     if (duplicate !== null) {
-      showAlert(
-        AddProjectCopy.duplicateTitle,
-        AddProjectCopy.duplicateBody(duplicate.name ?? duplicate.path ?? resolved),
-      );
+      sayProjectExists(machineId, duplicate, resolved);
       navigation.navigate('Sessions');
       return;
     }
     setPending(true);
     setError(null);
     try {
-      await addProjectPath(machine, resolved, { createIfMissing: true });
+      const before = projectIdsOn(machineId);
+      const projectId = await addProjectPath(machine, resolved, { createIfMissing: true });
       invalidateProjectPickerPlacesCache(machineId);
       await useInventoryStore.getState().refreshMachineFresh(machine);
       navigation.navigate('Sessions');
+      sayProjectAdded(machineId, { projectId, path: resolved }, before);
     } catch (failure) {
       setPending(false);
       setError(failure instanceof Error ? failure.message : String(failure));

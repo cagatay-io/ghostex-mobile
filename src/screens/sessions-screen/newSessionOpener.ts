@@ -23,3 +23,21 @@ export function canOpenNewSession(): boolean {
 export function openNewSession(): void {
   opener?.();
 }
+
+/** A project on its computer. */
+export type AgentMenuPlace = { machineId: string; projectId: string };
+
+let agentMenuOpener: ((place: AgentMenuPlace) => void) | null = null;
+
+/** Registers the Sessions screen's agent menu for one project; the returned function unregisters it. */
+export function setAgentMenuOpener(next: (place: AgentMenuPlace) => void): () => void {
+  agentMenuOpener = next;
+  return () => {
+    if (agentMenuOpener === next) agentMenuOpener = null;
+  };
+}
+
+/** The agent menu on exactly this project, on the Sessions screen. Nothing starts before a pick. */
+export function openAgentMenuOn(place: AgentMenuPlace): void {
+  agentMenuOpener?.(place);
+}

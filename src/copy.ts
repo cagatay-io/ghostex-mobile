@@ -933,6 +933,10 @@ export const AddProjectCopy = localized({
   createHint: 'This folder does not exist yet and will be created.',
   duplicateTitle: 'Project already exists',
   duplicateBody: (title: string) => `${title} is already open on this machine.`,
+  /** Opens the agent menu on the project just added, or already there (addProject/startChatHere.ts). */
+  startChatHere: 'Start chat here',
+  notNow: 'Not now',
+  addedTitle: 'Project added',
   repositorySection: 'Repository',
   urlPlaceholder: 'https://github.com/org/repo.git',
   repositoryPlaceholder: (label: string, hint: string) => `${label} repository (${hint})`,
