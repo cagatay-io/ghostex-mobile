@@ -21,6 +21,9 @@
  * icons, numbers over words, chips and one number: what waits now in words, the rest as one number. So its words wrap and
  * the bar grows with them (`onHeight`).
  *
+ * CDXC:Inbox 2026-12-30 DECISION: User, of its words while only pings wait: "instead of 4 pings, say You have 4 pings".
+ * Beside what is blocked they stay "3 blocked, 4 pings".
+ *
  * CDXC:Inbox 2026-12-27 WHY: never `adjustsFontSizeToFit` here: React Native 0.88 drops `minimumFontScale` on both
  * phones, so the text shrinks down to 4 points.
  */
@@ -109,6 +112,12 @@ type Line = {
 const saidOf = (kinds: readonly LineKind[], counts: LineCounts): string =>
   kinds.map((kind) => InboxCopy.waits[kind](counts[kind]).replaceAll(' ', '\u00a0')).join(', ');
 
+/** The line's own words: a sentence while pings are all it names, which may break before its number, never after it. */
+const lineWords = (kinds: readonly LineKind[], counts: LineCounts): string =>
+  kinds.length === 1 && kinds[0] === 'pings'
+    ? InboxCopy.youHavePings(counts.pings).replace(/(\d) /g, '$1\u00a0')
+    : saidOf(kinds, counts);
+
 const printOf = (entries: readonly InboxEntry[]): HiddenLine =>
   Object.fromEntries(entries.map(({ project, item }) => [inboxItemKey(project.machineId, item), item.offer]));
 
@@ -146,7 +155,7 @@ export default function InboxLine({
       const counts = lineCounts(entries);
       const { said, rest, restCount } = lineParts(counts);
       return {
-        words: one.length > 0 ? masked(one) : saidOf(said, counts),
+        words: one.length > 0 ? masked(one) : lineWords(said, counts),
         way: '',
         more: restCount > 0 ? { count: restCount, label: `${InboxCopy.title}: ${saidOf(rest, counts)}` } : null,
         catchUp: true,
