@@ -41,7 +41,7 @@ import {
 } from './workItemParts';
 import { useDropWaitingReply, useQuestionReplyOwner } from '../transcript/QuestionReply';
 import { ratingWords, repeatWords } from '../../../inbox/rating';
-import { ageLabel } from './questionAge';
+import { noteAge } from './questionAge';
 import { ageWidth, RatingMark, RepeatMark } from '../../../inbox/RatingMark';
 import { restMark } from '../../../inbox/restMark';
 
@@ -311,10 +311,7 @@ export function StatusesSection({
             const word = suggestionWord(row);
             const thread = suggestion ? '' : str(row, 'thread');
             const key = str(row, 'key');
-            // A chat core from before 15.1 has the count in the time's place.
-            const own = str(row, 'age');
-            const counted = own.length > 0 && own === str(row, 'count') && typeof row.at === 'number';
-            const sent = counted ? ageLabel(Date.now(), row.at as number) : own || str(row, 'sent');
+            const sent = noteAge(row);
             const sentTime = sent.length > 0 ? <Text style={[styles.rowSent, { minWidth: ageWidth(PROSE_SIZE) }]}>{sent}</Text> : null;
             const threadName =
               thread.length > 0 ? (
@@ -494,7 +491,7 @@ function ReviewRow({
   const button = obj(review.button);
   const title = str(row, 'title');
   const asks = restMark(row);
-  const sent = str(row, 'age') || str(row, 'sent');
+  const sent = noteAge(row);
   const opened = isTrue(review, 'opened');
   const openWith = (command: JsonRecord | null) => {
     if (command !== null) dispatch(command as never);
