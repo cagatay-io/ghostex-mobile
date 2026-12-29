@@ -8,6 +8,7 @@ import { ActivityIndicator, PanResponder, Pressable, StyleSheet, Text, View } fr
 import { Path, Svg } from 'react-native-svg';
 
 import { SoundCopy } from '../../copy/player';
+import { colorWithOpacity } from '../../theme/palette';
 import { pressSound, seekSound, useSoundStage, type SoundSource } from './soundStage';
 
 /** The player's colours, from the surface it is on. */
@@ -23,6 +24,9 @@ export type SoundLook = {
   /** Off where the name already stands beside the player. */
   showsName?: boolean;
 };
+
+/** How much of `muted` the not yet played part of the line shows, in percent. */
+const UNPLAYED = 45;
 
 /** `0:07`, `12:30`, `1:02:03`. */
 export function soundClock(seconds: number): string {
@@ -135,7 +139,7 @@ export function SoundPlayer({ source, look }: { source: SoundSource; look: Sound
             }}
             {...drag.panHandlers}
           >
-            <View pointerEvents="none" style={[styles.line, { backgroundColor: look.border }]}>
+            <View pointerEvents="none" style={[styles.line, { backgroundColor: colorWithOpacity(look.muted, UNPLAYED) }]}>
               <View style={[styles.line, { width: `${done * 100}%`, backgroundColor: look.accent }]} />
             </View>
             {phase !== 'still' || dragged !== null ? (
