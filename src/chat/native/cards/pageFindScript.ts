@@ -13,6 +13,10 @@ const DEFINE_FIND = String.raw`(() => {
   const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'TEXTAREA', 'INPUT', 'SELECT', 'IFRAME', 'OBJECT', 'AUDIO', 'VIDEO', 'CANVAS']);
   const ALL = 'gx-find', HERE = 'gx-find-here';
   const drawn = !!(window.CSS && CSS.highlights && window.Highlight && document.adoptedStyleSheets);
+  // An iPhone draws no highlight in a button, such as a question's choice: those get the layer's box.
+  const iphone = !!(window.CSS && CSS.supports && CSS.supports('-webkit-touch-callout', 'none'));
+  const boxed = (hit) => !drawn || (iphone && !!hit.startContainer.parentElement.closest('button'));
+  let covers = false;
   let query = '', needle = '', hits = [], here = -1, open = false, stale = false, timer = 0, tall = 0, sheet = null, layer = null, frame = 0;
 
   // The part of the page that shows, as places in the page are measured. An iPhone's keyboard covers the page without
@@ -87,7 +91,10 @@ const DEFINE_FIND = String.raw`(() => {
   };
 
   const paint = () => {
-    if (!drawn) return cover();
+    covers = hits.some(boxed);
+    if (covers) cover();
+    else if (layer) layer.host.remove();
+    if (!drawn) return;
     if (!sheet) {
       sheet = new CSSStyleSheet();
       sheet.replaceSync('::highlight(' + ALL + '){background-color:#ffe169;color:#1a1a1a}::highlight(' + HERE + '){background-color:#ff9632;color:#000}');
@@ -110,6 +117,7 @@ const DEFINE_FIND = String.raw`(() => {
     const boxes = [], low = Math.max(innerHeight, seen().bottom);
     const from = layer.host.getBoundingClientRect();
     hits.forEach((hit, index) => {
+      if (!boxed(hit)) return;
       for (const r of hit.getClientRects()) {
         if (r.bottom < 0 || r.top > low || !r.width) continue;
         const box = document.createElement('i');
@@ -120,7 +128,7 @@ const DEFINE_FIND = String.raw`(() => {
     layer.root.replaceChildren(...boxes);
   };
   const moved = () => {
-    if (drawn || !open || frame) return;
+    if (!covers || !open || frame) return;
     frame = requestAnimationFrame(() => { frame = 0; if (open) cover(); });
   };
 
@@ -241,10 +249,8 @@ const DEFINE_FIND = String.raw`(() => {
         changes.observe(document.documentElement, { childList: true, characterData: true, subtree: true });
         addEventListener('resize', resized);
         if (window.visualViewport) visualViewport.addEventListener('resize', resized);
-        if (!drawn) {
-          document.addEventListener('scroll', moved, { capture: true, passive: true });
-          if (window.visualViewport) visualViewport.addEventListener('scroll', moved);
-        }
+        document.addEventListener('scroll', moved, { capture: true, passive: true });
+        if (window.visualViewport) visualViewport.addEventListener('scroll', moved);
       }
       const from = here < 0 ? null : hits[here];
       query = words;
