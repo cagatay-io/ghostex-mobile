@@ -12,6 +12,7 @@ import { clearToast, showToast } from '../components/common/appToast';
 import { InboxCopy } from '../copy';
 import { ownerAnswer } from './approvals';
 import { inboxItemKey, itemsOf, type InboxItem } from './list';
+import type { InboxWritten } from './onRecord';
 import { changePageAnswer } from './pageActions';
 import { onPageSent, setPageRun } from './pageSent';
 import { InboxRun, sameStep, type InboxMark, type InboxRunEntry, type InboxRunKind, type InboxStepId } from './run';
@@ -22,7 +23,6 @@ import {
   restoreInboxItem,
   sendInboxAnswer,
   takeBackInboxAnswer,
-  type InboxWritten,
   undoMsOf,
 } from './store';
 
@@ -117,24 +117,62 @@ export function stopInboxRun(): void {
   showUndo();
 }
 
-/** Nothing is left below the row it was opened from: the Inbox is back, with the last answer's Undo in a notice. */
-export function endInboxRunAtList(masked: (text: string) => string): void {
+/** The notice that offers the last Undo away from Catch up. */
+let offered: number | null = null;
+
+/**
+ * Catch up is no longer on screen: what was sent last can be taken back in a notice, for the time that is left.
+ *
+ * CDXC:Inbox 2026-12-29 DECISION:
+ * User: Undo "is very important to me". A reply stands in its chat at once (`onRecord.ts`), so the reader often goes
+ * there while it can still be taken back. Undo of a reply opens its item again, with the words in the box.
+ * SEE-ALSO: apps/desktop/src/app/gx_store/inbox/undo_after.rs (the same on the computer).
+ */
+export function offerInboxUndo(masked: (text: string) => string): void {
   const undo = inboxRun()?.undoable ?? null;
   const last = held.find(({ name }) => name === undo?.sent);
   const durationMs = (last?.until ?? 0) - Date.now();
-  stopInboxRun();
   if (undo === null || last === undefined || durationMs <= 0) return;
+  hideInboxUndo();
   const toast = showToast(masked(undo.words), {
     durationMs,
     action: {
       label: InboxCopy.undo,
       onPress: () => {
         clearToast(toast);
-        for (const { machineId, item, answerId, written } of last.answers)
-          void takeBackInboxAnswer(machineId, item, answerId, written);
+        undoAwayFromRun(last);
       },
     },
   });
+  offered = toast;
+}
+
+/** Catch up is on screen again and says it itself. */
+export function hideInboxUndo(): void {
+  if (offered !== null) clearToast(offered);
+  offered = null;
+}
+
+function undoAwayFromRun(last: Held): void {
+  const [only] = last.answers;
+  const reply = last.answers.length === 1 ? only?.written.reply : undefined;
+  if (inboxRun()?.undoable?.sent === last.name) undoInInboxRun();
+  else
+    for (const { machineId, item, answerId, written } of last.answers)
+      void takeBackInboxAnswer(machineId, item, answerId, written);
+  if (only === undefined || reply === undefined) return;
+  const on = { item: inboxItemKey(only.machineId, only.item) };
+  if (!openInInboxRun(on, 'reply')) return;
+  write = { on, with: 'reply', words: reply };
+  const { navigateWhenReady, navigationRef } = require('../app/deepLinks') as typeof DeepLinksModule;
+  // Back to the one under the chat: a second one on top leaves the words to that one.
+  navigateWhenReady(() => navigationRef.navigate('InboxCatchUp', undefined, { pop: true }));
+}
+
+/** Catch up is over or was left: the last answer's Undo goes on in a notice. */
+export function endInboxRunAtList(masked: (text: string) => string): void {
+  offerInboxUndo(masked);
+  stopInboxRun();
 }
 
 export function changeInboxRun(run: (run: InboxRun) => void): void {

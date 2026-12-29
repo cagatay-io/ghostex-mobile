@@ -6,7 +6,7 @@
 
 import type { ChatDocument } from '../chat/rust/document';
 import { onRustChatHostStarted, type RustChatHost } from '../chat/rust/host';
-import { noteInChat } from './store';
+import { noteInChat, resumeInboxAnswers } from './store';
 
 /** How long after a tap in the chat an item that leaves it counts as answered there, not by a reload. */
 const ACTED_MS = 15_000;
@@ -55,3 +55,5 @@ onRustChatHostStarted((machineId, host) => {
     for (const id of before) if (!open.has(id)) noteInChat(machineId, sessionId, id, false);
   });
 });
+
+void resumeInboxAnswers();

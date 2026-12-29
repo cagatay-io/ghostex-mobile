@@ -1,5 +1,6 @@
 /** Run with `bun test src/inventory/optimistic.test.ts`: what a tap shows, and what a refusal brings back. */
 
+import { homeChatsOf } from '../contract/homeChats';
 import type { GhostexMobileSummary } from '../contract/mobileSummary';
 import {
   applyOptimisticMutations,
@@ -54,6 +55,20 @@ test('a closed project leaves with its chats and both are back when refused', ()
   const hide = pending({ kind: 'projectHide', projectId: 'P1' }, 'inFlight');
   expect(names(applyOptimisticMutations(list(), [hide]))).toEqual([['Shop'], ['Shop']]);
   expect(names(applyOptimisticMutations(list(), []))).toEqual([['Site', 'Shop'], ['Site', 'Shop']]);
+});
+
+test('a chat being moved is listed in its new project and stays the chat it was until it is there', () => {
+  const move = { kind: 'sessionMove', sessionId: 'G1', projectId: 'P1', toProjectId: 'P2' } as const;
+  const moving = applyOptimisticMutations(list(), [pending(move, 'inFlight')]);
+  const [chat] = moving.sessions;
+  expect([chat.projectId, homeChatsOf(moving).placeOf(chat)]).toEqual(['P1', 'P2']);
+  // Its computer still has it in the old project, then no longer.
+  expect(reconcileOptimisticMutations(list(), [pending(move, 'committed')], 1).pending.length).toBe(1);
+  const gone = { ...list(), sessions: list().sessions.filter(({ sessionId }) => sessionId !== 'G1') };
+  expect(reconcileOptimisticMutations(gone, [pending(move, 'committed')], 1).pending).toEqual([]);
+  // Refused.
+  const back = applyOptimisticMutations(list(), []);
+  expect(homeChatsOf(back).placeOf(back.sessions[0])).toBe('P1');
 });
 
 test('a snooze shows on the tap and ends when the computer names the same moment', () => {
