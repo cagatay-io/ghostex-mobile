@@ -129,8 +129,22 @@ export type FeedRow = {
   screenTarget?: ScreenTarget;
 };
 
+/** A shared Live page with new answers (`pageAnswers.ts`). */
+export type PageAnswerNotice = {
+  pageId: string;
+  title: string;
+  /** "Sam", "Sam and Kim" or "Sam and 2 others". */
+  who: string;
+  url: string;
+  at: number;
+  projectId: string;
+  sessionId: string;
+};
+
 export type FeedSnapshot = {
   readonly rows: readonly FeedRow[];
+  /** Shared pages with new answers (`pageAnswers.ts`); older computers never send them. */
+  readonly pageAnswers: readonly PageAnswerNotice[];
 };
 
 function text(raw: Record<string, unknown>, key: string): string | undefined {
@@ -185,6 +199,30 @@ export function parseFeedRow(value: unknown): FeedRow | null {
   };
 }
 
+/** The notices nobody opened or closed yet; those that were stay in the computer's Inbox only. */
+export function parsePageAnswers(value: unknown): PageAnswerNotice[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry: unknown) => {
+    if (typeof entry !== 'object' || entry === null) return [];
+    // The cast holds: `entry` is a non-null object; every field taken from it is checked below.
+    const raw = entry as Record<string, unknown>;
+    const text = (key: string): string => (typeof raw[key] === 'string' ? raw[key] : '');
+    const pageId = text('pageId');
+    if (!/^[0-9a-f]{32}$/u.test(pageId) || text('who') === '' || typeof raw.at !== 'number' || raw.closed === true) return [];
+    return [
+      {
+        pageId,
+        title: text('title'),
+        who: text('who'),
+        url: text('url'),
+        at: raw.at,
+        projectId: text('projectId'),
+        sessionId: text('sessionId'),
+      },
+    ];
+  });
+}
+
 /** The feed state's rows (newest first, as the host sends them), or null when `value` is no feed state. */
 export function parseFeedState(value: unknown): FeedSnapshot | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
@@ -198,7 +236,7 @@ export function parseFeedState(value: unknown): FeedSnapshot | null {
   }
   // The cast holds: `value` is a non-null object that is no array (checked above).
   const state = value as Record<string, unknown>;
-  return { rows };
+  return { rows, pageAnswers: parsePageAnswers(state.pageAnswers) };
 }
 
 /** The desktop's rule (`blocks_work`, packages/gx-core/src/notification_feed.rs): an older computer doesn't say, so there only the kinds that never stop anything are left out. */

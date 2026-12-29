@@ -23,6 +23,7 @@ import type {
   GhostexSidebarSpace,
   GhostexSummaryCapabilities,
 } from './mobileSummary';
+import { homeChatsOf } from './homeChats';
 import { folderInRepository, mergeRepoIdentities, projectRepoKey, repoIdentity } from './unified/repo';
 
 export type MergeComputer = { machineId: string; summary: GhostexMobileSummary };
@@ -262,6 +263,9 @@ export function mergeComputers(computers: readonly MergeComputer[]): MergedCompu
   return {
     summary: {
       ...primary.summary,
+      homeChatProjectIds: computers.flatMap(({ summary }, index) =>
+        [...homeChatsOf(summary).projectIds].map((projectId) => rename(index, projectId)),
+      ),
       projects,
       sessions,
       workspaceGroups: { ...(primary.summary.workspaceGroups ?? {}), projectOrder, projects: groupProjects },

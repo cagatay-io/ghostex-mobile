@@ -43,7 +43,7 @@ import {
   takeInboxWrite,
   useInboxRunStore,
 } from '../../inbox/runStore';
-import { useInbox } from '../../inbox/store';
+import { rateSuggestion, useInbox } from '../../inbox/store';
 import { useMachinesStore } from '../../machines/store';
 import type { RootStackParamList } from '../../navigation/types';
 import { attachSessionKey } from '../../terminal/sessions';
@@ -395,7 +395,20 @@ function useItemMenu({
         ? { heading: true, label }
         : { label, iconPath: ICONS[action] ?? 'titlebar/check.svg', command: commandOf(action) },
     ),
-    // Not in the item's own `menu`, where a phone from before it would draw a row that does nothing.
+    // Neither is in the item's own `menu`, where a phone from before them would draw a row that does nothing.
+    ...(single && item !== undefined && item.ratings.length > 0 && !entry.gone && !run.looking()
+      ? [
+          {
+            label: InboxCopy.rating,
+            iconPath: 'titlebar/arrows-sort.svg',
+            children: item.ratings.map(({ id, label, checked }) => ({
+              label,
+              checked,
+              command: { ...commandOf('rate'), priority: id },
+            })),
+          },
+        ]
+      : []),
     ...(single && item !== undefined && item.forAgents.length > 0
       ? [{ ...forAgentsRow(agentsShown), command: commandOf('forAgents') }]
       : []),
@@ -418,7 +431,10 @@ function useItemMenu({
     else if (op === 'openChat' || op === 'showInChat') openChat(run, entry, !item.finished);
     else if (op === 'copyReference') void Clipboard.setStringAsync(item.reference);
     else if (op === 'copyCommand') void Clipboard.setStringAsync(item.copies);
-    else if (op === 'forAgents') setAgentsOf(agentsShown ? null : entry.key);
+    else if (op === 'rate') {
+      const project = run.project(entry.project);
+      if (project !== undefined) void rateSuggestion(project, item, String(command.priority));
+    } else if (op === 'forAgents') setAgentsOf(agentsShown ? null : entry.key);
     else if (op === 'skip' && skippable !== null) onSkip(skippable.key);
   };
   return { rows, runRow, agentsShown: single && agentsShown };
@@ -447,6 +463,7 @@ function NonPageItem({
   return (
     <RunItem
       step={step}
+      project={run.project(step.entries[0]?.project ?? '')}
       left={run.toCome()}
       tools={<CardMoreMenu rows={rows} dispatch={(command) => runRow(command)} color={appearance.foreground} />}
       nowMs={nowMs}

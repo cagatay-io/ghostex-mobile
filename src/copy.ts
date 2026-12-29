@@ -2139,6 +2139,14 @@ export const AccountsCopy = localized({
   chooseAgentTitle: 'Choose your agent',
   provider: { claude: 'Claude', codex: 'Codex' },
   usageOnlyHeading: 'One account per computer',
+  /** Every account that waits for a sign-in, above the lists. */
+  needsYou: 'Needs you',
+  pause: 'Pause',
+  resume: 'Resume',
+  /** The row at the end of the page, and the page behind it. */
+  readsTitle: 'What Ghostex reads',
+  readsDescription: 'Your sign-ins, and chats from outside Ghostex',
+  accountsOff: 'Saved accounts are off. You can change that in What Ghostex reads.',
   reconnectOnComputer: (computer: string) => `Sign in again in Ghostex on ${computer}.`,
   /** The foot of the list (AddAccountFoot): one Add account button, as Settings › Accounts on the computer. */
   addAccountButton: '+ Add account',
@@ -2423,8 +2431,29 @@ export const PageAnswersCopy = localized({
   tooLate: 'Your answer was already sent.',
 } as const);
 
+/** Send to Claude in a Live page's menu (`sharing/sendToClaude.ts`). */
+export const SendToClaudeCopy = localized({
+  row: 'Send to Claude',
+  starting: 'Sending the page to Claude',
+  startingWords: 'A chat with Claude opens in a moment.',
+  ready: 'Claude has the page',
+  readyWords: 'Its chat is in your chats. The link comes there.',
+  failed: 'The page was not sent to Claude',
+  noChat: 'Claude started, but Ghostex did not say in which chat. Look for it in your chats.',
+  chatTitle: (page: string) => t('Send to Claude: {page}').replace('{page}', () => page),
+} as const);
+
 /** The Inbox of every project: its row on the Sessions screen and the page it opens (`inbox/`). */
+/** Someone answered a shared Live page (`notifications/pageAnswers.ts`). */
+export const PageAnswerNoticeCopy = localized({
+  answered: (who: string, page: string) => (page === '' ? `${who} answered your page` : `${who} answered: ${page}`),
+  more: (count: number) => (count === 1 ? '1 more page has new answers' : `${count} more pages have new answers`),
+  open: 'On your shared page',
+  openAction: 'Open',
+});
+
 export const InboxCopy = localized({
+  answeredBy: (who: string) => `${who} answered`,
   /** Under a command an approval would run: the folder it runs in. */
   inFolder: 'In {path}',
   title: 'Inbox',
@@ -2534,7 +2563,7 @@ export const InboxCopy = localized({
     quick: 'Quick answers',
     page: 'Pages that ask you',
     suggestion: 'Suggestions',
-    review: 'To review',
+    review: 'Review',
     finished: 'Finished',
   },
   /** What an item is, over its title in Catch up. */
@@ -2550,7 +2579,7 @@ export const InboxCopy = localized({
     question: 'Question',
     page: 'Live page',
     suggestion: 'Suggestion',
-    review: 'To review',
+    review: 'Review',
     finished: 'Finished',
   },
   stop: 'Stop Catch Up',
@@ -2595,6 +2624,7 @@ export const InboxCopy = localized({
   caughtUp: "You're all caught up",
   openChat: 'Open Chat',
   showInChat: 'Show in chat',
+  goTo: (chat: string) => `Go to ${chat}`,
   /** Also before a finished item's title while it can be taken back, like the two after it. */
   read: 'Seen',
   dismiss: 'Dismiss',
@@ -2603,6 +2633,15 @@ export const InboxCopy = localized({
   dismissed: 'Dismissed',
   markedAnswered: 'Marked answered',
   approve: 'Approve',
+  /** Approve on work whose pull request is ready: that is what it does. */
+  merge: 'Merge',
+  /** The marks of the rows that wait for a yes (`inbox/restMark.ts`). */
+  asksMerge: 'Merge?',
+  asksAllow: 'Allow?',
+  asksSecret: 'Secret',
+  /** A suggestion's rating, in its menu (`inbox/rating.ts`). */
+  rating: 'Rating',
+  ratingNotSaved: 'Rating not saved',
   whatToCheck: 'What to check',
   /** Before a reviewed item's title while it can be taken back. */
   approved: 'Approved',

@@ -40,6 +40,7 @@ import {
   type InboxProject,
   type InboxSnoozed,
 } from './list';
+import { withRating } from './rating';
 
 const READ_TIMEOUT_MS = 15_000;
 /** How long an answer whose computer cannot be reached is tried again before its item is back. */
@@ -247,6 +248,33 @@ export function leaveOutInboxProject(project: InboxProject, leftOut: boolean): v
     { op: 'projects', leftOut: { [project.projectId]: leftOut } },
     InboxCopy.choiceNotSaved,
   );
+}
+
+/** The user's own rating of a suggestion. Its row says it and moves at the tap, and goes back when it was not saved. */
+export async function rateSuggestion(
+  { machineId, projectId }: Pick<InboxProject, 'machineId' | 'projectId'>,
+  item: InboxItem,
+  rating: string,
+): Promise<void> {
+  const show = (now: string): void =>
+    useInboxStore.setState(({ projects }) => ({
+      projects: {
+        ...projects,
+        [machineId]: (projects[machineId] ?? []).map((project) =>
+          project.projectId !== projectId
+            ? project
+            : {
+                ...project,
+                suggestions: project.suggestions.map((one) =>
+                  one.id === item.id && one.sessionId === item.sessionId ? withRating(one, now) : one,
+                ),
+              },
+        ),
+      },
+    }));
+  show(rating);
+  const params = { op: 'rate', projectId, sessionId: item.sessionId, item: item.id, priority: rating };
+  if (!(await update(machineId, params, InboxCopy.ratingNotSaved))) show(item.rating);
 }
 
 function without<T>(record: Readonly<Record<string, T>>, key: string): Record<string, T> {

@@ -449,7 +449,7 @@ export type ActionFields = {
   sentHistoryFilter: { text: string };
   sentHistoryKind: { filter: string };
   sentHistoryMore: {};
-  sentHistoryJump: { messageId: string; timestamp?: number | null };
+  sentHistoryJump: { messageId: string; timestamp?: number | null; mark?: boolean };
   markdownSaveOpen: { markdown: string };
   markdownSaveFolder: { [field: string]: unknown };
   markdownSaveName: { [field: string]: unknown };

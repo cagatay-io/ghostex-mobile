@@ -70,6 +70,8 @@ export type GhostexProject = {
   path?: string;
   /** The project at the computer's home folder, whose header is Ghostex AI's row (server/src/chief/home.rs). */
   isHome?: boolean;
+  /** Ghostex Help's project (`isHelpHome`, server/src/chief/home.rs), whose chats stand in Chats; not sent by an older computer. */
+  isHelpHome?: boolean;
   /**
    * The No project project (`isNoProject`, server/src/no_project/project.rs): every chat started without a project,
    * run in the home folder. Listed only while it holds a session; the New session sheet lists it first as New Chat.
