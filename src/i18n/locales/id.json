@@ -5161,5 +5161,10 @@
  "Lines in the chat box": "Baris di kotak chat",
  "How many lines of text the chat box shows while it is empty. It still grows with a longer message.": "Berapa baris teks yang ditampilkan kotak chat saat kosong. Kotak tetap membesar untuk pesan yang lebih panjang.",
  "Suggested {count} times": "Disarankan {count} kali",
- "Belongs with it: {count}": "Terkait: {count}"
+ "Belongs with it: {count}": "Terkait: {count}",
+ "All prices": "Semua harga",
+ "How many lines of text the chat box shows while it is empty. It still grows with a longer message, up to a third of the chat. The phone has its own in its Settings > Chat.": "Berapa baris teks yang ditampilkan kotak chat saat kosong. Kotak tetap membesar untuk pesan yang lebih panjang, hingga sepertiga chat. Ponsel punya pengaturannya sendiri di Pengaturan > Chat.",
+ "Let your other computers and phone view and control this screen. Turns on by itself when one of your computers connects to this one, unless you turned it off. A new phone asks first.": "Izinkan komputer lain dan ponsel Anda melihat dan mengendalikan layar ini. Menyala sendiri saat salah satu komputer Anda terhubung ke komputer ini, kecuali jika Anda sudah mematikannya. Ponsel baru bertanya dulu.",
+ "Monthly limit": "Batas bulanan",
+ "Tab indents": "Tab membuat indentasi"
 }

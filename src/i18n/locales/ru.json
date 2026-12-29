@@ -5161,5 +5161,10 @@
  "Lines in the chat box": "Строки в поле чата",
  "How many lines of text the chat box shows while it is empty. It still grows with a longer message.": "Сколько строк текста показывает поле чата, пока оно пустое. С более длинным сообщением оно по-прежнему растёт.",
  "Suggested {count} times": "Предложено {count} раз",
- "Belongs with it: {count}": "Связанные: {count}"
+ "Belongs with it: {count}": "Связанные: {count}",
+ "All prices": "Все цены",
+ "How many lines of text the chat box shows while it is empty. It still grows with a longer message, up to a third of the chat. The phone has its own in its Settings > Chat.": "Сколько строк текста показывает поле чата, пока оно пустое. С более длинным сообщением оно по-прежнему растёт, до трети чата. У телефона своя настройка в его Настройки > Чат.",
+ "Let your other computers and phone view and control this screen. Turns on by itself when one of your computers connects to this one, unless you turned it off. A new phone asks first.": "Разрешить другим вашим компьютерам и телефону видеть этот экран и управлять им. Включается сам, когда один из ваших компьютеров подключается к этому, если вы его не выключили. Новый телефон сначала спрашивает.",
+ "Monthly limit": "Месячный лимит",
+ "Tab indents": "Tab делает отступ"
 }

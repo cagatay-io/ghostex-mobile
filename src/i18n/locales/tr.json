@@ -5161,5 +5161,10 @@
  "Lines in the chat box": "Sohbet kutusundaki satırlar",
  "How many lines of text the chat box shows while it is empty. It still grows with a longer message.": "Sohbet kutusunun boşken kaç satır metin gösterdiği. Daha uzun bir mesajla yine büyür.",
  "Suggested {count} times": "{count} kez önerildi",
- "Belongs with it: {count}": "Bununla ilgili: {count}"
+ "Belongs with it: {count}": "Bununla ilgili: {count}",
+ "All prices": "Tüm fiyatlar",
+ "How many lines of text the chat box shows while it is empty. It still grows with a longer message, up to a third of the chat. The phone has its own in its Settings > Chat.": "Sohbet kutusunun boşken kaç satır metin gösterdiği. Daha uzun bir mesajla yine büyür, sohbetin üçte birine kadar. Telefonun Ayarlar > Sohbet içinde kendi ayarı vardır.",
+ "Let your other computers and phone view and control this screen. Turns on by itself when one of your computers connects to this one, unless you turned it off. A new phone asks first.": "Diğer bilgisayarlarınızın ve telefonunuzun bu ekranı görüntülemesine ve denetlemesine izin verin. Bilgisayarlarınızdan biri buna bağlandığında kendiliğinden açılır; kapattıysanız kapalı kalır. Yeni bir telefon önce sorar.",
+ "Monthly limit": "Aylık sınır",
+ "Tab indents": "Tab girinti ekler"
 }

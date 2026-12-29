@@ -5161,5 +5161,10 @@
  "Lines in the chat box": "聊天框中的行数",
  "How many lines of text the chat box shows while it is empty. It still grows with a longer message.": "聊天框为空时显示的文字行数。消息较长时它仍会变高。",
  "Suggested {count} times": "已建议 {count} 次",
- "Belongs with it: {count}": "相关建议：{count}"
+ "Belongs with it: {count}": "相关建议：{count}",
+ "All prices": "全部价格",
+ "How many lines of text the chat box shows while it is empty. It still grows with a longer message, up to a third of the chat. The phone has its own in its Settings > Chat.": "聊天框为空时显示多少行文字。消息较长时它仍会变高，最多占聊天的三分之一。手机在其设置 > 聊天中有自己的设置。",
+ "Let your other computers and phone view and control this screen. Turns on by itself when one of your computers connects to this one, unless you turned it off. A new phone asks first.": "允许你的其他电脑和手机查看和控制此屏幕。当你的某台电脑连接到这台电脑时会自动开启，除非你已将其关闭。新手机会先询问。",
+ "Monthly limit": "每月上限",
+ "Tab indents": "Tab 缩进"
 }

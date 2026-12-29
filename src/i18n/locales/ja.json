@@ -5161,5 +5161,10 @@
  "Lines in the chat box": "チャットボックスの行数",
  "How many lines of text the chat box shows while it is empty. It still grows with a longer message.": "チャットボックスが空のときに表示するテキストの行数です。長いメッセージでは、これまでどおり広がります。",
  "Suggested {count} times": "{count}回提案されました",
- "Belongs with it: {count}": "関連する提案: {count}"
+ "Belongs with it: {count}": "関連する提案: {count}",
+ "All prices": "すべての料金",
+ "How many lines of text the chat box shows while it is empty. It still grows with a longer message, up to a third of the chat. The phone has its own in its Settings > Chat.": "チャットボックスが空のときに表示するテキストの行数です。長いメッセージでは、これまでどおりチャットの3分の1まで広がります。スマートフォンには「設定 > チャット」に独自の設定があります。",
+ "Let your other computers and phone view and control this screen. Turns on by itself when one of your computers connects to this one, unless you turned it off. A new phone asks first.": "ほかのコンピューターとスマートフォンから、この画面を見て操作できるようにします。お使いのコンピューターがこのコンピューターに接続すると、自動でオンになります。オフにした場合はオフのままです。新しいスマートフォンは最初に確認します。",
+ "Monthly limit": "月間上限",
+ "Tab indents": "Tab でインデント"
 }
