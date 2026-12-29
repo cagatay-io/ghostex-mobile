@@ -12,12 +12,13 @@ const original = { ...react };
 afterAll(() => {
   mock.module('react', () => original);
 });
+let sheetState;
 const rendering = {
   ...react,
   useRef: (current) => ({ current }),
   useMemo: (make) => make(),
   useCallback: (fn) => fn,
-  useState: (value) => [typeof value === 'function' ? value() : value, () => {}],
+  useState: (value) => sheetState?.(value) ?? [typeof value === 'function' ? value() : value, () => {}],
   useEffect: () => {},
   useLayoutEffect: (run) => run(),
   useDebugValue: () => {},
@@ -26,7 +27,7 @@ const rendering = {
 };
 mock.module('react', () => ({ ...rendering, default: rendering }));
 const { moreActionsRows, sessionMenuRows } = await import('./menus');
-const { MenuRowView } = await import('./MenuSheet');
+const { MenuRowView, MenuSheet } = await import('./MenuSheet');
 const { useTerminalTabActions } = await import('../../../screens/terminal-screen/use-terminal-tab-actions');
 const { chatActionRow } = await import('./chatProjectActions');
 
@@ -216,8 +217,9 @@ test('a pending confirmation names Make Coordinator at its place without adding 
   }
 });
 
-function sessionRows(fields = {}) {
+function sessionRows(fields = {}, builtInFeaturesOff = []) {
   const summary = normalizeMobileSummary({
+    builtInFeaturesOff,
     projects: [{ projectId: 'P1', name: 'Example', workMode: true }],
     sessions: [
       {
@@ -271,7 +273,7 @@ test('each combination of gaps keeps columns or puts single choices before the l
   const names = ['Rename', 'Files & Links', 'Side Chat', 'Attach', 'Files', 'Changes', 'New Terminal', 'Stop Reading'];
   const host = { rename: 0, docs: 4, changes: 5, newTerminal: 6 };
   const chatMenuTiles = ids;
-  for (let mask = 0; mask < 256; mask++) {
+  const offers = (mask) => {
     const has = (bit) => (mask & (1 << bit)) !== 0;
     const input = {
       document: {
@@ -283,6 +285,10 @@ test('each combination of gaps keeps columns or puts single choices before the l
       serves: (action) => !Object.hasOwn(host, action) || has(host[action]),
       available: (id) => id !== 'attach' || has(3),
     };
+    return { has, input };
+  };
+  for (let mask = 0; mask < 256; mask++) {
+    const { has, input } = offers(mask);
     const rows = menu({ ...input, chatMenuTiles });
     const expected = names.map((name, bit) => (has(bit) ? name : undefined));
     const pairs = [expected.slice(0, 4), expected.slice(4)];
@@ -304,6 +310,12 @@ test('each combination of gaps keeps columns or puts single choices before the l
     const singles = pairs.flatMap((part) => (part.filter(Boolean).length === 1 ? part.filter(Boolean) : []));
     const line = rows.findIndex((row) => row.separator);
     expect(labels(rows.slice(line - singles.length, line))).toEqual(singles);
+    expect(labels(all(rows)).filter((name) => name === 'Find')).toEqual(['Find']);
+    for (let bit = 0; bit < ids.length; bit++) {
+      const changed = menu({ ...offers(mask ^ (1 << bit)).input, chatMenuTiles });
+      const slots = all(changed).flatMap((row) => row.slot ?? []);
+      expect(slots.sort()).toEqual(ids.flatMap((_, i) => (has(i) !== (i === bit) ? [i + 1] : [])));
+    }
     expect(
       labels(all(rows))
         .filter((name) => names.includes(name))
@@ -513,6 +525,69 @@ test('each function keeps its command or submenu at each of the eight positions 
       }
     }
   }
+});
+
+test('Back cancels a child choice and the next press targets the current session and offer', () => {
+  const chatMenuTiles = 'view coordinator markThreadDone skills branches switchAccount sleep postponeBy'.split(' ');
+  const branch = { type: 'selectForkBranch', sessionId: 'fork', projectId: 'P2' };
+  const forkBranches = { menu: [{ label: 'Child', command: { ...branch } }] };
+  const document = { ...doc, ghostexSkills: [{ name: 'review' }], forkBranches };
+  const host = (action, params = {}) => ({ type: 'host', action, ...params });
+  const target = (menuCommand) => host('sessionMenu', { machineId: 'm', sessionId: 'S1', menuCommand });
+  const coordinator = (action) => target({ type: 'coordinatorSessionAction', action, sessionId: 'S1' });
+  const deadline = { delayedSendDeadlineAt: '2027-01-03T10:00:00Z' };
+  const calls = [];
+  const state = [];
+  const onCommand = (cmd) => void calls.push(cmd);
+  let source = sessionRows({ ...deadline, coordinatorRole: 'coordinator' });
+  const page = (sleeping = false) => {
+    const rows = menu({ chatMenuTiles, document, sessionRows: source, sleeping });
+    let index = 0;
+    sheetState = (initial) => {
+      const key = index++;
+      return [state[key] ?? initial, (value) => void (state[key] = value)];
+    };
+    try {
+      return MenuSheet({ rows, liveChat: true, onCommand, onClose: () => void calls.push('close') }).props;
+    } finally {
+      sheetState = undefined;
+    }
+  };
+  const button = (name, asleep) => inspect(page(asleep).children).controls.find((c) => c.accessibilityLabel === name);
+  const choose = (parent, child, expected) => {
+    button(parent).onPress();
+    expect(button(child).disabled).toBe(false);
+    page().onBack();
+    expect(calls).toEqual([]);
+    button(parent).onPress();
+    button(child).onPress();
+    expect(calls.splice(0)).toEqual([expected, 'close']);
+    state.length = 0;
+  };
+  choose('Tile 1: View', 'Normal', { type: 'setDetailLevel', level: 'normal' });
+  choose('Tile 2: Coordinator', 'Memory…', coordinator('memory'));
+  choose('Tile 2: Coordinator', 'View Playbook', host('viewPlaybook'));
+  choose('Tile 4: Skills', 'review', { type: 'insertSkill', name: 'review' });
+  choose('Tile 5: Branches', 'Child', branch);
+  choose('Tile 6: Switch Account', 'Other', host('switchAccount', { agentId: 'other' }));
+  const postpone = 'Tile 8: Postpone By';
+  choose(postpone, 'Edit Delayed Send', target({ type: 'sessionAction', sessionId: 'S1', action: 'delayedSend' }));
+  source = sessionRows(deadline, ['delayedSend']);
+  button(postpone).onPress();
+  expect(button('Edit Delayed Send')).toBeUndefined();
+  page().onBack();
+  const message = { type: 'cancelDelayedSend', sessionId: 'S1' };
+  choose(postpone, 'Disable Delayed Send', target({ type: 'command', message }));
+  for (const phase of ['working', 'waiting', 'finished', 'done', 'finished']) {
+    source = sessionRows({ coordinatorSessionId: 'parent', coordinatorThreadState: phase });
+    const control = button(phase === 'done' ? 'Tile 3: Reopen Thread' : 'Tile 3: Mark Thread Done');
+    const blocked = phase === 'working' || phase === 'waiting';
+    expect(control.disabled).toBe(blocked);
+    if (!blocked) control.onPress();
+    expect(calls.splice(0)).toEqual(blocked ? [] : [coordinator(phase === 'done' ? 'reopen' : 'markDone'), 'close']);
+  }
+  for (const sleeping of [false, true, false]) button(sleeping ? 'Tile 7: Wake' : 'Tile 7: Sleep', sleeping).onPress();
+  expect(calls).toEqual([host('sleep'), 'close', host('sleep'), 'close', host('sleep'), 'close']);
 });
 
 test('a swap and its inverse keep a custom gap until reset; replacement does not turn a missing id into a command', async () => {
