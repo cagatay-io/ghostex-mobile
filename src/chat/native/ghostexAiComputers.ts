@@ -9,6 +9,7 @@ import { chiefOpenCommand, chiefStatusCommand } from '../../commands/ghostexCli'
 import { showToast } from '../../components/common/appToast';
 import { runGhostexCli } from '../../components/sessions/cli';
 import { chiefSessionIn, homeProjectIdIn, parseChiefDefaultAgent } from '../../contract/chief';
+import { ghostexAiStatus, mostUrgent, type GhostexAiStatus } from '../../contract/ghostexAiElsewhere';
 import { useInventoryStore } from '../../inventory/store';
 import { mainHubMachineChoice } from './composer/draftProjectChoices';
 import { machineTargetFor } from '../../screens/terminal-screen/session-lookups';
@@ -23,6 +24,24 @@ export function ghostexAiComputers(): GhostexAiComputer[] {
     .filter((machine) => machine.connected && homeProjectIdIn(inventories[machine.machineId]?.summary) !== null)
     .map(({ machineId, label }) => ({ machineId, label }));
   return computers.length > 1 ? computers : [];
+}
+
+/** What that computer's Ghostex AI wants, kept up to date. */
+export function useGhostexAiStatus(machineId: string): GhostexAiStatus | null {
+  return useInventoryStore((state) => ghostexAiStatus(state.inventoriesByMachineId[machineId]));
+}
+
+/** The most urgent of what the Ghostex AIs on the computers other than `machineId` want; `null` without `machineId`. */
+export function useElsewhereStatus(machineId: string | null): GhostexAiStatus | null {
+  return useInventoryStore((state) =>
+    machineId === null
+      ? null
+      : mostUrgent(
+          ghostexAiComputers().map((computer) =>
+            computer.machineId === machineId ? null : ghostexAiStatus(state.inventoriesByMachineId[computer.machineId]),
+          ),
+        ),
+  );
 }
 
 /** Opens that computer's Ghostex AI chat of now, or starts it on the computer's default agent. */

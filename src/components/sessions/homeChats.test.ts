@@ -122,6 +122,23 @@ test('one computer: every home chat is in the row, Chats or Earlier Chats', () =
   expect(headings).toEqual(['Pinned', 'Sessions']);
 });
 
+test('the one row shows what the Ghostex AI of another connected computer wants', () => {
+  const dot = (more: object, lastError: string | null = null) => {
+    const [a, b] = [computer('a'), computer('b')];
+    Object.assign(b.sessions.find((session) => session.sessionId === 'b-ai')!, more);
+    const inventory = (summary: Summary, error: string | null) =>
+      ({ summary, lastError: error, hasLoaded: true }) as unknown as MachineInventory;
+    const inventoriesByMachineId = { a: inventory(a, null), b: inventory(b, lastError) };
+    return list({ a, b }, { inventoriesByMachineId }).row?.elsewhere;
+  };
+  expect(dot({})).toEqual(null);
+  expect(dot({ activity: 'working' })).toEqual(null);
+  expect(dot({ activity: 'attention' })).toEqual('attention');
+  expect(dot({ activity: 'attention', pendingQuestionCount: 1 })).toEqual('question');
+  expect(dot({ awaitingApproval: true, pendingQuestionCount: 1 })).toEqual('approval');
+  expect(dot({ awaitingApproval: true }, 'offline')).toEqual(null);
+});
+
 test('a worker of Ghostex AI in another project still turns its row red', () => {
   const { row } = list({ a: computer('a') });
   expect(row?.item?.coordinatorBadge).toEqual({ count: 1, tone: 'approval' });

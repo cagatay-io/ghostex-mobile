@@ -21,6 +21,7 @@ import { Animated, I18nManager, Pressable, StyleSheet, Text, View, type ViewInst
 
 import { AGENT_ICONS } from '../../assets/agentIcons.generated';
 import { useWasmMaskedText } from '../../broadcast/wasmMask';
+import { GHOSTEX_AI_STATUS_WORDS, type GhostexAiStatus } from '../../contract/ghostexAiElsewhere';
 import { CHIEF_LABEL } from '../../contract/chief';
 import { isWorker, showsWorkerWorkingDot } from '../../contract/coordinatorTree';
 import { resolveGitHostProvider } from '../../contract/gitProvider';
@@ -66,7 +67,7 @@ import {
   timerTrailingLabel,
   unsentDotLabel,
 } from './sessionStatus';
-import StatusDotStack from './StatusDotStack';
+import StatusDotStack, { GhostexAiDot } from './StatusDotStack';
 import { ChipGlyph, type WorkChipActions } from './WorkChips';
 
 /** The list's side margin, where a project's arrow stands. */
@@ -88,6 +89,8 @@ const ROW_PADDING = 10;
 
 export type ChatRowProps = {
   item: SessionItem;
+  /** On Ghostex AI's one row: another computer's dot, in place of its own (contract/ghostexAiElsewhere.ts). */
+  elsewhere?: GhostexAiStatus | null;
   /** The chat that is open. */
   active: boolean;
   /** The computer whose list this is; the chat itself may run on another one (`item.machineId`). */
@@ -245,8 +248,11 @@ function ChatRow(props: ChatRowProps) {
     setSheet(false);
   };
 
+  const elsewhere = props.elsewhere ?? null;
   const status =
-    folded !== undefined ? (
+    elsewhere !== null ? (
+      <GhostexAiDot status={elsewhere} size={ds(STATUS_DOT_SIZE)} />
+    ) : folded !== undefined ? (
       <View style={styles.stack}>
         <StatusDotStack
           questionCount={folded.question ? 1 : 0}
@@ -338,7 +344,13 @@ function ChatRow(props: ChatRowProps) {
         ref={rowRef}
         accessibilityRole="button"
         // On Android a value alone would take the place of the words in the row.
-        accessibilityLabel={awayValue === undefined ? undefined : shownName}
+        accessibilityLabel={
+          elsewhere !== null
+            ? `${shownName}, ${GHOSTEX_AI_STATUS_WORDS[elsewhere]} on another computer`
+            : awayValue === undefined
+              ? undefined
+              : shownName
+        }
         accessibilityValue={awayValue}
         onPress={() => actions.open(item)}
         onLongPress={openMenu}
