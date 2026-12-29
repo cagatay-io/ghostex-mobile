@@ -293,6 +293,10 @@ export function parseSession(value: unknown): GhostexSession | null {
     sessionNote: trimmedValue(value, 'sessionNote'),
     isCoordinator: trimmedValue(value, 'coordinatorRole') === 'coordinator',
     isMainCoordinator: trimmedValue(value, 'coordinatorRole') === 'coordinator' && value.isMainCoordinator === true,
+    ...(value.isMainCoordinator === true ? { isComputersMain: true } : {}),
+    ...(trimmedValue(value, 'mainCoordinatorPickedAt') === ''
+      ? {}
+      : { mainCoordinatorPickedAt: trimmedValue(value, 'mainCoordinatorPickedAt') }),
     isChief: value.isChief === true,
     ...(value.chiefEarlier === true ? { chiefEarlier: true as const } : {}),
     ...(value.startedByCoordinator === true ? { startedByCoordinator: true as const } : {}),

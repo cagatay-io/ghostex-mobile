@@ -5,6 +5,7 @@
  * Nothing here wakes a box: an asleep box is never called (Q1013).
  */
 
+import { withOneMainCoordinator } from '../contract/oneMainCoordinator';
 import { useInventoryStore, emptyMachineInventory } from '../inventory/store';
 import { pushedCloudBoxes } from '../inventory/summaryStream';
 import { enabledMachines, useMachinesStore, type MachineRecord } from '../machines/store';
@@ -75,7 +76,7 @@ function writeBoxInventory(machineId: string, summary: GhostexMobileSummary, err
   const fingerprint = JSON.stringify(summary);
   if (previous.fingerprint === fingerprint && previous.lastError === error && previous.hasLoaded) return;
   useInventoryStore.setState({
-    inventoriesByMachineId: {
+    inventoriesByMachineId: withOneMainCoordinator({
       ...state.inventoriesByMachineId,
       [machineId]: {
         ...previous,
@@ -87,7 +88,7 @@ function writeBoxInventory(machineId: string, summary: GhostexMobileSummary, err
         lastError: error,
         lastErrorCode: error === null ? null : 'unknown',
       },
-    },
+    }),
   });
 }
 
@@ -96,7 +97,7 @@ function dropBoxInventory(machineId: string): void {
   if (state.inventoriesByMachineId[machineId] === undefined) return;
   const next = { ...state.inventoriesByMachineId };
   delete next[machineId];
-  useInventoryStore.setState({ inventoriesByMachineId: next });
+  useInventoryStore.setState({ inventoriesByMachineId: withOneMainCoordinator(next) });
 }
 
 /** One box's session list: its gxserver's while it is up, its cached rows while it is not. */

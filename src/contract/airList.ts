@@ -6,6 +6,7 @@
  * user's words are: workers are never in it, and a project nobody wrote to for three days goes under Archived by itself.
  */
 
+import { isComputersMain } from './oneMainCoordinator';
 import { isHiddenProject } from './gbotsFilter';
 import { buildDrawerItems, type ProjectHeaderItem, type SessionItem } from './grouping';
 import {
@@ -168,7 +169,8 @@ export function buildAirList(
           capabilities: summary.capabilities,
         },
       });
-      const mainSession = own.find((session) => session.isCoordinator && session.isMainCoordinator);
+      // Each computer's copy of a project is a project of its own here.
+      const mainSession = own.find((session) => isComputersMain(session));
       const coordinators = own.filter((session) => session.isCoordinator && session !== mainSession);
       const sessions = own.filter((session) => !session.isCoordinator && !isLeftOutOfSearch(session));
       const air: AirProject = {
