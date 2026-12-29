@@ -40,6 +40,7 @@ import {
   schedulePersistCachedInventory,
 } from './cacheStorage';
 import { refreshCloudBoxes } from '../cloudBoxes/sync';
+import { holdFinishedTurns } from '../contract/grouping';
 import { organizeSummary } from '../settingsSync/sidebarOrganization';
 import { useSyncedEntriesStore } from '../settingsSync/syncedEntries';
 import { useSettingsStore } from '../settings/store';
@@ -194,13 +195,18 @@ type InventoryState = {
 
 /**
  * The rendered summary: the computer's, with pending changes applied and the synced Sidebar organization laid over
- * its own sidebar settings (settingsSync/sidebarOrganization.ts), so every list rule reads the synced value.
+ * its own sidebar settings (settingsSync/sidebarOrganization.ts), so every list rule reads the synced value, and a
+ * coordinator's finished turn held back while its workers work (contract/grouping.ts).
  */
+function drawnSummary(summary: GhostexMobileSummary): GhostexMobileSummary {
+  return holdFinishedTurns(organizeSummary(summary));
+}
+
 function applyOptimisticMutations(
   serverSummary: GhostexMobileSummary,
   pending: readonly PendingInventoryMutation[],
 ): GhostexMobileSummary {
-  return organizeSummary(applyMutations(serverSummary, pending));
+  return drawnSummary(applyMutations(serverSummary, pending));
 }
 
 let nextMutationNumber = 1;
@@ -294,7 +300,7 @@ export const useInventoryStore = create<InventoryState>()((write, get) => {
         next ??= { ...current };
         next[entry.machineId] = {
           ...(existing ?? emptyMachineInventory()),
-          summary: organizeSummary(entry.summary),
+          summary: drawnSummary(entry.summary),
           serverSummary: entry.summary,
           hasLoaded: false,
           fromCache: true,
@@ -455,7 +461,7 @@ export const useInventoryStore = create<InventoryState>()((write, get) => {
               ...get().inventoriesByMachineId,
               [machine.id]: {
                 ...(previous ?? emptyMachineInventory()),
-                summary: keepUnchanged(previous?.summary, organizeSummary(reconciled.summary)),
+                summary: keepUnchanged(previous?.summary, drawnSummary(reconciled.summary)),
                 serverSummary,
                 fingerprint,
                 refreshing: false,
