@@ -1667,7 +1667,13 @@ export function NativeComposer({
           {document !== null ? (
             <CompactPromptCard offer={document.compactBeforeSend} composer={input} dispatch={dispatch} />
           ) : null}
-          {document !== null ? <FilesLinksCard filesLinks={document.filesLinks} dispatch={dispatch} /> : null}
+          {document !== null ? (
+            <FilesLinksCard
+              filesLinks={document.filesLinks}
+              file={chat.machine === null ? null : { machineId: chat.machine.id, projectId, sessionId }}
+              dispatch={dispatch}
+            />
+          ) : null}
           {document?.suggestions ? <Suggestions data={document.suggestions} dispatch={dispatchSuggestion} /> : null}
           {document?.savedCopy ? <SavedCopyLine notice={document.savedCopy} dispatch={dispatch} /> : null}
           {document?.runLocation ? <RunLocationRow row={document.runLocation} dispatch={dispatch} /> : null}
