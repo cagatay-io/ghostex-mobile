@@ -3179,6 +3179,8 @@
  "Show refresh button": "Tampilkan tombol segarkan",
  "Show session names": "Tampilkan nama sesi",
  "Show sessions": "Tampilkan sesi",
+ "Show short session IDs": "Tampilkan ID sesi pendek",
+ "Show the short ID beside each chat in the sidebar and find the chat by typing its full ID in search.": "Tampilkan ID pendek di samping setiap obrolan di bilah sisi. Masukkan seluruh ID pendek di kolom pencarian untuk menemukan obrolan.",
  "Show test files": "Tampilkan file tes",
  "Show the 4 checks": "Tampilkan 4 pemeriksaan",
  "Show the Active projects star in the Spaces bar": "Tampilkan bintang Proyek aktif di bilah Space",

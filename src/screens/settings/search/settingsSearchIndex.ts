@@ -527,6 +527,13 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     page: 'sessionsList',
     section: 'settings:sessions-list:looks',
     group: 'On this phone',
+    title: 'Show short session IDs',
+    catalog: 'showShortSessionIds',
+  },
+  {
+    page: 'sessionsList',
+    section: 'settings:sessions-list:looks',
+    group: 'On this phone',
     title: 'Sidebar groups opacity',
     description: 'Changes only group backgrounds and borders.',
     keywords: ['transparency', 'see-through'],

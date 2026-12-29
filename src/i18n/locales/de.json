@@ -3178,6 +3178,8 @@
  "Show refresh button": "Aktualisieren-Schaltfläche anzeigen",
  "Show session names": "Sitzungsnamen anzeigen",
  "Show sessions": "Sitzungen anzeigen",
+ "Show short session IDs": "Sitzungs-Kurz-IDs anzeigen",
+ "Show the short ID beside each chat in the sidebar and find the chat by typing its full ID in search.": "Zeigt neben jedem Chat in der Seitenleiste seine Kurz-ID an. Gib die vollständige Kurz-ID in die Suche ein, um den Chat zu finden.",
  "Show test files": "Testdateien anzeigen",
  "Show the 4 checks": "Die 4 Prüfungen anzeigen",
  "Show the Active projects star in the Spaces bar": "Den Stern Aktive Projekte in der Spaces-Leiste anzeigen",

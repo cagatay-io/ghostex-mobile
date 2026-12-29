@@ -3179,6 +3179,8 @@
  "Show refresh button": "显示刷新按钮",
  "Show session names": "显示会话名称",
  "Show sessions": "显示会话",
+ "Show short session IDs": "显示会话短 ID",
+ "Show the short ID beside each chat in the sidebar and find the chat by typing its full ID in search.": "在侧边栏的每个聊天旁显示短 ID。在搜索框中输入完整的短 ID 即可找到该聊天。",
  "Show test files": "显示测试文件",
  "Show the 4 checks": "显示 4 项检查",
  "Show the Active projects star in the Spaces bar": "在空间栏中显示“活跃项目”星标",

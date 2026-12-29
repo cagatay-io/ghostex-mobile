@@ -38,6 +38,7 @@ import { useSettingsStore } from '../../../settings/store';
 import { jsonValuesEqual } from '../../../inventory/keepUnchanged';
 import SwipeRevealRow from '../../../screens/machines-screen/SwipeRevealRow';
 import type { MenuAnchor } from '../ContextMenu';
+import { useShortSessionId } from '../ShortSessionId';
 import { ChevronDownGlyph, ChevronRightGlyph, GitPullRequestGlyph, PencilGlyph, PlusGlyph } from '../icons';
 import {
   ds,
@@ -347,6 +348,7 @@ export const UnifiedCard = memo(function UnifiedCard({
   const ink = useSidebarInk();
   const styles = unifiedStyles(ink);
   const session = row.session.source!;
+  const id = useShortSessionId(session.sessionId, ink);
   // A folded card stands in for the open thread it hides (CDXC:Coordinators 2026-10-22 in gx-core sidebar_view/view.rs).
   const active = open || row.crew?.containsActive === true;
   const needsYou = row.status === 'Approval' || row.status === 'Question' || row.status === 'Done' || row.status === 'Failed';
@@ -438,7 +440,7 @@ export const UnifiedCard = memo(function UnifiedCard({
         <Pressable
           ref={cardRef}
           accessibilityRole="button"
-          accessibilityLabel={shownTitle}
+          accessibilityLabel={id ? `${shownTitle}, ${id.spoken}` : shownTitle}
           accessibilityState={{ selected: active }}
           onPress={onPress}
           onLongPress={openMenu}
@@ -457,12 +459,13 @@ export const UnifiedCard = memo(function UnifiedCard({
         >
           {active ? <SelectedCardOutline /> : null}
           {titleLineOnly ? null : (
-            <View style={styles.lineOne}>
+            <View style={[styles.lineOne, id && { height: 'auto', minHeight: ds(18) }]}>
               {inGroup ? null : <RepoTile icon={repoIcon} label={shownRepoLabel} />}
               {session.isPinned ? <PinFilledGlyph size={ds(13)} color={ink.muted} /> : null}
               <Text numberOfLines={1} style={styles.project}>
                 {project}
               </Text>
+              {id?.chip}
               {status}
             </View>
           )}
@@ -490,6 +493,7 @@ export const UnifiedCard = memo(function UnifiedCard({
             <UnifiedCrewCount row={row} />
             {oneLine ? computerBadge : null}
             {oneLine ? pullRequest : null}
+            {titleLineOnly ? id?.chip : null}
             {titleLineOnly ? status : null}
           </View>
           {oneLine ? null : (
@@ -557,6 +561,7 @@ export const UnifiedSlimRow = memo(function UnifiedSlimRow({
   const hasScreenArt = useHasScreenArtBackdrop(ink.light);
   const styles = unifiedStyles(ink);
   const session = row.session.source!;
+  const id = useShortSessionId(session.sessionId, ink);
   const wake = shelf === 'snoozed' ? row.session.snoozedUntilMs : null;
   const title = session.displayTitle.length > 0 ? session.displayTitle : SessionCopy.fallbackTitle;
   const shownTitle = useWasmMaskedText(title);
@@ -580,7 +585,7 @@ export const UnifiedSlimRow = memo(function UnifiedSlimRow({
         <Pressable
           ref={rowRef}
           accessibilityRole="button"
-          accessibilityLabel={shownTitle}
+          accessibilityLabel={id ? `${shownTitle}, ${id.spoken}` : shownTitle}
           accessibilityState={{ selected: active }}
           onPress={onPress}
           onLongPress={() => rowRef.current?.measureInWindow((x, y, width, height) => onMenu({ x, y, width, height }))}
@@ -604,6 +609,7 @@ export const UnifiedSlimRow = memo(function UnifiedSlimRow({
             {shownTitle}
           </Text>
           <UnifiedCrewCount row={row} />
+          {id?.chip}
           <UnifiedFoldedStatus
             row={row}
             ringColor={active ? selectedFill(sidebarBackground, ink) : sidebarBackground}

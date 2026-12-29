@@ -53,6 +53,7 @@ import { useSettingsStore } from '../../settings/store';
 import { useComputerTabIcon, useSessionComputerIcon } from '../../machines/computerIcons';
 import { mixHexColors, SidebarPalette } from '../../theme/palette';
 import type { MenuAnchor } from './ContextMenu';
+import { useShortSessionId } from './ShortSessionId';
 import {
   ds,
   inkStyleSheets,
@@ -550,6 +551,7 @@ export default function SessionRow({
   const ownComputerIcon = useComputerTabIcon(machineId ?? '');
   // A computer's Ghostex AI or Autopilot row: its computer's name and icon, at the row's own depth.
   const machineRow = machineFold ?? null;
+  const id = useShortSessionId(session.sessionId, ink);
   const inkStyle = inkStyles(ink);
   // The merged tone of the links badge, the theme's own (`linkBadgeColor`; desktop
   // `session_link_badge_color` picks its light value on a light sidebar too).
@@ -842,7 +844,8 @@ export default function SessionRow({
             {shownTitle}
           </Animated.Text>
           {/* sessions.rs: the status dot, then the time, each 6dp after the one before; or the question indicator alone. */}
-          {question ||
+          {id !== null ||
+          question ||
           foldedStatus !== undefined ||
           quotaBadge !== null ||
           indicator !== null ||
@@ -927,6 +930,7 @@ export default function SessionRow({
               {showTrailingComputerIcon && computerIcon !== null ? (
                 <ComputerIconGlyph look={computerIcon} size={ds(12)} color={ink.muted} />
               ) : null}
+              {id?.chip}
               {question ||
               foldedStatus !== undefined ||
               quotaBadge !== null ||

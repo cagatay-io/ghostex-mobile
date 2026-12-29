@@ -3177,6 +3177,8 @@
  "Show refresh button": "Afficher le bouton d'actualisation",
  "Show session names": "Afficher les noms de session",
  "Show sessions": "Afficher les sessions",
+ "Show short session IDs": "Afficher les identifiants courts des sessions",
+ "Show the short ID beside each chat in the sidebar and find the chat by typing its full ID in search.": "Affiche l’identifiant court de chaque discussion dans la barre latérale. Saisissez cet identifiant en entier dans la recherche pour retrouver la discussion.",
  "Show test files": "Afficher les fichiers de test",
  "Show the 4 checks": "Afficher les 4 vérifications",
  "Show the Active projects star in the Spaces bar": "Afficher l'étoile des projets actifs dans la barre des Spaces",

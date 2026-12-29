@@ -3179,6 +3179,8 @@
  "Show refresh button": "Pokaż przycisk odświeżania",
  "Show session names": "Pokaż nazwy sesji",
  "Show sessions": "Pokaż sesje",
+ "Show short session IDs": "Pokaż krótkie identyfikatory sesji",
+ "Show the short ID beside each chat in the sidebar and find the chat by typing its full ID in search.": "Pokazuje krótki identyfikator obok każdego czatu na pasku bocznym. Wpisz go w całości w polu wyszukiwania, aby znaleźć czat.",
  "Show test files": "Pokaż pliki testowe",
  "Show the 4 checks": "Pokaż 4 sprawdzenia",
  "Show the Active projects star in the Spaces bar": "Pokaż gwiazdkę Aktywne projekty na pasku Przestrzeni",

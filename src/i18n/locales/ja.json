@@ -3179,6 +3179,8 @@
  "Show refresh button": "更新ボタンを表示",
  "Show session names": "セッション名を表示",
  "Show sessions": "セッションを表示",
+ "Show short session IDs": "短いセッションIDを表示",
+ "Show the short ID beside each chat in the sidebar and find the chat by typing its full ID in search.": "サイドバーの各チャットの横に短いIDを表示します。短いIDを省略せずに検索欄に入力すると、そのチャットが見つかります。",
  "Show test files": "テストファイルを表示",
  "Show the 4 checks": "4つの確認項目を表示",
  "Show the Active projects star in the Spaces bar": "スペースバーに「アクティブなプロジェクト」の星を表示",

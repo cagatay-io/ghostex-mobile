@@ -3178,6 +3178,8 @@
  "Show refresh button": "Mostrar botão de atualizar",
  "Show session names": "Mostrar nomes de sessão",
  "Show sessions": "Mostrar sessões",
+ "Show short session IDs": "Mostrar IDs curtos das sessões",
+ "Show the short ID beside each chat in the sidebar and find the chat by typing its full ID in search.": "Mostra o ID curto ao lado de cada conversa na barra lateral. Digite o ID curto completo na busca para encontrar a conversa.",
  "Show test files": "Mostrar arquivos de teste",
  "Show the 4 checks": "Mostrar as 4 verificações",
  "Show the Active projects star in the Spaces bar": "Mostrar a estrela de Projetos ativos na barra de Espaços",

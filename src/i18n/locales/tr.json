@@ -3179,6 +3179,8 @@
  "Show refresh button": "Yenile düğmesini göster",
  "Show session names": "Oturum adlarını göster",
  "Show sessions": "Oturumları göster",
+ "Show short session IDs": "Kısa oturum kimliklerini göster",
+ "Show the short ID beside each chat in the sidebar and find the chat by typing its full ID in search.": "Kenar çubuğunda her sohbetin yanında kısa kimliğini gösterir. Sohbeti bulmak için kısa kimliğin tamamını arama alanına yazın.",
  "Show test files": "Test dosyalarını göster",
  "Show the 4 checks": "4 kontrolü göster",
  "Show the Active projects star in the Spaces bar": "Alanlar çubuğunda Etkin projeler yıldızını göster",

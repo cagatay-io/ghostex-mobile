@@ -320,6 +320,7 @@ export default function SessionsListPage() {
           <SettingToggle settingKey="sessionsShowProjectIcons" label="Project icons" />
           <SettingToggle settingKey="sessionsShowAgentIcons" label="Agent icons" />
           <SettingToggle settingKey="sessionsShowLastActive" label="Last active times" />
+          <SettingToggle settingKey="sessionsShowShortIds" label="Show short session IDs" />
           <SettingsSlider
             label="Sidebar groups opacity"
             maximumValue={SIDEBAR_SURFACE_OPACITY_MAX}
