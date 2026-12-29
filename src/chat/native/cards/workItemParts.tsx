@@ -33,6 +33,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { ratingWords } from '../../../inbox/rating';
 import { SidebarPalette } from '../../../theme/palette';
 import { runSnoozeChoice } from '../../../components/common/dialog/pickSnoozeEnd';
 import { ANSWER_TOUCH, useAnswerGuard, type AnswerGuard } from './AnswerGuard';
@@ -276,7 +277,7 @@ export function TextArea({ style, children }: { style?: StyleProp<ViewStyle>; ch
 }
 
 /** A Markdown text as words to copy: a link becomes its label. */
-function plainWords(markdown: string): string {
+export function plainWords(markdown: string): string {
   return markdown.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
 }
 
@@ -1225,9 +1226,9 @@ function menuAction(action: string, label: string, row: JsonRecord): WorkMenuRow
           const command = choice === null ? null : obj(choice.command);
           return command === null
             ? []
-            : [{ label: str(choice, 'label'), command, checked: isTrue(choice ?? {}, 'checked') }];
+            : [{ label: ratingWords(command.priority) || str(choice, 'label'), command, checked: isTrue(choice ?? {}, 'checked') }];
         });
-      return rows.length > 0 ? [{ label, icon: 'arrows-sort', rows }] : [];
+      return rows.length > 0 ? [{ label, icon: 'arrows-sort', rows, hint: ratingWords(row.priority) }] : [];
     }
     case 'openThread':
       return run('message-share', row.openThread).map((item) => ({ ...item, agent: str(obj(row.sender), 'agent') }));
