@@ -71,6 +71,8 @@ export type MediaCatalogModel = {
   includedInPlan: boolean;
   estCostUsd?: number | null;
   estCostPerSecUsd?: number | null;
+  /** The computer doesn't know the price, and the two above are only a guess. */
+  priceIsAGuess?: boolean;
   /** What a model that makes sound offers. */
   sound?: SoundFacts | null;
   notes: string;

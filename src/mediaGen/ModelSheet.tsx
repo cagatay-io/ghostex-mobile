@@ -65,7 +65,8 @@ export default function ModelSheet({
       (!picksSecond || model.spec !== models.spec) &&
       (model.label.toLowerCase().includes(wanted) || model.spec.toLowerCase().includes(wanted)),
   );
-  const cost = (model: MediaCatalogModel) => model.estCostUsd ?? model.estCostPerSecUsd ?? Number.MAX_VALUE;
+  const cost = (model: MediaCatalogModel) =>
+    model.priceIsAGuess === true ? Number.MAX_VALUE : (model.estCostUsd ?? model.estCostPerSecUsd ?? Number.MAX_VALUE);
   const groups = [
     { title: MediaGenCopy.inYourPlan, list: found.filter((model) => model.includedInPlan) },
     {
@@ -75,7 +76,7 @@ export default function ModelSheet({
   ].filter((group) => group.list.length > 0);
   const chosen = picksSecond ? models.second.spec : models.spec;
   const typedSpec = typed.trim();
-  const isNew = typedSpec.includes(':') && !models.choices.some((model) => model.spec === typedSpec);
+  const isNew = /^[^:\s]+:\S/.test(typedSpec) && !models.choices.some((model) => model.spec === typedSpec);
 
   return (
     <BottomSheet visible={visible} onClose={close}>

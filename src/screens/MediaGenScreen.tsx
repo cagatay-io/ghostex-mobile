@@ -168,9 +168,12 @@ export default function MediaGenScreen({ navigation, route }: Props) {
     if (histRes.ok) setItems(histRes.data.items);
     else if (!snapRes.data.paused) setError(histRes.error);
   }, [machine, filter]);
+  /** The screen as it is now, for work that began before the computer or the filter was changed. */
+  const shown = useRef({ loadAll, machineId: machine?.id });
   useEffect(() => {
+    shown.current = { loadAll, machineId: machine?.id };
     void loadAll();
-  }, [loadAll]);
+  }, [loadAll, machine?.id]);
 
   const askedThumbs = useRef(new Set<string>());
   const needThumb = useCallback(
@@ -244,9 +247,12 @@ export default function MediaGenScreen({ navigation, route }: Props) {
     setMaking({ kind, prompt: words });
     setPrompt('');
     if (sent.picture !== null) setPicture(null);
-    /** What was asked comes back into the box, unless something new is already there. */
+    const count = isPicture ? look.count : 1;
+    let made = 0;
+    /** What was asked comes back into the box, unless something new is already there, for as many as are left. */
     const failed = (title: string, detail: string) => {
       setMaking(null);
+      if (made > 0) setLook((current) => (current.count === count ? { ...current, count: count - made } : current));
       setProblem({ title, detail });
       setPrompt((current) => (current.length > 0 ? current : sent.prompt));
       setPicture((current) => current ?? sent.picture);
@@ -273,14 +279,19 @@ export default function MediaGenScreen({ navigation, route }: Props) {
       ...(kind === 'audio' ? soundParams() : {}),
       spendApproved: priceApproved,
     };
-    const count = isPicture ? look.count : 1;
-    let made = 0;
     let res = await generateMedia(machine, ask);
     while (res.ok && ++made < count) {
-      await loadAll();
+      await shown.current.loadAll();
       res = await generateMedia(machine, ask);
     }
-    if (!res.ok && res.code === 'spendApprovalRequired') {
+    // With the price already approved, the computer asks about the second model and says to pick it: a yes here would
+    // only try the first one again.
+    if (
+      !res.ok &&
+      res.code === 'spendApprovalRequired' &&
+      !priceApproved &&
+      shown.current.machineId === machine.id
+    ) {
       setMaking(null);
       setPrompt((current) => (current.length > 0 ? current : sent.prompt));
       setAskedPrice(res.error);
@@ -288,10 +299,10 @@ export default function MediaGenScreen({ navigation, route }: Props) {
     }
     if (!res.ok) {
       failed(made === 0 ? MediaGenCopy.failedTitle : MediaGenCopy.someMade(made, count), res.error);
-      if (made > 0) void loadAll();
+      if (made > 0) void shown.current.loadAll();
       return;
     }
-    await loadAll();
+    await shown.current.loadAll();
     setMaking(null);
   };
 
@@ -322,6 +333,7 @@ export default function MediaGenScreen({ navigation, route }: Props) {
   const isPicture = kind === 'image' || kind === 'edit';
   /** What `model` costs for what is asked now; `null` while that can't be said, as for a voice without words. */
   const priceNow = (model: MediaCatalogModel): string | null => {
+    if (model.priceIsAGuess === true) return MediaGenCopy.priceUnknown;
     if (kind === 'video') return `~$${estimateVideoCost(model, video.seconds, video.resolution).toFixed(2)}`;
     if (kind === 'audio') {
       const usd = model.sound ? estimateSoundUsd(model.sound, soundWish, prompt) : null;
@@ -333,7 +345,7 @@ export default function MediaGenScreen({ navigation, route }: Props) {
   const chosenModel = snapshot?.models.find((model) => model.spec === modelSpec);
   const pickSecond = async (spec: string) => {
     const res = await setMediaGenConfig(machine as MachineRecord, { kind, secondary: spec.length === 0 ? null : spec });
-    if (res.ok) await loadAll();
+    if (res.ok) await shown.current.loadAll();
     else setProblem({ title: MediaGenCopy.secondNotSaved, detail: res.error });
   };
 
