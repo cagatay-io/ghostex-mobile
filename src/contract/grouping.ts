@@ -16,6 +16,7 @@ import {
   needsUserOnly,
   ownRowKeys,
   nestCoordinatorThreads,
+  showsWorkerWorkingDot,
   staysUnderCoordinator,
   parentKey as threadParentKey,
   type CoordinatorBadge,
@@ -758,10 +759,62 @@ export const NO_TILE_STATUS: TileStatusCounts = {
   backgroundWorkCount: 0,
 };
 
-/** packages/gx-core view.rs `tile_status`, after rows.rs `session_failed`. */
+/**
+ * The coordinatorRowKey() of every coordinator, lead and Ghostex AI with a worker under it, at any depth and in any
+ * project, that works: Spaces, computer tabs and folded headers count it as working then, once however many do
+ * (`worksThroughCrew`). A thread on another computer counts as its coordinator's computer reports it. Read it off the
+ * whole summary: a Space or a project can hold the coordinator without its workers.
+ *
+ * CDXC:Coordinators 2026-12-28 SEE-ALSO: the user's decision on gx-core `SessionView::counted_tile_status` in
+ * packages/gx-core/src/sidebar_view/view.rs (issue #3128: one working dot per coordinator).
+ */
+export function workingCrews(summary: Pick<GhostexMobileSummary, 'sessions' | 'projects'>): ReadonlySet<string> {
+  const parents = new Map<string, string>();
+  const working: string[] = [];
+  const counting = new Set<string>();
+  const autopilot = new Set(summary.projects.filter(isAutopilotProject).map((project) => project.projectId));
+  for (const session of visibleSessions(summary.sessions)) {
+    const key = coordinatorRowKey(session);
+    if (
+      (session.isCoordinator || session.isLead || session.isChief) &&
+      !autopilot.has(session.projectId)
+    ) {
+      counting.add(key);
+    }
+    if ((session.coordinatorRemoteThreads ?? []).some((thread) => thread.threadState === 'working')) working.push(key);
+    const parent = threadParentKey(session);
+    if (parent === null) continue;
+    parents.set(key, parent);
+    if (!session.muted && session.coordinatorThreadState !== 'done' && showsWorkerWorkingDot(session)) {
+      working.push(parent);
+    }
+  }
+  const above = new Set<string>();
+  for (const first of working) {
+    for (let key: string | undefined = first; key !== undefined && !above.has(key); key = parents.get(key)) above.add(key);
+  }
+  return new Set([...above].filter((key) => counting.has(key)));
+}
+
+/** Whether `session`, no worker itself, counts as working for a worker under it: nothing on it waits on the user. */
+function worksThroughCrew(
+  session: GhostexSession,
+  capabilities: GhostexSummaryCapabilities,
+  crews: ReadonlySet<string>,
+): boolean {
+  return (
+    crews.has(coordinatorRowKey(session)) &&
+    !session.awaitingApproval &&
+    session.activity !== 'attention' &&
+    !hasQuestion(session.pendingQuestionCount, capabilities.awaitingAnswer && session.awaitingAnswer)
+  );
+}
+
+/** packages/gx-core view.rs `tile_status`, after rows.rs `session_failed`; `crews` is `workingCrews`. */
 export function countTileStatus(
   sessions: readonly GhostexSession[],
   capabilities: GhostexSummaryCapabilities,
+  crews: ReadonlySet<string>,
 ): TileStatusCounts {
   const counts = { ...NO_TILE_STATUS };
   for (const session of sessions) {
@@ -785,7 +838,7 @@ export function countTileStatus(
     else if (hasQuestion(session.pendingQuestionCount, capabilities.awaitingAnswer && session.awaitingAnswer))
       counts.questionCount++;
     else if (session.activity === 'attention') counts.attentionCount++;
-    else if (session.activity === 'working') counts.workingCount++;
+    else if (session.activity === 'working' || worksThroughCrew(session, capabilities, crews)) counts.workingCount++;
     else if (session.backgroundWorkDetectedAt.length > 0) counts.backgroundWorkCount++;
   }
   return counts;
@@ -838,11 +891,12 @@ export function headerStatusCounts(
  * project, collection, Space or machine header draws. Read off the raw
  * activity the row draws, so a header never disagrees with its rows; a question
  * by the row's rule, read with the computer's `capabilities`. The awake and sleeping counts take only `ownRows`, when
- * given.
+ * given. `crews` is `workingCrews`.
  */
 export function countSessions(
   sessions: readonly GhostexSession[],
   capabilities: GhostexSummaryCapabilities,
+  crews: ReadonlySet<string>,
   ownRows?: ReadonlySet<string>,
 ): SessionCounts {
   const counts: SessionCounts = {
@@ -865,11 +919,12 @@ export function countSessions(
         session.pendingQuestionCount,
         capabilities.awaitingAnswer && session.awaitingAnswer,
       );
-      if (session.activity === 'working') counts.workingCount++;
+      const crewWorks = worksThroughCrew(session, capabilities, crews);
+      if (session.activity === 'working' || crewWorks) counts.workingCount++;
       // A session waiting for approval counts in red only (gx-core `SessionRow::needs_you`).
       if (session.awaitingApproval) counts.approvalCount++;
       else if (session.activity === 'attention' || question) counts.attentionCount++;
-      if (showsBackgroundWork(session)) counts.backgroundWorkCount++;
+      if (showsBackgroundWork(session) && !crewWorks) counts.backgroundWorkCount++;
       if (question && !session.awaitingApproval) counts.questionCount++;
     }
     if (ownRows !== undefined && !ownRows.has(coordinatorRowKey(session))) continue;
@@ -901,11 +956,12 @@ export type SectionStatusCounts = {
 
 /**
  * packages/gx-core/src/sidebar_view/sections.rs `project_session_sections`, one section's counts; a question by the
- * row's rule, read with the computer's `capabilities`.
+ * row's rule, read with the computer's `capabilities`. `crews` is `workingCrews`.
  */
 export function countSectionSessions(
   sessions: readonly GhostexSession[],
   capabilities: GhostexSummaryCapabilities,
+  crews: ReadonlySet<string>,
   ownRows: ReadonlySet<string>,
 ): SectionStatusCounts {
   const counts: SectionStatusCounts = {
@@ -924,8 +980,9 @@ export function countSectionSessions(
       if (needsUserOnly(session)) counts.approvalCount++;
       continue;
     }
-    if (session.activity === 'working') counts.workingCount++;
-    if (showsBackgroundWork(session)) counts.backgroundWorkCount++;
+    const crewWorks = worksThroughCrew(session, capabilities, crews);
+    if (session.activity === 'working' || crewWorks) counts.workingCount++;
+    if (showsBackgroundWork(session) && !crewWorks) counts.backgroundWorkCount++;
     // gx-core `SessionRow::needs_you`: red, else pink, else blue, each row in one count.
     if (session.awaitingApproval) counts.approvalCount++;
     else if (hasQuestion(session.pendingQuestionCount, capabilities.awaitingAnswer && session.awaitingAnswer)) {
@@ -941,8 +998,8 @@ export function countSectionSessions(
  * unselected tab still says something needs the user (desktop machine-tabs.tsx).
  */
 export function machineSessionCounts(summary: GhostexMobileSummary | null): TileStatusCounts {
-  if (summary === null) return countTileStatus([], NO_SUMMARY_CAPABILITIES);
-  return countTileStatus(visibleSessions(summary.sessions), summary.capabilities);
+  if (summary === null) return { ...NO_TILE_STATUS };
+  return countTileStatus(visibleSessions(summary.sessions), summary.capabilities, workingCrews(summary));
 }
 
 export type DrawerBuildInput = {
@@ -1291,6 +1348,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
       : autopilotRowKeys(visibleSessions(input.summary.sessions), autopilotIds);
   const summary = withoutGbots(input.summary);
   const isActive = (session: GhostexSession): boolean => session.sessionId === activeSessionId;
+  const crews = workingCrews(summary);
   const badges = coordinatorBadges(summary.sessions, summary.capabilities, nowMs);
 
   const projectById = new Map<string, GhostexProject>();
@@ -1399,7 +1457,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
             : displayProjectName(first);
     const projectPath = project !== null ? (project.path ?? '') : first === null ? '' : first.projectPath;
     const legacyGroupId = first === null ? '' : first.groupId;
-    const counts = countSessions(allProjectSessions, summary.capabilities, ownRows);
+    const counts = countSessions(allProjectSessions, summary.capabilities, crews, ownRows);
     const icon = project !== null ? project.icon : NO_PROJECT_ICON;
 
     const namedGroups = withMovedThreads(groupsForProject(summary, projectId), allProjectSessions, movedThreads);
@@ -1638,6 +1696,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
             status: countSectionSessions(
               sectionPool.filter((candidate) => sectionOf(candidate) === section),
               summary.capabilities,
+              crews,
               ownRows,
             ),
             collectionColor,
@@ -1723,7 +1782,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
         count: ownRowCount(groupSessions, ownRows),
         collapsed: groupCollapsed,
         containsActive: groupCollapsed && groupSessions.some(isActive),
-        status: headerStatusCounts(countSessions(groupSessions, summary.capabilities, ownRows)),
+        status: headerStatusCounts(countSessions(groupSessions, summary.capabilities, crews, ownRows)),
         collectionColor,
       });
       if (groupCollapsed) continue;
@@ -1746,7 +1805,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
   const emittedProjectKeys = new Set<string>();
 
   const projectSessions = orderedProjectKeys.flatMap((projectKey) => sessionsByProjectKey.get(projectKey) ?? []);
-  const projectCounts = countSessions(projectSessions, summary.capabilities, ownRows);
+  const projectCounts = countSessions(projectSessions, summary.capabilities, crews, ownRows);
   /*
    * Projects is the page itself, not a disclosure: collapsing it would leave
    * the drawer empty, so the header carries no caret and this section is
@@ -1787,7 +1846,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
     for (const key of memberKeys) {
       collectionSessions.push(...(sessionsByProjectKey.get(key) ?? []));
     }
-    const counts = countSessions(collectionSessions, summary.capabilities, ownRows);
+    const counts = countSessions(collectionSessions, summary.capabilities, crews, ownRows);
     const collectionCollapsed = !expandedCollectionIds.has(collection.collectionId);
     items.push({
       type: 'COLLECTION_HEADER',
