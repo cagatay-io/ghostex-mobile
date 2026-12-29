@@ -62,7 +62,8 @@ export const ConnectorsCopy = localized({
   startEveryChatDetail:
     'With every chat suits a connector that has to be ready before it is used, or that should keep something open while nobody uses it, like a browser window.',
   startUsedBy: (agents: string[]) => (agents.length > 1 ? `In ${agents.join(' and ')}.` : `In ${agents[0] ?? ''}.`),
-  startNone: 'Claude and Codex have no connectors of their own that run on this computer.',
+  startNone:
+    'There is nothing to start later: Claude and Codex have no connectors of their own that run on this computer, or an administrator manages them.',
   startFailed: "Couldn't save the setting",
   whoCanUse: 'Who can use it',
   wayShared: 'Shared',
