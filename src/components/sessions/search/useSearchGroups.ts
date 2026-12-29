@@ -3,7 +3,7 @@
  * and files are asked of every computer meanwhile and join their groups as they answer.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 
 import { useInbox } from '../../../inbox/store';
 import { useInventoryStore } from '../../../inventory/store';
@@ -61,9 +61,8 @@ export type SearchGroups = {
   /** How many Live pages matched and are not in the list; for the Pages kind. */
   pagesMore: number;
   retry: () => void;
-  /** Keep a late ID from moving a row under the finger. */
-  touch: () => void;
-  release: () => void;
+  /** Tells the order what holds the list, so a late ID moves no row under the finger. */
+  follow: (change: (order: SearchOrder) => void) => void;
   /** Shows the rest of a group that has no kind of its own. */
   openGroup: (group: GroupKey) => void;
 };
@@ -164,13 +163,13 @@ export function useSearchGroups({
   const [more, setMore] = useState<{ scope: string; opened: ReadonlySet<GroupKey> }>({ scope, opened: NONE_OPENED });
   const opened = more.scope === scope ? more.opened : NONE_OPENED;
   const [order] = useState(() => new SearchOrder());
-  const [interacting, setInteracting] = useState(false);
+  const [redraws, redraw] = useReducer((count: number) => count + 1, 0);
   const groups = useMemo(() => {
     // Without words All and Chats list the chats by day instead (useClosedChats.ts).
     if (!open || (words === '' && (kind === 'all' || kind === 'chats'))) return [];
     const input = { kind, query: words, computers, inbox, settings, rankFiles: rankFileHits, opened, showShortIds };
-    return order.arrange(`${scope}\u0000${[...opened].join()}\u0000${showShortIds}`, searchGroups(input));
-  }, [open, words, kind, computers, inbox, settings, opened, order, scope, showShortIds, interacting]);
+    return order.arrange(`${scope}\u0000${[...opened].join()}`, searchGroups(input), showShortIds);
+  }, [open, words, kind, computers, inbox, settings, opened, order, scope, showShortIds, redraws]);
 
   const asked = words !== '' && (kind === 'all' || kind === 'chats');
   const titlesOnly = (why: NoPageSearch): string[] =>
@@ -194,14 +193,13 @@ export function useSearchGroups({
       .map((machine) => machineDisplayLabel(machine)),
     building,
     retry: messages.retry,
-    touch: useCallback(() => {
-      order.touch();
-      if (showShortIds) setInteracting(true);
-    }, [order, showShortIds]),
-    release: useCallback(() => {
-      order.release();
-      setInteracting(false);
-    }, [order]),
+    follow: (change) => {
+      change(order);
+      // Android cancels the touch and begins the drag in one task: only after both is it known what still holds.
+      queueMicrotask(() => {
+        if (order.waiting && !order.holding) redraw();
+      });
+    },
     openGroup: useCallback((group) => setMore({ scope, opened: new Set([...opened, group]) }), [opened, scope]),
   };
 }

@@ -233,6 +233,33 @@ test('a late chat cannot dislodge the last ready row during selection', () => {
   expect(shown([a, b])[0]).toEqual('open:B:G4k2p');
 });
 
+test('a late ID waits for every finger, the drag and the glide, but new words end an old glide', () => {
+  const a = computer('A', [chat('G1aaa', id)]);
+  const late = [a, computer('B', [chat(id, 'Report')])];
+  const order = new SearchOrder();
+  const first = (computers: SearchComputer[], words = id, on = true) =>
+    order.arrange(words, search(computers, id, on), on)[0]?.rows[0]?.key;
+  const finger = [{ identifier: 1 }];
+  expect(first([a])).toEqual('open:A:G1aaa');
+  order.touch([{ identifier: 2 }]);
+  order.touch(finger);
+  order.release(finger);
+  for (const on of [true, false, true]) expect(first(late, id, on)).toEqual('open:A:G1aaa');
+  order.move('glide');
+  order.touch(finger);
+  order.move('drag');
+  order.move(null, 'glide');
+  order.release();
+  expect([order.waiting, order.holding, first(late)]).toEqual([true, true, 'open:A:G1aaa']);
+  order.move(null);
+  expect([order.waiting, order.holding, first(late)]).toEqual([true, false, 'open:B:G4k2p']);
+  order.touch(finger);
+  expect([first([a], 'held'), first(late, 'held')]).toEqual(['open:A:G1aaa', 'open:A:G1aaa']);
+  order.move('glide');
+  order.release();
+  expect([first([a], 'free'), first(late, 'free')]).toEqual(['open:A:G1aaa', 'open:B:G4k2p']);
+});
+
 test('project history checks the actual request before adding a duplicate title by ID', () => {
   const history = (asked: string, query: string, showShortIds = true) => {
     const source = { machineId: 'A', machineLabel: '', customSessionTags: undefined, open: [], closed, asked };
