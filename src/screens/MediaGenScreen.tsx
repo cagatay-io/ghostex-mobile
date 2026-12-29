@@ -110,7 +110,8 @@ export default function MediaGenScreen({ navigation, route }: Props) {
   const [soundWish, setSoundWish] = useState<SoundWish>({ sound: 'voice', voice: null, language: null, seconds: null });
   /** The picture Edit changes or Video starts from; kept while switching between the two. */
   const [picture, setPicture] = useState<MediaPicture | null>(null);
-  const [making, setMaking] = useState<MediaInTheMaking | null>(null);
+  /** What is being made, and on which computer: another one may be shown meanwhile. */
+  const [making, setMaking] = useState<(MediaInTheMaking & { machineId: string }) | null>(null);
   /** What the computer says about a price above the limits, until the alert asks. */
   const [askedPrice, setAskedPrice] = useState<string | null>(null);
   const [problem, setProblem] = useState<{ title: string; detail?: string } | null>(null);
@@ -244,7 +245,7 @@ export default function MediaGenScreen({ navigation, route }: Props) {
     }
     const sent = { kind, prompt, picture: kind === 'image' || kind === 'audio' ? null : picture };
     setProblem(null);
-    setMaking({ kind, prompt: words });
+    setMaking({ kind, prompt: words, machineId: machine.id });
     setPrompt('');
     if (sent.picture !== null) setPicture(null);
     const count = isPicture ? look.count : 1;
@@ -446,7 +447,7 @@ export default function MediaGenScreen({ navigation, route }: Props) {
       </View>
       <MediaGallery
         items={items}
-        making={making}
+        making={making?.machineId === machine.id ? making : null}
         thumbs={thumbs}
         loading={loading}
         readFile={readFile}
