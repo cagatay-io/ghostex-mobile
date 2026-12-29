@@ -5184,5 +5184,10 @@
   "Shape and how many": "比例和数量",
   "Tall": "竖版",
   "Wide": "宽屏",
-  "{made} of {count} were made.": "已生成 {made} 张，共 {count} 张。"
+  "{made} of {count} were made.": "已生成 {made} 张，共 {count} 张。",
+ "Couldn’t confirm your answer": "无法确认你的回答",
+ "It may have arrived. Look in the chat before you send it again.": "它可能已经送达。再次发送前，请先在聊天中查看。",
+ "This is already answered. Look in the chat before you send it again.": "此问题已有回答。再次发送前，请先在聊天中查看。",
+ "Undo not confirmed. Your answer may still arrive": "撤销未确认。你的回答仍可能送达",
+ "Moving…": "正在移动…"
 }

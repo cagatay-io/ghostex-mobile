@@ -5183,5 +5183,10 @@
   "Shape and how many": "Format und Anzahl",
   "Tall": "Hoch",
   "Wide": "Breit",
-  "{made} of {count} were made.": "{made} von {count} wurden erstellt."
+  "{made} of {count} were made.": "{made} von {count} wurden erstellt.",
+ "Couldn’t confirm your answer": "Ihre Antwort konnte nicht bestätigt werden",
+ "It may have arrived. Look in the chat before you send it again.": "Sie ist vielleicht angekommen. Sehen Sie im Chat nach, bevor Sie sie noch einmal senden.",
+ "This is already answered. Look in the chat before you send it again.": "Das ist bereits beantwortet. Sehen Sie im Chat nach, bevor Sie Ihre Antwort noch einmal senden.",
+ "Undo not confirmed. Your answer may still arrive": "Rückgängigmachen nicht bestätigt. Ihre Antwort kommt vielleicht trotzdem an",
+ "Moving…": "Wird verschoben…"
 }

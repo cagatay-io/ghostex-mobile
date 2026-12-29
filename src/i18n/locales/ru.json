@@ -5184,5 +5184,10 @@
   "Shape and how many": "Формат и количество",
   "Tall": "Вертикальный",
   "Wide": "Широкий",
-  "{made} of {count} were made.": "Создано {made} из {count}."
+  "{made} of {count} were made.": "Создано {made} из {count}.",
+ "Couldn’t confirm your answer": "Не удалось подтвердить ваш ответ",
+ "It may have arrived. Look in the chat before you send it again.": "Возможно, он дошёл. Посмотрите в чате, прежде чем отправлять его снова.",
+ "This is already answered. Look in the chat before you send it again.": "На это уже ответили. Посмотрите в чате, прежде чем отправлять ответ снова.",
+ "Undo not confirmed. Your answer may still arrive": "Отмена не подтверждена. Ваш ответ ещё может дойти",
+ "Moving…": "Перемещение…"
 }

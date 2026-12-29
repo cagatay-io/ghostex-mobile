@@ -5184,5 +5184,10 @@
   "Shape and how many": "Bentuk dan jumlah",
   "Tall": "Tinggi",
   "Wide": "Lebar",
-  "{made} of {count} were made.": "{made} dari {count} berhasil dibuat."
+  "{made} of {count} were made.": "{made} dari {count} berhasil dibuat.",
+ "Couldn’t confirm your answer": "Jawaban Anda tidak dapat dikonfirmasi",
+ "It may have arrived. Look in the chat before you send it again.": "Mungkin sudah sampai. Lihat di chat sebelum mengirimnya lagi.",
+ "This is already answered. Look in the chat before you send it again.": "Ini sudah dijawab. Lihat di chat sebelum mengirim jawaban Anda lagi.",
+ "Undo not confirmed. Your answer may still arrive": "Pengurungan tidak dikonfirmasi. Jawaban Anda mungkin tetap sampai",
+ "Moving…": "Memindahkan…"
 }

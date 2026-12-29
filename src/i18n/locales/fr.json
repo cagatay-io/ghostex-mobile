@@ -5182,5 +5182,10 @@
   "Shape and how many": "Format et nombre",
   "Tall": "Vertical",
   "Wide": "Large",
-  "{made} of {count} were made.": "{made} sur {count} créées."
+  "{made} of {count} were made.": "{made} sur {count} créées.",
+ "Couldn’t confirm your answer": "Impossible de confirmer votre réponse",
+ "It may have arrived. Look in the chat before you send it again.": "Elle est peut-être arrivée. Regardez dans le chat avant de la renvoyer.",
+ "This is already answered. Look in the chat before you send it again.": "Une réponse a déjà été donnée. Regardez dans le chat avant de renvoyer la vôtre.",
+ "Undo not confirmed. Your answer may still arrive": "Annulation non confirmée. Votre réponse peut encore arriver",
+ "Moving…": "Déplacement…"
 }

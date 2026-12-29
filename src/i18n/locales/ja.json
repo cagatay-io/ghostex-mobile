@@ -5184,5 +5184,10 @@
   "Shape and how many": "形と枚数",
   "Tall": "縦長",
   "Wide": "横長",
-  "{made} of {count} were made.": "{count}枚中 {made}枚を作成しました。"
+  "{made} of {count} were made.": "{count}枚中 {made}枚を作成しました。",
+ "Couldn’t confirm your answer": "回答を確認できませんでした",
+ "It may have arrived. Look in the chat before you send it again.": "届いている可能性があります。もう一度送信する前にチャットを確認してください。",
+ "This is already answered. Look in the chat before you send it again.": "これは回答済みです。もう一度送信する前にチャットを確認してください。",
+ "Undo not confirmed. Your answer may still arrive": "元に戻せたか確認できませんでした。回答が届く可能性があります",
+ "Moving…": "移動中…"
 }
