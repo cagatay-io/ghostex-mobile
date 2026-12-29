@@ -5119,12 +5119,14 @@
  "The size at and above which Ghostex compacts an idle Grok Build chat. Inherit follows Compact chats above under For every agent. On Grok Build's page, shown while its Compact idle chats is on.": "このサイズ以上になると、Ghostex はアイドル状態の Grok Build チャットを圧縮します。「継承」は「すべてのエージェント共通」の「チャットを圧縮するサイズ」に従います。Grok Build のページにあり、「アイドル状態のチャットを圧縮」がオンの間に表示されます。",
  "The size at and above which Ghostex compacts an idle OpenCode chat. Inherit follows Compact chats above under For every agent. On OpenCode's page, shown while its Compact idle chats is on.": "このサイズ以上になると、Ghostex はアイドル状態の OpenCode チャットを圧縮します。「継承」は「すべてのエージェント共通」の「チャットを圧縮するサイズ」に従います。OpenCode のページにあり、「アイドル状態のチャットを圧縮」がオンの間に表示されます。",
  "Rating": "重要度",
- "P0: broken or unsafe now": "P0: 今壊れている、または危険",
- "P1: worth doing soon": "P1: 早めにやる価値あり",
- "P2: good, no hurry": "P2: 良い提案、急ぎではない",
- "P3: nice to have": "P3: あるとうれしい",
+ "P0, highest: broken or unsafe right now": "P0、最高: 今まさに壊れている、または危険",
+ "P1, high: hurts many people or comes up every day": "P1、高: 多くの人が困っている、または毎日起きる",
+ "P2, medium: good, can wait": "P2、中: 良い提案、急がなくてよい",
+ "P3, low: nice to have": "P3、低: あるとうれしい",
  "Rating not saved": "重要度を保存できませんでした",
  "Copy Path on {computer}": "{computer} のパスをコピー",
  "Copy path on {computer}": "{computer} のパスをコピー",
- "Copied path on {computer}": "{computer} のパスをコピーしました"
+ "Copied path on {computer}": "{computer} のパスをコピーしました",
+ "Suggested {count} times": "{count}回提案されました",
+ "Belongs with it: {count}": "関連する提案: {count}"
 }

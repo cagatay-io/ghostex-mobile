@@ -5119,12 +5119,14 @@
  "The size at and above which Ghostex compacts an idle Grok Build chat. Inherit follows Compact chats above under For every agent. On Grok Build's page, shown while its Compact idle chats is on.": "Ghostex'in boştaki bir Grok Build sohbetini sıkıştırmaya başladığı boyut. Devral, Tüm ajanlar için altındaki Sohbetleri şu boyutun üzerinde sıkıştır ayarını izler. Grok Build'in sayfasında, Boştaki sohbetleri sıkıştır açıkken gösterilir.",
  "The size at and above which Ghostex compacts an idle OpenCode chat. Inherit follows Compact chats above under For every agent. On OpenCode's page, shown while its Compact idle chats is on.": "Ghostex'in boştaki bir OpenCode sohbetini sıkıştırmaya başladığı boyut. Devral, Tüm ajanlar için altındaki Sohbetleri şu boyutun üzerinde sıkıştır ayarını izler. OpenCode'un sayfasında, Boştaki sohbetleri sıkıştır açıkken gösterilir.",
  "Rating": "Önem",
- "P0: broken or unsafe now": "P0: şu anda bozuk veya güvensiz",
- "P1: worth doing soon": "P1: yakında yapmaya değer",
- "P2: good, no hurry": "P2: iyi, acelesi yok",
- "P3: nice to have": "P3: olsa iyi olur",
+ "P0, highest: broken or unsafe right now": "P0, en yüksek: şu anda bozuk veya güvensiz",
+ "P1, high: hurts many people or comes up every day": "P1, yüksek: birçok kişiyi etkiliyor veya her gün oluyor",
+ "P2, medium: good, can wait": "P2, orta: iyi, bekleyebilir",
+ "P3, low: nice to have": "P3, düşük: olsa güzel olur",
  "Rating not saved": "Önem kaydedilmedi",
  "Copy Path on {computer}": "{computer} üzerindeki yolu kopyala",
  "Copy path on {computer}": "{computer} üzerindeki yolu kopyala",
- "Copied path on {computer}": "{computer} üzerindeki yol kopyalandı"
+ "Copied path on {computer}": "{computer} üzerindeki yol kopyalandı",
+ "Suggested {count} times": "{count} kez önerildi",
+ "Belongs with it: {count}": "Bununla ilgili: {count}"
 }

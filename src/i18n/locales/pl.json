@@ -5119,12 +5119,14 @@
  "The size at and above which Ghostex compacts an idle Grok Build chat. Inherit follows Compact chats above under For every agent. On Grok Build's page, shown while its Compact idle chats is on.": "Rozmiar, od którego Ghostex kompaktuje bezczynny czat Grok Build. Dziedzicz podąża za ustawieniem Kompaktuj czaty powyżej w sekcji Dla każdego agenta. Na stronie Grok Build, widoczne, gdy jego opcja Kompaktuj bezczynne czaty jest włączona.",
  "The size at and above which Ghostex compacts an idle OpenCode chat. Inherit follows Compact chats above under For every agent. On OpenCode's page, shown while its Compact idle chats is on.": "Rozmiar, od którego Ghostex kompaktuje bezczynny czat OpenCode. Dziedzicz podąża za ustawieniem Kompaktuj czaty powyżej w sekcji Dla każdego agenta. Na stronie OpenCode, widoczne, gdy jego opcja Kompaktuj bezczynne czaty jest włączona.",
  "Rating": "Ważność",
- "P0: broken or unsafe now": "P0: teraz zepsute lub niebezpieczne",
- "P1: worth doing soon": "P1: warto zrobić wkrótce",
- "P2: good, no hurry": "P2: dobre, bez pośpiechu",
- "P3: nice to have": "P3: miły dodatek",
+ "P0, highest: broken or unsafe right now": "P0, najwyższy: właśnie zepsute lub niebezpieczne",
+ "P1, high: hurts many people or comes up every day": "P1, wysoki: szkodzi wielu osobom lub zdarza się codziennie",
+ "P2, medium: good, can wait": "P2, średni: dobre, może poczekać",
+ "P3, low: nice to have": "P3, niski: miły dodatek",
  "Rating not saved": "Nie zapisano ważności",
  "Copy Path on {computer}": "Kopiuj ścieżkę na {computer}",
  "Copy path on {computer}": "Kopiuj ścieżkę na {computer}",
- "Copied path on {computer}": "Skopiowano ścieżkę na {computer}"
+ "Copied path on {computer}": "Skopiowano ścieżkę na {computer}",
+ "Suggested {count} times": "Zaproponowano {count} razy",
+ "Belongs with it: {count}": "Powiązane: {count}"
 }
