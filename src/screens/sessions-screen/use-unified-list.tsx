@@ -326,11 +326,13 @@ export function useUnifiedList(deps: UnifiedListDeps) {
   const organization = useSidebarOrganization(selectedSummary);
   const on = organization.sidebarView === 'unified';
   const grouping = organization.groupSessionsByTags;
+  const showShortIds = useSettingsStore((state) => state.settings.sessionsShowShortIds);
   const unifiedSettings = useMemo(
     () =>
       groupedUnifiedSettings(
         {
           workingSection: organization.unifiedWorkingSection,
+          showShortIds,
           parking: organization.enableSessionParking,
           pinnedOrder: organization.pinnedSessionOrder,
           sessionOrder: organization.unifiedSessionOrder,
@@ -339,6 +341,7 @@ export function useUnifiedList(deps: UnifiedListDeps) {
       ),
     [
       organization.unifiedWorkingSection,
+      showShortIds,
       organization.enableSessionParking,
       organization.pinnedSessionOrder,
       organization.unifiedSessionOrder,
@@ -501,10 +504,12 @@ export function useUnifiedList(deps: UnifiedListDeps) {
       groupKey: inGroup ? card.repo.key : null,
       // Every revealed row is let through: a search can keep its coordinator for a sibling and still hide it.
       // A session just started here joins the picks instead, and leaves the search as it is.
-      filter: startedJustNow(selectedSessionKey) ? joiningFilter(view.filter, row) : admittingFilter(view.filter, row),
+      filter: startedJustNow(selectedSessionKey)
+        ? joiningFilter(view.filter, row)
+        : admittingFilter(view.filter, row, showShortIds),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [on, selectedSessionKey, view, storeReady, inventoriesReady]);
+  }, [on, selectedSessionKey, view, storeReady, inventoriesReady, showShortIds]);
   const liveUnifiedDrafts = useMemo(
     () =>
       view.drafts.filter((row) => {
