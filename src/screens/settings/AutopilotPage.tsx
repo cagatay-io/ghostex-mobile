@@ -86,7 +86,7 @@ type LogEntry = {
   saw: string;
   did: string;
   rule: string;
-  outcome: 'done' | 'failed' | 'parked' | 'leftAlone' | 'stale' | 'waited';
+  outcome: 'done' | 'fine' | 'failed' | 'parked' | 'stale' | 'waited';
 };
 
 type View_ = {
@@ -997,7 +997,7 @@ function LogRow({ entry }: { entry: LogEntry }) {
               width: 7,
               height: 7,
               borderRadius: 4,
-              backgroundColor: entry.outcome === 'done' ? '#22c55e' : entry.outcome === 'leftAlone' ? '#8b8b8b' : '#f59e0b',
+              backgroundColor: entry.outcome === 'done' || entry.outcome === 'fine' ? '#22c55e' : '#f59e0b',
             }}
           />
           <Text style={styles.linkTitle}>{entry.title.length > 0 ? <Masked text={entry.title} /> : 'A session'}</Text>
