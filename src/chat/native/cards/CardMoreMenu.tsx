@@ -105,7 +105,7 @@ export function referenceRows(copied: string, pill: string): MenuRow[] {
  * A page's ⋯ rows, in the order of the desktop's page window menu (`more_menu_panel.rs`
  * `menu_lines` and `more_lines`): "Your answer" (Take back answer, once it is answered), "Off my list" (Snooze while the page waits, Dismiss), "Tell the agent"
  * (Ask for changes), "Use elsewhere" (Copy reference, Share link when the computer offers links),
- * then More with Star, Export page, Import answers and Light theme (Dark theme on a light page). `shared` is whether the page
+ * then More with Find in page, Star, Export page, Import answers and Light theme (Dark theme on a light page). `shared` is whether the page
  * already has a link, `null` when Share link is not offered. The reference
  * (`[<label of its title>](page:<id>)`) names the page by the 32-hex id of its address
  * (`/visual/<id>`): `pageId` when it is one, else the one in `url`; the row is left out without one.
@@ -144,7 +144,7 @@ export function pageMenuRows(
     referenceInChat?: boolean;
     /** Where the reader's answer is, once given: "Take back answer" or "Put answer back" leads. */
     answer?: 'sent' | 'takenBack' | null;
-    /** Show Reload last under More: the page is open. */
+    /** Show Find in page first and Reload last under More: the page is open. */
     reload?: boolean;
     /** Show Send to Claude under More: the page's computer can (`sharing/sendToClaude.ts`). */
     claude?: boolean;
@@ -187,6 +187,9 @@ export function pageMenuRows(
       label: 'More',
       iconPath: 'titlebar/dots.svg',
       children: [
+        ...(reload
+          ? [{ label: 'Find in page', iconPath: 'titlebar/search.svg', command: { local: 'findInPage' } }]
+          : []),
         starRow(pageId, starred),
         ...pageRows(pageId, claude),
         // The page's theme is switched here, not on the page (CDXC:SessionChat 2026-12-06 DECISION in
@@ -251,6 +254,7 @@ export function CardMoreMenu({
   onDismissed,
   onAnswerMoved,
   onReload,
+  onFind,
   size = 18,
   held,
   onHeldClose,
@@ -272,6 +276,8 @@ export function CardMoreMenu({
   onAnswerMoved?: () => void;
   /** Reload was picked. */
   onReload?: () => void;
+  /** Find in page was picked. */
+  onFind?: () => void;
   size?: number;
   /** Opens the menu from outside its ⋯: the card was held. */
   held?: boolean;
@@ -340,6 +346,13 @@ export function CardMoreMenu({
           }
           if (command.local === 'reloadPage') {
             onReload?.();
+            return;
+          }
+          if (command.local === 'findInPage') {
+            if (onFind) {
+              if (Platform.OS === 'ios') pending.current = onFind;
+              else onFind();
+            }
             return;
           }
           if (command.local === 'askForChanges') {
