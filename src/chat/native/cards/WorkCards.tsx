@@ -113,7 +113,7 @@ import { loadReplyDrafts, pruneReplyDrafts, registerReplyDraftScope, type ReplyD
 import { FoldChevron } from '../transcript/foldChevron';
 import { BeingBuiltGroup, dockBeingBuilt } from './BeingBuilt';
 import { nextSuggestion, queuesAny, useKeptListHeight } from './SuggestionQueue';
-import { useQueueListHeight } from '../composer/QueueList';
+import { queueLineHeight } from '../composer/QueueList';
 import { DockStick, StickyDockScroll, revealInDock, type DockArtPlace } from './DockStick';
 import { foldAll, foldAllLook, type FoldSection } from '../../../inbox/foldAll';
 import { RatingMark } from '../../../inbox/RatingMark';
@@ -618,7 +618,7 @@ export function WorkDock({
   const openBefore = useRef<readonly string[]>([]);
   // The bar's height as drawn: the rows give up what it takes, so the dock stays within its cap.
   const [headHeight, setHeadHeight] = useState(DOCK_HEAD_HEIGHT);
-  const kept = useKeptListHeight(queuesAny(arr(obj(dock?.statuses)?.rows)), useQueueListHeight(document));
+  const kept = useKeptListHeight(queuesAny(arr(obj(dock?.statuses)?.rows)), queueLineHeight(document));
   const listCap =
     maxHeight === undefined
       ? DOCK_MAX_HEIGHT

@@ -1,14 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 
-import { nextPhase, queueFolds, queuePanelHeight, type QueuePanelEvent, type QueuePanelPhase } from './queuePanelPhase';
+import { nextPhase, queuePanelHeight, type QueuePanelEvent, type QueuePanelPhase } from './queuePanelPhase';
 
 const after = (...events: QueuePanelEvent[]): QueuePanelPhase => events.reduce(nextPhase, 'closed');
 const tap = (typed: boolean): QueuePanelEvent => ({ type: 'toggle', typed });
 
 describe('the queue in the keyboard’s place', () => {
-  test('one or two messages stand in the chat box, three are folded', () => {
-    expect([1, 2, 3, 12].map(queueFolds)).toEqual([false, false, true, true]);
-  });
   test('a tap opens it and another folds it; the keyboard comes back only if it was up', () => {
     expect(after(tap(true))).toBe('open');
     expect(after(tap(true), tap(true))).toBe('leaving');

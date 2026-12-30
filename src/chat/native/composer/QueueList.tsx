@@ -4,8 +4,8 @@
  * stands whole under it. A phone has no hover, so the buttons stay on screen. Holding a message, then dragging, moves
  * it (`moveQueue`, the drop desktop sends).
  *
- * One or two stand in the chat box (`QueueList`); from three on the box has one line (`QueueLine`) and the messages
- * open in the keyboard's place (`QueuePanelList`, `useQueuePanel.ts` with the user's words).
+ * The chat box has one line for all of them (`QueueLine`), and they open in the keyboard's place (`QueuePanelList`,
+ * `useQueuePanel.ts` with the user's words). Only a Live page's own box has the messages in it (`QueueList`).
  */
 
 import { coreText } from '../../../i18n/coreText';
@@ -22,7 +22,6 @@ import { Glyph as CardGlyph } from '../cards/icons';
 import { suggestionIcon } from '../cards/InboxStatuses';
 import { PictureTile } from './AttachmentPreviews';
 import { Markdown } from '../transcript/markdown/Markdown';
-import { queueFolds } from './queuePanelPhase';
 import { Sheet } from './Sheet';
 import { useDispatchWithAnswerCancel } from '../transcript/context';
 import { PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
@@ -77,15 +76,9 @@ function setRowHeight(id: string, height: number | null): void {
   useRowHeights.setState(height === null ? rest : { ...rest, [id]: height }, true);
 }
 
-/** How much room the list takes in the chat box, for the Inbox above it (`../cards/SuggestionQueue.tsx` `useKeptListHeight`). */
-export function useQueueListHeight(document: ChatDocument | null): number {
-  const heights = useRowHeights();
-  const rows = document === null ? [] : queueRows(document);
-  if (rows.length === 0) return 0;
-  if (queueFolds(rows.length)) return FOLDED_HEIGHT + LIST_GAP;
-  const tall = rows.reduce((sum, row) => sum + (heights[rowKey(row)] ?? ROW_HEIGHT) + ROW_GAP, LIST_FOOT - ROW_GAP);
-  return Math.min(LIST_MOST, tall) + LIST_GAP;
-}
+/** How much room the queue takes in the chat box, for the Inbox above it (`../cards/SuggestionQueue.tsx` `useKeptListHeight`). */
+export const queueLineHeight = (document: ChatDocument | null): number =>
+  document === null || queueRows(document).length === 0 ? 0 : FOLDED_HEIGHT + LIST_GAP;
 
 /** The folded queue: how many messages wait, how many of them are paused, and how many were not sent. */
 export function QueueLine({ document, open, onPress }: { document: ChatDocument; open: boolean; onPress: () => void }) {

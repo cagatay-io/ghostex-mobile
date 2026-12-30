@@ -6,11 +6,6 @@
  */
 export type QueuePanelPhase = 'closed' | 'open' | 'leaving';
 
-/** From how many messages on the queue is folded. Fewer stand in the chat box. */
-export const FOLD_FROM = 3;
-
-export const queueFolds = (messages: number): boolean => messages >= FOLD_FROM;
-
 /** The list's height with no keyboard seen yet in this window. */
 const GUESS = 0.38;
 /** The most of the window it takes: a turned phone's keyboard would leave the chat box nothing. */

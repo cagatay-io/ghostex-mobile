@@ -1910,11 +1910,11 @@ export function NativeComposer({
                       onDropFailed={chat.dropFailedPicture}
                     />
                   ) : null}
-                  {document === null ? null : queuePanel.folds ? (
-                    <QueueLine document={document} open={queuePanel.open} onPress={queuePanel.toggle} />
-                  ) : (
+                  {document === null ? null : pageBox ? (
                     <QueueList document={document} dispatch={dispatch} />
-                  )}
+                  ) : queueRows(document).length > 0 ? (
+                    <QueueLine document={document} open={queuePanel.open} onPress={queuePanel.toggle} />
+                  ) : null}
                   <View style={[styles.editorRow, oneRow ? styles.oneRowEditor : null]}>
                         <View
                           ref={fieldRef}

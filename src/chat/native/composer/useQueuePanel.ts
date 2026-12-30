@@ -5,15 +5,15 @@
  * here, and they can actually be collapsed. I have to click something, then they expand so I can scroll through them.
  * Sometimes I have a bunch of queue, and on my phone, there's no space because the keyboard is up." Of three looks (Q3838)
  * they picked "In the keyboard's place": one line in the chat box says how many wait, a tap puts the keyboard away and
- * shows the list there, so the chat keeps its room; folding it brings the keyboard back. The computer's stays as it is
- * (Q3839).
+ * shows the list there, so the chat keeps its room; folding it brings the keyboard back. Q3841: "Phone
+ * always folds, computer folds from 3", so one message is a line here too.
  */
 
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { BackHandler, Keyboard, useWindowDimensions } from 'react-native';
 
 import { useKeyboardTop } from '../../../components/common/keyboard/keyboardFrame';
-import { nextPhase, queueFolds, queuePanelHeight } from './queuePanelPhase';
+import { nextPhase, queuePanelHeight } from './queuePanelPhase';
 
 /** How long the room stays for a keyboard that was asked for. None comes with a hardware keyboard. */
 const KEYBOARD_WAIT = 700;
@@ -22,8 +22,6 @@ const KEYBOARD_WAIT = 700;
 const seenHeights = new Map<string, number>();
 
 export type QueuePanel = {
-  /** The chat box shows the queue as one line. An open list stays one while its messages go out, down to the last. */
-  readonly folds: boolean;
   readonly open: boolean;
   /** How tall the list under the chat box is now; 0 while it is folded or the keyboard still covers its place. */
   readonly height: number;
@@ -91,7 +89,6 @@ export function useQueuePanel({
 
   const shows = wanted && phase !== 'closed' && !up;
   return {
-    folds: wanted && (phase !== 'closed' || queueFolds(messages)),
     open: wanted && phase === 'open',
     height: shows ? queuePanelHeight(seenHeights.get(size), window.height) : 0,
     toggle,
