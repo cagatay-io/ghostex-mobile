@@ -1,6 +1,7 @@
 /**
- * GBots on the phone: their own list, the GBots view of the Sessions screen (screens/SessionsScreen.tsx), the same
- * space the desktop's rail opens (packages/gx-core/src/sidebar_view/gbots.rs). The bots are the projects carrying
+ * GBots on the phone: "All GBots", the GBots view of the Sessions screen (screens/SessionsScreen.tsx), the same list
+ * the desktop's menu opens (packages/gx-core/src/sidebar_view/gbots.rs). Since 2026-12-30 a bot also stands among the
+ * projects of its Space (spaces/homeSpace.ts has that decision). The bots are the projects carrying
  * `gbotsBot` on the selected computer; each is one friendly row (face, name, the last thing it said, the time, unread
  * and waiting marks) that opens its main chat, its other chats folding under it. Pinned bots first, then the bots of
  * no department by their latest message, then each department under a small heading, its lead first.
