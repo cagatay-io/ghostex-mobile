@@ -2069,7 +2069,12 @@ function DockRow({
   // The opened sheet keeps its full-width title. In the list, chips go below
   // the title so neither a source count nor an answer can displace it.
   // A snoozed row with buttons says when it is back beside them instead (`snoozedAge`).
-  const age = snoozedAge.length > 0 && answerButtons !== null && !autopilotButtons ? '' : isTrue(row, 'inBox') ? coreText(str(row, 'age')) : shortAge(str(row, 'age'));
+  const age =
+    snoozedAge.length > 0 && answerButtons !== null && !autopilotButtons
+      ? ''
+      : isTrue(row, 'inBox')
+        ? coreText(str(row, 'age'))
+        : shortAge(str(row, 'age'));
   const titleLine = (
     <Pressable
       accessibilityRole={tapRow || showMenu ? 'button' : 'text'}
