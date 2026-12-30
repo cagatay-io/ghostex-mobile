@@ -31,10 +31,11 @@ function page() {
   const Watcher = class {
     observe() {}
   };
-  new Function('window', 'document', 'history', 'ghostex', 'MutationObserver', 'Event', PAGE_SCRIPT)(
+  new Function('window', 'document', 'history', 'location', 'ghostex', 'MutationObserver', 'Event', PAGE_SCRIPT)(
     window,
     document,
     {},
+    { pathname: '/' },
     { __pending: () => ({ kit: { colour: 'red' } }), __pendingAt: () => 7 },
     Watcher,
     class {},
