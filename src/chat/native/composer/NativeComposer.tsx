@@ -49,6 +49,7 @@ import { isTrue, obj, str, type JsonRecord } from './json';
 import { useInventoryStore } from '../../../inventory/store';
 import { useChatAutoList } from '../../../settingsSync/chatAutoList';
 import { useWasmMaskedText } from '../../../broadcast/wasmMask';
+import { savedNewChatsView, type ChatViewLevel } from '../../../settings/newChatsOpenIn';
 import { useSettingsStore } from '../../../settings/store';
 import { useChatEnterSends } from '../../../settingsSync/chatEnterSends';
 import { entryLabel, sessionMenuLayoutNow } from '../../../session-menu/layout';
@@ -960,6 +961,13 @@ export function NativeComposer({
         case 'submit':
           if (!holdSend) input?.submit((str(command, 'mode') || 'send') as SubmitMode);
           return false;
+        case 'alwaysUseView':
+          // This chat stays in its view whichever way the switch goes.
+          dispatch({ type: 'setDetailLevel', level: command.level as ChatViewLevel });
+          useSettingsStore
+            .getState()
+            .setSetting('sessionChatDetailedView', savedNewChatsView(command.opensIn as ChatViewLevel));
+          return false;
         case 'composerHost':
           // Attach swaps this sheet's rows for the Attach rows; closing it would close those too.
           if (str(command, 'action') === 'attachPath') {
@@ -1213,6 +1221,7 @@ export function NativeComposer({
         allFolded: compact,
         sleeping,
         delayedSend: delayedSendOnIn(summary),
+        newChatsOpenIn: useSettingsStore.getState().settings.sessionChatDetailedView,
         ...(onExpandedChange !== undefined ? { expanded: expanded === true } : {}),
       }),
     });

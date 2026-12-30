@@ -379,8 +379,6 @@ export type QuietStretch = {
   running?: boolean;
   /** "8 calls": the running line's tool calls so far, small and muted at its right end. */
   calls?: string;
-  /** Calm Quiet View's running line: when the turn began (ms); drawn "Working · 1m 12s", counting up. */
-  startedAt?: number;
   /** Starts open (Expand the last turn). */
   open?: boolean;
   /** Opening it would show nothing: it has no arrow and stays shut (gx-chat-core `quiet_contents.rs`,
@@ -430,12 +428,8 @@ export type QuietAnswers = {
   page?: { url?: string; title?: string };
 };
 
-/** The document's `quietView`: absent where the chat has no Quiet View settings (an older computer). */
+/** The document's `quietView`: the lines the work between replies folds into. */
 export type QuietViewDocument = {
-  /** The chat's choice: its own from the View menu, else its default. */
-  on: boolean;
-  /** What the chat would be in without a choice of its own. */
-  defaultOn: boolean;
   stretches?: QuietStretch[];
   answers?: QuietAnswers[];
 };
