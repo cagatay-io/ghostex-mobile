@@ -17,12 +17,24 @@ const SOURCES = [
   'src/chat/native/transcript/UnsendControls.tsx',
   'src/copy.ts',
   'src/copy',
+  'src/i18n/cooldownReset.ts',
   'src/i18n/usageReason.ts',
   'src/screens/SettingsScreen.tsx',
   'src/screens/settings',
 ];
 /** Drawn words that start in lower case: the unit after a number box, and what stands in the middle of a line. */
-const LOWER_CASE_WORDS = ['seconds', 'a moment ago', 'list from {ago}', '{count}m', '{count}h', '{count}d'];
+const LOWER_CASE_WORDS = [
+  'seconds',
+  'a moment ago',
+  'list from {ago}',
+  '{count}m',
+  '{count}h',
+  '{count}d',
+  '{hours}h {minutes}m',
+  'ready soon',
+  'resets in {time}',
+  'resets {day}',
+];
 const NATIVE_NAMES = new Set([
   'English',
   'Bahasa Indonesia',

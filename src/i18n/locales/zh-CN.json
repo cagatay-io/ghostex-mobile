@@ -5247,5 +5247,9 @@
   "{provider} is limiting usage reads. Ghostex tries again in 30 minutes.": "{provider} 正在限制用量读取。Ghostex 会在 30 分钟后重试。",
   "{provider} refused this account's login. Sign it in again on the hub.": "{provider} 拒绝了此账户的登录。请在中枢上重新登录。",
   "{provider} usage is unavailable right now (HTTP {status}). Ghostex tries again later.": "{provider} 用量目前不可用（HTTP {status}）。Ghostex 稍后会重试。",
-  "{provider} usage is unavailable right now (HTTP {status}). Ghostex tries again shortly.": "{provider} 用量目前不可用（HTTP {status}）。Ghostex 很快会重试。"
+  "{provider} usage is unavailable right now (HTTP {status}). Ghostex tries again shortly.": "{provider} 用量目前不可用（HTTP {status}）。Ghostex 很快会重试。",
+  "{hours}h {minutes}m": "{hours}小时{minutes}分",
+  "resets in {time}": "{time}后重置",
+  "resets {day}": "{day} 重置",
+  "ready soon": "即将可用"
 }

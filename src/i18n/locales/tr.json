@@ -5247,5 +5247,9 @@
   "{provider} is limiting usage reads. Ghostex tries again in 30 minutes.": "{provider} kullanım okumalarını sınırlıyor. Ghostex 30 dakika sonra tekrar dener.",
   "{provider} refused this account's login. Sign it in again on the hub.": "{provider} bu hesabın girişini reddetti. Hub'da tekrar oturum açın.",
   "{provider} usage is unavailable right now (HTTP {status}). Ghostex tries again later.": "{provider} kullanımı şu anda alınamıyor (HTTP {status}). Ghostex daha sonra tekrar dener.",
-  "{provider} usage is unavailable right now (HTTP {status}). Ghostex tries again shortly.": "{provider} kullanımı şu anda alınamıyor (HTTP {status}). Ghostex birazdan tekrar dener."
+  "{provider} usage is unavailable right now (HTTP {status}). Ghostex tries again shortly.": "{provider} kullanımı şu anda alınamıyor (HTTP {status}). Ghostex birazdan tekrar dener.",
+  "{hours}h {minutes}m": "{hours} sa {minutes} dk",
+  "resets in {time}": "{time} sonra sıfırlanır",
+  "resets {day}": "sıfırlanma: {day}",
+  "ready soon": "birazdan hazır"
 }

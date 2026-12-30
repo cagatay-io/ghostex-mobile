@@ -5247,5 +5247,9 @@
   "{provider} is limiting usage reads. Ghostex tries again in 30 minutes.": "{provider} が使用量の問い合わせを制限しています。Ghostex は30分後にもう一度試します。",
   "{provider} refused this account's login. Sign it in again on the hub.": "{provider} がこのアカウントのログインを拒否しました。ハブで再サインインしてください。",
   "{provider} usage is unavailable right now (HTTP {status}). Ghostex tries again later.": "{provider} の使用量は現在取得できません（HTTP {status}）。Ghostex があとでもう一度試します。",
-  "{provider} usage is unavailable right now (HTTP {status}). Ghostex tries again shortly.": "{provider} の使用量は現在取得できません（HTTP {status}）。Ghostex がまもなくもう一度試します。"
+  "{provider} usage is unavailable right now (HTTP {status}). Ghostex tries again shortly.": "{provider} の使用量は現在取得できません（HTTP {status}）。Ghostex がまもなくもう一度試します。",
+  "{hours}h {minutes}m": "{hours}時間{minutes}分",
+  "resets in {time}": "{time}後にリセット",
+  "resets {day}": "{day} にリセット",
+  "ready soon": "まもなく利用可能"
 }

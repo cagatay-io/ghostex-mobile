@@ -5247,5 +5247,9 @@
   "{provider} is limiting usage reads. Ghostex tries again in 30 minutes.": "{provider} ограничивает запросы об использовании. Ghostex попробует снова через 30 минут.",
   "{provider} refused this account's login. Sign it in again on the hub.": "{provider} отклонил вход этого аккаунта. Войдите в него снова на хабе.",
   "{provider} usage is unavailable right now (HTTP {status}). Ghostex tries again later.": "Использование {provider} сейчас недоступно (HTTP {status}). Ghostex попробует снова позже.",
-  "{provider} usage is unavailable right now (HTTP {status}). Ghostex tries again shortly.": "Использование {provider} сейчас недоступно (HTTP {status}). Ghostex скоро попробует снова."
+  "{provider} usage is unavailable right now (HTTP {status}). Ghostex tries again shortly.": "Использование {provider} сейчас недоступно (HTTP {status}). Ghostex скоро попробует снова.",
+  "{hours}h {minutes}m": "{hours} ч {minutes} мин",
+  "resets in {time}": "сброс через {time}",
+  "resets {day}": "сброс: {day}",
+  "ready soon": "скоро будет готово"
 }

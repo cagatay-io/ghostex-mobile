@@ -5247,5 +5247,9 @@
   "{provider} is limiting usage reads. Ghostex tries again in 30 minutes.": "{provider} ogranicza odczyty użycia. Ghostex spróbuje ponownie za 30 minut.",
   "{provider} refused this account's login. Sign it in again on the hub.": "{provider} odrzucił logowanie tego konta. Zaloguj je ponownie na hubie.",
   "{provider} usage is unavailable right now (HTTP {status}). Ghostex tries again later.": "Użycie {provider} jest teraz niedostępne (HTTP {status}). Ghostex spróbuje ponownie później.",
-  "{provider} usage is unavailable right now (HTTP {status}). Ghostex tries again shortly.": "Użycie {provider} jest teraz niedostępne (HTTP {status}). Ghostex wkrótce spróbuje ponownie."
+  "{provider} usage is unavailable right now (HTTP {status}). Ghostex tries again shortly.": "Użycie {provider} jest teraz niedostępne (HTTP {status}). Ghostex wkrótce spróbuje ponownie.",
+  "{hours}h {minutes}m": "{hours} h {minutes} min",
+  "resets in {time}": "reset za {time}",
+  "resets {day}": "reset: {day}",
+  "ready soon": "wkrótce gotowe"
 }

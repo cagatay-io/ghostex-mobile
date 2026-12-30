@@ -20,6 +20,7 @@ import Chevron from '../components/common/Chevron';
 import ActionSheet from '../components/common/ActionSheet';
 import { NoticeCard } from '../components/common/NoticeCard';
 import { CliProxyCopy } from '../copy';
+import { cooldownReset } from '../i18n/cooldownReset';
 import { usageReason } from '../i18n/usageReason';
 import { isMachineEnabled, machineDisplayLabel, useMachinesStore } from '../machines/store';
 import type { RootStackParamList } from '../navigation/types';
@@ -29,7 +30,6 @@ import { useAppearance, type Appearance } from '../theme/useAppearance';
 import { usageProviderIconColor, usageProviderIconId, usageProviderLabel } from '../usage/usageMeters';
 
 import {
-  formatCooldownReset,
   readCliProxyStatus,
   resetHubAccountCooldown,
   type CliProxyHub,
@@ -446,7 +446,7 @@ function HubAccountRow({
   const iconId = usageProviderIconId(account.provider);
   const Icon = AGENT_ICONS[iconId];
   const iconColor = usageProviderIconColor(iconId, appearance.light, appearance.foreground);
-  const retryText = formatCooldownReset(account.nextRetryAfter);
+  const retryText = cooldownReset(account.nextRetryAfter);
 
   const badge =
     account.status === 'coolingDown'

@@ -5247,5 +5247,9 @@
   "{provider} is limiting usage reads. Ghostex tries again in 30 minutes.": "{provider} sedang membatasi pembacaan penggunaan. Ghostex mencoba lagi dalam 30 menit.",
   "{provider} refused this account's login. Sign it in again on the hub.": "{provider} menolak login akun ini. Masukkan lagi di hub.",
   "{provider} usage is unavailable right now (HTTP {status}). Ghostex tries again later.": "Penggunaan {provider} sedang tidak tersedia (HTTP {status}). Ghostex mencoba lagi nanti.",
-  "{provider} usage is unavailable right now (HTTP {status}). Ghostex tries again shortly.": "Penggunaan {provider} sedang tidak tersedia (HTTP {status}). Ghostex segera mencoba lagi."
+  "{provider} usage is unavailable right now (HTTP {status}). Ghostex tries again shortly.": "Penggunaan {provider} sedang tidak tersedia (HTTP {status}). Ghostex segera mencoba lagi.",
+  "{hours}h {minutes}m": "{hours} j {minutes} m",
+  "resets in {time}": "direset dalam {time}",
+  "resets {day}": "direset {day}",
+  "ready soon": "segera siap"
 }
