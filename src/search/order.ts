@@ -38,7 +38,6 @@ export class SearchOrder {
   private last: Part[] = [];
   private touched = false;
   private shortIds = true;
-  private led = false;
   private fingers: Fingers = [];
   private moving: 'drag' | 'glide' | null = null;
   /** Something changes place once nothing holds the list. */
@@ -78,26 +77,27 @@ export class SearchOrder {
     const holding = this.holding;
     const chats = groups.find((group) => group.key === 'chats');
     const exact = chats?.exactIds;
-    if (fresh || (shortIds !== this.shortIds && !holding)) {
+    if (fresh) {
       this.scope = scope;
-      // The switch alone moves no row, unless an ID led the list.
-      if (fresh || this.led) this.held = [];
-      if (fresh) this.touched = false;
-      this.shortIds = shortIds;
+      this.held = [];
+      this.touched = false;
     } else if (holding && (shortIds || this.shortIds)) this.keep();
-    if (fresh || !holding) this.led = exact !== undefined;
+    if (fresh || !holding) this.shortIds = shortIds;
     const placed = this.touched ? this.placedAfterTouch(groups) : this.placedInGroups(groups);
-    if (chats && exact && (fresh || !holding)) {
-      // Start with the order on screen. A full group may have left a late exact match out.
-      const visible = new Set(placed.flatMap((part) => (part.group === 'chats' ? part.keys : [])));
-      for (const key of exact) visible.add(key);
-      const keys = [...visible].sort((a, b) => Number(exact.has(b)) - Number(exact.has(a))).slice(0, chats.cap);
-      for (let i = placed.length - 1; i >= 0; i--) {
-        if (placed[i]?.group === 'chats') placed.splice(i, 1);
+    const first = placed.find((part) => part.group === 'chats' && part.keys.length > 0);
+    if (first && chats && exact && (fresh || !holding)) {
+      // Only the matches move. Keep their visible order, then add any hidden by a full group.
+      const hits = new Set<string>();
+      for (const part of placed) {
+        if (part.group !== 'chats') continue;
+        for (const key of part.keys) if (exact.has(key)) hits.add(key);
+        part.keys = part.keys.filter((key) => !exact.has(key));
       }
-      placed.unshift({ group: 'chats', keys, late: false });
+      for (const key of exact) hits.add(key);
+      first.keys.unshift(...hits);
+      if (!this.touched) first.keys.splice(chats.cap);
     }
-    const lead = placed[0]?.keys.slice(0, exact?.size);
+    const lead = first?.keys.slice(0, exact?.size);
     this.waiting =
       shortIds !== this.shortIds || (exact !== undefined && [...exact].some((key) => !lead?.includes(key)));
     const settled = new Set(groups.filter((group) => group.settled).map((group) => group.key));
@@ -126,11 +126,11 @@ export class SearchOrder {
     const placed = this.held.map((part) => ({ ...part, keys: part.keys.filter((key) => there.has(key)) }));
     const known = new Set(placed.flatMap((part) => part.keys));
     for (const group of groups) {
+      let room = group.exactIds && this.holding ? group.cap - this.keysOf(group.key).length : group.cap;
       const late = group.found
         .slice(0, group.cap)
         .map((found) => found.key)
-        .filter((key) => !known.has(key));
-      if (group.exactIds && this.holding) late.splice(Math.max(0, group.cap - this.keysOf(group.key).length));
+        .filter((key) => !known.has(key) && (!group.exactIds?.has(key) || room-- > 0));
       const last = placed[placed.length - 1];
       if (last?.group === group.key) last.keys.push(...late);
       else if (late.length > 0) {

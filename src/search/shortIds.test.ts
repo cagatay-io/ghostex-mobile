@@ -2,6 +2,7 @@ import { parseMobileSummary } from '../contract/mobileSummary';
 import { EMPTY_INBOX } from '../inbox/list';
 import { parseClosedSessionsPage, searchSessions } from '../sessions/sessionSearch';
 import { searchGroups, type SearchComputer, type SearchInput } from './groups';
+import { nameOf } from './match';
 import { chatId, closedChats } from './names';
 import { SearchOrder } from './order';
 import { rowOfSession } from './rows';
@@ -282,3 +283,44 @@ test('an accented word matches titles but never promotes a similar ID', () => {
     expect(keys(search([a], 'g4ḱ2p', true, kind))).toEqual(['open:A:G1aaa', 'open:A:G4k2p']);
   }
 });
+
+// Each letter is a computer. h matches only by ID, i also by name, x is the best name, p a saved prompt.
+// Each list is one answer. A minus turns IDs off; a dot means no chats.
+function expectOrder(steps: string, wanted: string) {
+  test(`only exact IDs may move: ${steps}`, () => {
+    const order = new SearchOrder();
+    const p = computer('p', []);
+    p.prompts = [{ promptId: '1', content: id, line: nameOf(id), project: nameOf('Docs'), at: 0 }];
+    let shown = '';
+    for (const step of steps.split(' ')) {
+      if (step === 'touch') order.touch();
+      else if (step === 'release') order.release();
+      else {
+        const on = !step.startsWith('-');
+        const chats = [...step.replace(/[-.]/g, '')].map((key) => {
+          const title = key === 'h' ? 'Notes' : key === 'x' ? id : 'Report G4k2p';
+          return computer(key, [chat(key === 'h' || key === 'i' ? id : 'G1aaa', title)]);
+        });
+        const groups = order.arrange(id, search([...chats, p], id, on, 'all'), on);
+        shown = groups.flatMap((group) => group.rows.map((row) => row.key.split(':')[1])).join('');
+      }
+    }
+    expect(shown).toEqual(wanted);
+  });
+}
+
+expectOrder('ha touch release hax', 'hapx');
+expectOrder('a touch release ax axh', 'hapx');
+expectOrder('abcd touch release abcdh', 'habcdp');
+expectOrder('abcd touch release abcdhi -abcdhi', 'iabcdp');
+expectOrder('abcd abcdh', 'habcp');
+expectOrder('. touch release h', 'ph');
+expectOrder('. touch release a ah', 'pha');
+expectOrder('a touch release . h', 'ph');
+expectOrder('a touch release ax x xh', 'phx');
+expectOrder('ia touch release iax -iax', 'iapx');
+expectOrder('ia iax -iax', 'iaxp');
+expectOrder('-ia touch release -iax iax', 'iapx');
+expectOrder('habcd touch habcdx', 'habcpx');
+expectOrder('abcd touch abcdh abcdhx', 'abcdpx');
+expectOrder('habcd touch hbcd', 'hbcpd');
