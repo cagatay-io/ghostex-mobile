@@ -3662,7 +3662,6 @@ export const RemoteScreenCopy = localized({
   setupStepRemoteOnDetail: 'Settings › Devices',
   setupStepScreenRecording: 'Screen & System Audio Recording (Screen Recording before macOS 15)',
   setupStepScreenRecordingDetail: 'System Settings › Privacy & Security',
-  setupStepAccessibility: 'Accessibility (Device Control and Data Access on macOS 27)',
   setupStepAccessibilityDetail: 'Needed to click and type',
   setupStepPortal: 'Screen sharing allowed',
   setupStepPortalDetail: 'Asked the first time',
