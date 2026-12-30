@@ -146,6 +146,8 @@ export type LevelReading =
       level: PermissionLevel;
       custom: boolean;
       noLevel: boolean;
+      /** This phone can turn folder trust on there: it has a token of its own (`presetPatch`). */
+      setsFolderTrust: boolean;
       /** Folder trust is off there and this phone can't turn it on: Ask for risky things says so. */
       folderTrustStaysOff: boolean;
     }
@@ -185,6 +187,7 @@ export async function readPermissionLevel(machine: MachineConnectionTarget): Pro
     level: computerLevel(settings),
     custom: !matchesPreset(settings, setsFolderTrust),
     noLevel: hasNoLevel(settings),
+    setsFolderTrust,
     folderTrustStaysOff: !setsFolderTrust && !folderTrustOn(settings),
   };
 }
@@ -197,12 +200,15 @@ export function raises(from: PermissionLevel, to: PermissionLevel): boolean {
 /**
  * Sets the computer's level. Skip permissions asks for Face ID or the fingerprint here first, through the
  * approver key's own prompt, as "Never stop for approvals" does (security/approvals.ts `setNeverStop`); the
- * caller has already shown the notice. Returns an error message, or null when saved.
+ * caller has already shown the notice. `setsFolderTrust` is the reading's answer the choices were drawn from: a phone
+ * that got its own token since then still leaves folder trust as its card said. Returns an error message, or null when
+ * saved.
  */
 export async function savePermissionLevel(
   machine: MachineConnectionTarget,
   level: PermissionLevel,
   reason: string,
+  setsFolderTrust: boolean,
   expectedServerId?: string,
 ): Promise<string | null> {
   if (level === 'skip-permissions') {
@@ -212,13 +218,14 @@ export async function savePermissionLevel(
   }
   const link = chatMachineLink(machine);
   await link.route();
+  const trusts = setsFolderTrust && (await hasDeviceToken(machine.id));
   const answer = await link.rpc(
     'dispatchRendererCommand',
     {
       action: 'updateSettingsPatch',
       payload: {
         ...(expectedServerId ? { expectedServerId } : {}),
-        patch: presetPatch(level, new Date().toISOString(), await hasDeviceToken(machine.id)),
+        patch: presetPatch(level, new Date().toISOString(), trusts),
         source: 'mobile:permissionLevel',
       },
     },

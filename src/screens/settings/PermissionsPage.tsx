@@ -87,6 +87,7 @@ function ComputerPermissions({ machine }: { machine: MachineRecord | null }) {
           machine,
           level,
           `${PermissionsCopy.notice.reason} (${computer})`,
+          values.setsFolderTrust,
           values.serverId,
         );
         if (refused !== null) setError({ level, message: refused });

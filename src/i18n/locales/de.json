@@ -302,7 +302,7 @@
  "Alphabetical": "Alphabetisch",
  "Already answered": "Bereits beantwortet",
  "Already being worked on": "Wird bereits bearbeitet",
- "Also asks before trusting a new folder. To change that, open the Ghostex app on {computer}: Settings › Agent Permissions.": "Fragt auch, bevor einem neuen Ordner vertraut wird. Ändern können Sie das in der Ghostex-App auf {computer}: Einstellungen › Agent-Berechtigungen.",
+ "Also asks before trusting a new folder. To change that, use the Ghostex app on {computer} or scan that computer's code with this phone.": "Fragt auch, bevor einem neuen Ordner vertraut wird. Ändern können Sie das in der Ghostex-App auf {computer} oder indem Sie den Code dieses Computers mit diesem Smartphone scannen.",
  "Also notify right away when a coordinator’s worker asks its built-in question tool, before the 1-minute handoff to your coordinator’s Inbox.": "Auch sofort benachrichtigen, wenn der Worker eines Koordinators über sein eingebautes Frage-Tool fragt, vor der Übergabe an die Inbox Ihres Koordinators nach 1 Minute.",
  "Also open the Ghostex app": "Auch die Ghostex-App öffnen",
  "Also use expiring Claude resets at a limit": "Auch ablaufende Claude-Zurücksetzungen bei einem Limit verwenden",

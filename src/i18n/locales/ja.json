@@ -302,7 +302,7 @@
  "Alphabetical": "アルファベット順",
  "Already answered": "回答済みです",
  "Already being worked on": "すでに作業中です",
- "Also asks before trusting a new folder. To change that, open the Ghostex app on {computer}: Settings › Agent Permissions.": "新しいフォルダを信頼する前にも確認します。変更するには、{computer} の Ghostex アプリで「設定 › エージェントの権限」を開いてください。",
+ "Also asks before trusting a new folder. To change that, use the Ghostex app on {computer} or scan that computer's code with this phone.": "新しいフォルダを信頼する前にも確認します。変更するには、{computer} の Ghostex アプリを使うか、そのコンピューターのコードをこのスマートフォンでスキャンしてください。",
  "Also notify right away when a coordinator’s worker asks its built-in question tool, before the 1-minute handoff to your coordinator’s Inbox.": "コーディネーターのワーカーが内蔵の質問ツールで質問したときも、1分後にコーディネーターの受信トレイへ渡される前に、すぐに通知します。",
  "Also open the Ghostex app": "Ghostex アプリも開く",
  "Also use expiring Claude resets at a limit": "上限時に期限切れ間近の Claude リセットも使う",

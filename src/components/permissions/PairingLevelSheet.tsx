@@ -77,6 +77,7 @@ export function PairingLevelSheet({
   const [checkedId, setCheckedId] = useState<string>();
   const computer = machine === null ? '' : label(machine, false, checkedId);
   const [level, setLevel] = useState<PermissionLevel>('ask-risky');
+  const [setsFolderTrust, setSetsFolderTrust] = useState(false);
   const [folderTrustStaysOff, setFolderTrustStaysOff] = useState(false);
   const [noticeOpen, setNoticeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -161,6 +162,7 @@ export function PairingLevelSheet({
       setCheckedId(reading.serverId);
       setNoticeOpen(false);
       setLevel('ask-risky');
+      setSetsFolderTrust(reading.setsFolderTrust);
       setFolderTrustStaysOff(reading.folderTrustStaysOff);
       setShown(machineId);
       onOpenChange(true);
@@ -192,6 +194,7 @@ export function PairingLevelSheet({
           machine,
           picked,
           `${PermissionsCopy.notice.reason} (${computer})`,
+          setsFolderTrust,
           checkedId,
         );
         if (refused !== null) {
@@ -211,7 +214,7 @@ export function PairingLevelSheet({
         setBusy(false);
       }
     },
-    [checkedId, computer, finish, machine, onError, onOpenChange, onSaved, shown],
+    [checkedId, computer, finish, machine, onError, onOpenChange, onSaved, setsFolderTrust, shown],
   );
 
   const proceed = () => {
