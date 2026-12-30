@@ -5199,5 +5199,12 @@
  "Enable leads for this project": "Włącz liderów w tym projekcie",
  "Normal": "Normalny",
  "Show this screen on my other devices": "Pokazuj ten ekran na moich innych urządzeniach",
- "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "Podsumowanie zwija każdą starszą odpowiedź do jednego wiersza. Normalny pokazuje wszystkie odpowiedzi. Szczegółowy pokazuje też całą pracę między odpowiedziami. Więcej akcji > Widok w czacie wybiera widok tego czatu."
+ "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "Podsumowanie zwija każdą starszą odpowiedź do jednego wiersza. Normalny pokazuje wszystkie odpowiedzi. Szczegółowy pokazuje też całą pracę między odpowiedziami. Więcej akcji > Widok w czacie wybiera widok tego czatu.",
+ "Another computer": "Inny komputer",
+ "Blocked or failed": "Zablokowane lub nieudane",
+ "Needs approval": "Wymaga zgody",
+ "{computer} finished": "{computer}: zakończono",
+ "{computer} has a question": "{computer} ma pytanie",
+ "{computer} is blocked or failed": "{computer}: zablokowane lub nieudane",
+ "{computer} needs your approval": "{computer} potrzebuje Twojej zgody"
 }

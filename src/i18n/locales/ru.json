@@ -5199,5 +5199,12 @@
  "Enable leads for this project": "Включить лидов для этого проекта",
  "Normal": "Обычный",
  "Show this screen on my other devices": "Показывать этот экран на других моих устройствах",
- "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "«Сводка» сворачивает каждый старый ответ в одну строку. «Обычный» показывает все ответы. «Подробный» показывает ещё и всю работу между ответами. «Ещё действия» > «Вид» в чате выбирает вид этого чата."
+ "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "«Сводка» сворачивает каждый старый ответ в одну строку. «Обычный» показывает все ответы. «Подробный» показывает ещё и всю работу между ответами. «Ещё действия» > «Вид» в чате выбирает вид этого чата.",
+ "Another computer": "Другой компьютер",
+ "Blocked or failed": "Заблокировано или ошибка",
+ "Needs approval": "Нужно подтверждение",
+ "{computer} finished": "{computer}: готово",
+ "{computer} has a question": "{computer}: есть вопрос",
+ "{computer} is blocked or failed": "{computer}: заблокировано или ошибка",
+ "{computer} needs your approval": "{computer}: нужно ваше подтверждение"
 }
