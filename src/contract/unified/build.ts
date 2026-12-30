@@ -15,7 +15,7 @@
  */
 
 import type { GhostexAttentionKind } from '../mobileSummary';
-import { ACTIVE_SPACE_LABEL, activeProjectEnds } from '../../spaces/activeProjects';
+import { ACTIVE_SPACE_LABEL, activeProjectEnds, ghostexAiRefs } from '../../spaces/activeProjects';
 import { isWorker } from '../coordinatorTree';
 import { mergedRepoIdentities, repoIdentity, type RepoIdentity } from './repo';
 import {
@@ -465,6 +465,11 @@ export function buildUnifiedList<S>(
   if (machines.some((machine) => machine.activeProjects === true && machine.spaces !== null)) {
     options.spaces.push({ key: ACTIVE_PROJECTS_FILTER_KEY, label: ACTIVE_SPACE_LABEL, detail: null });
   }
+  const askedRefs = ghostexAiRefs(
+    machines.flatMap((machine) =>
+      machine.sessions.map((session) => ({ isChief: session.isChief, threads: session.remoteThreads })),
+    ),
+  );
   for (const [machineIndex, machine] of machines.entries()) {
     const machineKey = machineKeyOf(machine);
     options.machines.push({ key: machineKey, label: machine.label, detail: null });
@@ -478,6 +483,7 @@ export function buildUnifiedList<S>(
         isListed: () => true,
         ruleOf: (session) => session,
         nowMs,
+        askedRefs,
       }).keys(),
     );
     for (const session of machine.sessions) if (session.isFocused === true) activeProjectIds.add(session.projectId);

@@ -1,6 +1,8 @@
 import { buildDrawerItems } from '../contract/grouping';
 import { mergeComputers } from '../contract/mergedComputers';
 import { normalizeMobileSummary } from '../contract/mobileSummary/parseSummary';
+import { EMPTY_UNIFIED_FILTER } from '../contract/unified/build';
+import { unifiedListOf } from '../contract/unified/fromSummary';
 import { activeProjectIds, filterSummaryForActiveProjects, isAgentsFolder } from './activeProjects';
 
 declare const test: (name: string, body: () => void) => void;
@@ -120,6 +122,65 @@ test('What the user or Ghostex AI started counts, in an agents’ folder only on
   expect(active(computer('S1', [['work', WORK]], [chat]), 'mine')).toEqual(['work']);
   expect(active(computer('S1', [['work', WORK]], [{ ...chat, lastUserMessageAt: ago(1) }]))).toEqual(['work']);
   expect(active(computer('S1', [['site', '/home/me/site']], [{ projectId: 'site', sessionId: 'T', kind: 'terminal' }]))).toEqual(['site']);
+});
+
+const HOME: [string, string, Row] = ['home', '/home/me/.config/ghostex/home', { isHome: true }];
+const chief = (extra: Row = {}): Row => ({ projectId: 'home', sessionId: 'ai', isChief: true, lastInteractionAt: ago(90), ...extra });
+
+/** The active projects of two computers in the Project list, and the chats the Unified list keeps for them. */
+function ofBoth(here: ReturnType<typeof computer>, there: ReturnType<typeof computer>) {
+  const computers = [
+    { machineId: 'here', summary: here },
+    { machineId: 'there', summary: there },
+  ];
+  const unified = unifiedListOf(
+    computers.map((entry) => ({ ...entry, label: entry.machineId, workspaceId: null })),
+    { workingSection: false, parking: false },
+    EMPTY_UNIFIED_FILTER,
+    NOW,
+  );
+  // A chat of Ghostex AI is a card of its own or a thread of that card.
+  const cards = [...unified.drafts, ...unified.pinned, ...unified.active].flatMap((row) => [row, ...(row.threads ?? [])]);
+  const rows = cards.filter((row) => row.projectActive === true);
+  return { projects: active(mergeComputers(computers).summary), chats: rows.map((row) => row.session.sessionId).sort() };
+}
+
+test('What a Ghostex AI started counts once it is done, the one of another computer or for another computer', () => {
+  const site: [string, string] = ['site', '/Users/me/site'];
+  const theirs = { ...thread('site', 'asked'), coordinatorProjectId: 'home', coordinatorSessionId: 'ai' };
+  const other = ofBoth(computer('S1', [HOME], [chief()]), computer('S2', [HOME, site], [chief(), theirs]));
+  expect(other.projects.includes('site')).toBe(true);
+  expect(other.chats.includes('asked')).toBe(true);
+  const names = { serverId: 'S2', projectId: 'site', sessionId: 'asked', globalRef: 'S2:site:asked', startedByCoordinator: true };
+  const asker = computer('S1', [HOME], [chief({ coordinatorRemoteThreads: [names] })]);
+  const started = (sessionId: string) => computer('S2', [site], [{ projectId: 'site', sessionId, startedByCoordinator: true }]);
+  const asked = ofBoth(asker, started('asked'));
+  expect(asked.projects.includes('site')).toBe(true);
+  expect(asked.chats.includes('asked')).toBe(true);
+  // The same chat, which no Ghostex AI names.
+  const unnamed = ofBoth(asker, started('other'));
+  expect(unnamed.projects.includes('site')).toBe(false);
+  expect(unnamed.chats.includes('other')).toBe(false);
+});
+
+test('Agents’ clone listed first does not make the user’s folder an agents’ folder', () => {
+  const origin = { gitRemoteOriginUrl: 'https://github.com/me/release.git' };
+  const terminal = (projectId: string, hours: number) => ({ projectId, sessionId: 'T', kind: 'terminal', lastInteractionAt: ago(hours) });
+  const used = (clone: number, folder: number) =>
+    ofBoth(
+      computer('S1', [['work', WORK, origin]], [terminal('work', clone)]),
+      computer('S2', [['mine', '/Users/me/release', origin]], [terminal('mine', folder)]),
+    ).projects;
+  // One entry, by the first copy's id.
+  expect(used(90, 1)).toEqual(['work']);
+  expect(used(1, 90)).toEqual([]);
+});
+
+test('An agent’s chat that asks the user keeps its project when no coordinator is listed', () => {
+  const site: [string, string][] = [['site', '/home/me/site']];
+  expect(active(computer('S1', site, [thread('site', 'T', { pendingQuestionCount: 1 })]))).toEqual(['site']);
+  expect(active(computer('S1', site, [thread('site', 'T', { awaitingApproval: true })]))).toEqual(['site']);
+  expect(active(computer('S1', site, [thread('site', 'T', { activity: 'attention' })]))).toEqual([]);
 });
 
 test('The agents’ folders', () => {

@@ -231,7 +231,7 @@ import { firstProjectIcons, followsFirstProject } from '../spaces/firstProjectIc
 import { OTHER_SIDEBAR_SPACE_ID } from '../spaces/otherSpace';
 import { spaceEditorTarget } from '../spaces/spaceEditorTarget';
 import { withOrder } from '../spaces/spaceOrder';
-import { ACTIVE_SPACE_ID, activeProjectsOn, filterSummaryForActiveProjects } from '../spaces/activeProjects';
+import { ACTIVE_SPACE_ID, activeProjectsOn, filterSummaryForActiveProjects, ghostexAiRefs } from '../spaces/activeProjects';
 import { removeActiveProjects } from '../spaces/removeActiveProjects';
 import { useSpacesStore } from '../spaces/store';
 import { useActiveProjectsClock } from '../spaces/useActiveProjectsClock';
@@ -707,12 +707,15 @@ export default function SessionsScreen({ navigation }: Props) {
     const crews = new Set(
       Object.values(spaceInventories).flatMap(({ summary }) => (summary == null ? [] : [...workingCrews(summary)])),
     );
+    const askedRefs = ghostexAiRefs(
+      everySession.map((session) => ({ isChief: session.isChief, threads: session.coordinatorRemoteThreads })),
+    );
     const sessions = Object.values(spaceInventories).flatMap((inventory) => {
       const summary = inventory.summary;
       if (summary == null) return [];
       const collections = collectionIdByProjectId(summary);
       const isAutopilotRow = isAutopilotRowOf(summary);
-      return filterSummaryForActiveProjects(summary, { nowMs: spaceCountsNowMs, focusedSessionId: null }, (projectId) =>
+      return filterSummaryForActiveProjects(summary, { nowMs: spaceCountsNowMs, focusedSessionId: null, askedRefs }, (projectId) =>
         collections.get(projectId),
       ).sessions.filter((session) => !isAutopilotRow(session));
     });
@@ -720,7 +723,7 @@ export default function SessionsScreen({ navigation }: Props) {
       ...counts,
       [ACTIVE_SPACE_ID]: countTileStatus(sessions, selectedSummary?.capabilities ?? NO_SUMMARY_CAPABILITIES, crews),
     };
-  }, [selectedSummary, listSummary, spaceItems, activeProjects, spaceInventories, spaceCountsNowMs]);
+  }, [selectedSummary, listSummary, spaceItems, activeProjects, spaceInventories, spaceCountsNowMs, everySession]);
   /** The star's long-press menu: Remove Active projects, which turns the computer's switch off. */
   const [activeProjectsMenuOpen, setActiveProjectsMenuOpen] = useState(false);
   /**

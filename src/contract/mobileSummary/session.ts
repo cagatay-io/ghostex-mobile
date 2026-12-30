@@ -46,6 +46,8 @@ export type GhostexSession = {
   /** projectName || groupTitle fallback chain. */
   projectName: string;
   projectPath: string;
+  /** The folder its own computer has the project in, set by the list of every computer (mergedComputers.ts). */
+  ownProjectPath?: string;
   /** Normalized (lowercase, `-` separators, alias map applied): activity || activityState || activityStatus. */
   activity: string;
   /** Normalized: status || lifecycleState. */

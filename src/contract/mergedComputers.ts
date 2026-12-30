@@ -222,6 +222,14 @@ export function mergeComputers(computers: readonly MergeComputer[]): MergedCompu
   // Whatever leads to it, a chat is listed once: its ref names its computer, project and chat (machines/sameServer.ts).
   const listed = new Set<string>();
   computers.forEach(({ machineId, summary }, machineIndex) => {
+    const byId = new Map(summary.projects.map((project) => [project.projectId, project]));
+    // The folder its own computer has the project in, a worktree's project's: the entry's is the first copy's.
+    const ownPath = (projectId: string): { ownProjectPath?: string } => {
+      const project = byId.get(projectId);
+      const parentId = project?.worktreeParentProjectId ?? '';
+      const path = (parentId === '' ? project : byId.get(parentId))?.path ?? '';
+      return path.length > 0 ? { ownProjectPath: path } : {};
+    };
     for (const session of summary.sessions) {
       if (session.globalRef.length > 0) {
         if (listed.has(session.globalRef)) continue;
@@ -232,6 +240,7 @@ export function mergeComputers(computers: readonly MergeComputer[]): MergedCompu
           ? session
           : {
               ...session,
+              ...ownPath(session.projectId),
               projectId: rename(machineIndex, session.projectId),
               leadProjectId:
                 session.leadProjectId.length > 0 ? rename(machineIndex, session.leadProjectId) : session.leadProjectId,
