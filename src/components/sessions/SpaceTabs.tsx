@@ -50,7 +50,7 @@ import { ACTIVE_SPACE_COLOR, ACTIVE_SPACE_ICON, ACTIVE_SPACE_ID } from '../../sp
 import { OTHER_SIDEBAR_SPACE_ICON, OTHER_SIDEBAR_SPACE_ID, OTHER_SIDEBAR_SPACE_LABEL } from '../../spaces/otherSpace';
 import { tileStatusLines, type TileStatusCounts } from '../../contract/grouping';
 import { SessionCopy } from '../../copy';
-import type { SpaceRowItem } from '../../spaces/spaceFilter';
+import { HOME_ROW_ITEM, type SpaceRowItem } from '../../spaces/spaceFilter';
 import { GhostexStrokeWidth } from '../../theme/palette';
 import {
   inkStyleSheets,
@@ -119,13 +119,13 @@ function SpaceColorTile({ size, color }: { size: number; color: string }): React
 }
 
 /**
- * The row's tiles in order: the star (while on), the workspace's own Spaces, Other, then the Spaces
+ * The row's tiles in order: the star (while on), Home, the workspace's own Spaces, Other, then the Spaces
  * of the other workspaces it shows. A swipe on the list steps through it (SpaceSwipe.tsx).
  */
 export function spaceRowOrder(spaces: readonly SpaceRowItem[], activeProjects: boolean): SpaceRowItem[] {
   const own = spaces.filter((space) => space.joinedWorkspaceName === undefined);
   const joined = spaces.filter((space) => space.joinedWorkspaceName !== undefined);
-  return [...(activeProjects ? [ACTIVE_ROW_ITEM] : []), ...own, OTHER_ROW_ITEM, ...joined];
+  return [...(activeProjects ? [ACTIVE_ROW_ITEM] : []), HOME_ROW_ITEM, ...own, OTHER_ROW_ITEM, ...joined];
 }
 
 export default function SpaceTabs({

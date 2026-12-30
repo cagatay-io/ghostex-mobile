@@ -171,6 +171,17 @@ export function gbotMainSession(summary: GhostexMobileSummary, botId: string): G
   return mainChat(visibleSessions(summary.sessions).filter((session) => session.projectId === project.projectId));
 }
 
+/** The row of the GBot whose folder is `projectId`, for its menu from a heading in the Project list. */
+export function gbotRowOfProject(machineId: string, summary: GhostexMobileSummary, projectId: string): GbotRowModel | null {
+  const nothing: ReadonlySet<string> = new Set();
+  const space = gbotsSpace({
+    machineId,
+    summary,
+    fold: { expandedProjectKeys: nothing, collapsedSessionKindKeys: nothing },
+  });
+  return space?.bots.find((row) => row.projectId === projectId) ?? null;
+}
+
 function previewOf(bot: GhostexGbotsBot, main: GhostexSession | null, own: readonly GhostexSession[]): GbotPreview {
   const fromMain = main?.gbotsChat?.lastMessage;
   if (fromMain !== undefined)

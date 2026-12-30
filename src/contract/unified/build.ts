@@ -161,6 +161,8 @@ export type UnifiedProjectInput = {
   isHome?: boolean;
   isHelpHome?: boolean;
   isNoProject?: boolean;
+  /** A GBot's folder: its chats are in the list, and no picker offers it for a session of the user's. */
+  isGbot?: boolean;
 };
 
 export type UnifiedSpaceInput = {

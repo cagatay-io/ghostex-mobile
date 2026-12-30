@@ -14,7 +14,7 @@ import {
 } from '../mobileSummary';
 import { CHATS_LABEL } from '../chief';
 import { needsUserOnly } from '../coordinatorTree';
-import { withoutGbots } from '../gbotsFilter';
+import { withListedGbots } from '../gbotsFilter';
 import { effectiveSessionTag } from '../sessionTags';
 import { waitingSinceMs } from '../../spaces/activeProjects';
 import { collectionIdByProjectId, orderedSpaces } from '../../spaces/spaceFilter';
@@ -182,8 +182,7 @@ export function unifiedMachineInput(computer: UnifiedComputer, alone: boolean): 
 const machineInputs = new WeakMap<GhostexMobileSummary, Map<string, UnifiedMachineInput<GhostexSession>>>();
 
 function readMachine(computer: UnifiedComputer, alone: boolean): UnifiedMachineInput<GhostexSession> {
-  // No GBot's folder or chat: the Unified list and every project picker list only the user's projects (contract/gbotsFilter.ts).
-  const summary = withoutGbots(
+  const summary = withListedGbots(
     computer.workspaceId === null
       ? computer.summary
       : filterSummaryForWorkspace(computer.summary, computer.workspaceId),
@@ -214,6 +213,7 @@ function readMachine(computer: UnifiedComputer, alone: boolean): UnifiedMachineI
         projectId: project.projectId,
         title: project.name ?? '',
         ...(project.isNoProject === true ? { listLabel: CHATS_LABEL } : {}),
+        ...(project.gbotsBot === undefined ? {} : { listLabel: project.gbotsBot.name, isGbot: true }),
         path: project.path ?? '',
         gitRemoteOriginUrl: project.gitRemoteOriginUrl ?? null,
         gitWorkTree: project.gitWorkTree,

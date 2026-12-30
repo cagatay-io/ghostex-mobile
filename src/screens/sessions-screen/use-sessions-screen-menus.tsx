@@ -8,6 +8,7 @@
  */
 
 import { muteProject } from '../../inbox/store';
+import { placeName } from '../../spaces/homeSpace';
 import { muteSpace } from '../../spaces/spacesClient';
 import { staysUnderCoordinator } from '../../contract/coordinatorTree';
 import { filteredNewSessionTarget, unifiedNewSessionTarget, type ActiveProject } from '../../contract/unified/choices';
@@ -108,6 +109,7 @@ import {
 } from '../../actions/quickActions';
 import { recentProjectsWithoutGbots } from '../../contract/gbotsFilter';
 import { GbotGhost } from '../../components/sessions/GbotFace';
+import { gbotsOnIn } from '../../contract/gbots';
 import { noProjectIdIn } from '../../contract/chief';
 import { projectHeaderOf, type ProjectHeaderItem } from '../../contract/grouping';
 import {
@@ -373,7 +375,13 @@ export type SessionsScreenMenusDeps = {
   /** What a row's work chips do; Clean Up Worktree and Keep Worktree run its `answerCleanup`, as the row's sheet does. */
   workChipActions: (target: MachineRecord | null, session: GhostexSession) => WorkChipActions | undefined;
   /** The GBots list (contract/gbots.ts): offered while the drawn computer has GBots on, and whether it shows now. */
-  gbotsSpace: { available: boolean; shown: boolean; show: (shown: boolean) => void };
+  gbotsSpace: {
+    available: boolean;
+    shown: boolean;
+    show: (shown: boolean) => void;
+    /** The New GBot sheet of a computer. */
+    add: (machineId: string) => void;
+  };
 };
 
 export function useSessionsScreenMenus({
@@ -1199,7 +1207,11 @@ export function useSessionsScreenMenus({
       if (index < 0 || destination < 0 || destination >= next.length) return next;
       const [projectId] = next.splice(index, 1);
       next.splice(destination, 0, projectId);
-      return next;
+      // A GBot the user placed is in the saved order under a name of its own (spaces/homeSpace.ts).
+      const summary = summaryFor(ctx.machine.id);
+      const saved = summary?.workspaceGroups?.projectOrder ?? [];
+      const names = new Map(summary?.projects.map((project) => [project.projectId, placeName(project)]));
+      return next.map((id) => (saved.includes(names.get(id) ?? id) ? (names.get(id) ?? id) : id));
     };
     return { canMoveUp: canMove && index > 0, canMoveDown: canMove && index < projectIds.length - 1, moved };
   };
@@ -1927,7 +1939,7 @@ export function useSessionsScreenMenus({
       items.push({
         kind: 'item',
         key: 'gbots-list',
-        label: 'GBots',
+        label: 'All GBots',
         icon: <GbotGhost color={menuIconColor} size={14} features={false} />,
         onPress: () => {
           setOverlay(NONE);
@@ -2557,6 +2569,17 @@ export function useSessionsScreenMenus({
         icon: <TerminalGlyph size={14} color={appearance.mutedGlyph} />,
         onPress: () => closeAgentMenuThen(() => createProjectTerminal(ctx)),
       },
+      ...(gbotsOnIn(summaryFor(ctx.machine.id))
+        ? [
+            {
+              kind: 'item' as const,
+              key: 'new-gbot',
+              label: 'New GBot',
+              icon: <GbotGhost color={appearance.mutedGlyph} size={14} features={false} />,
+              onPress: () => closeAgentMenuThen(() => gbotsSpace.add(ctx.machine.id)),
+            },
+          ]
+        : []),
     ];
   };
 
