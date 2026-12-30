@@ -27,7 +27,9 @@ export function hasBusyThreads(session: GhostexSession, all: readonly GhostexSes
     if (!opener.isCoordinator && !opener.isLead) continue;
     for (const thread of all) {
       const isThread =
-        thread.coordinatorProjectId === opener.projectId && thread.coordinatorSessionId === opener.sessionId;
+        thread.coordinatorStandsIn !== true &&
+        thread.coordinatorProjectId === opener.projectId &&
+        thread.coordinatorSessionId === opener.sessionId;
       const isSubworker =
         thread.isSubworker === true &&
         thread.leadProjectId === opener.projectId &&

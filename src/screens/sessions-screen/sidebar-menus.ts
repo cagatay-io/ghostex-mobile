@@ -590,7 +590,9 @@ export function sessionMenuInputFromSummary(
     threads: session.isCoordinator
       ? (summary?.sessions ?? []).filter(
           (thread) =>
-            thread.coordinatorProjectId === session.projectId && thread.coordinatorSessionId === session.sessionId,
+            thread.coordinatorStandsIn !== true &&
+            thread.coordinatorProjectId === session.projectId &&
+            thread.coordinatorSessionId === session.sessionId,
         )
       : [],
     project: summary?.projects.find((project) => project.projectId === session.projectId) ?? null,
