@@ -119,11 +119,7 @@ function isRunningForCloudSleep(session: GhostexSession): boolean {
  * any open subworker of a closing worker up to its surviving open coordinator so nested rows never
  * flash into the top-level list.
  */
-function applySessionClose(
-  summary: GhostexMobileSummary,
-  sessionId: string,
-  projectId?: string,
-): GhostexMobileSummary {
+function applySessionClose(summary: GhostexMobileSummary, sessionId: string, projectId?: string): GhostexMobileSummary {
   const target = summary.sessions.find(
     (session) => session.sessionId === sessionId && (projectId === undefined || session.projectId === projectId),
   );
@@ -141,12 +137,12 @@ function applySessionClose(
   const canCascadeHide = (session: GhostexSession): boolean =>
     session.status !== 'stopped' && !(claudeCloudCloseSleeps(session.claudeCloud) && isRunningForCloudSleep(session));
 
-  if (target.coordinatorRole === 'coordinator') {
+  if (target.isCoordinator) {
     const closingTree: GhostexSession[] = [target];
     const treeKeys = new Set<string>([targetKey]);
     for (let index = 0; index < closingTree.length; index++) {
       const parent = closingTree[index]!;
-      if (parent.coordinatorRole !== 'coordinator') continue;
+      if (!parent.isCoordinator) continue;
       for (const candidate of summary.sessions) {
         if (
           candidate.coordinatorStandsIn === true || // gxserver leaves another coordinator's worker open

@@ -42,11 +42,17 @@ const names = (summary: GhostexMobileSummary) => [
 
 test('a new project name shows on the tap, stays over an older list and is gone when refused', () => {
   const rename = pending({ kind: 'projectRename', projectId: 'P1', name: 'Website' }, 'inFlight');
-  const shown = [['Website', 'Shop'], ['Website', 'Shop']];
+  const shown = [
+    ['Website', 'Shop'],
+    ['Website', 'Shop'],
+  ];
   expect(names(applyOptimisticMutations(list(), [rename]))).toEqual(shown);
   expect(names(reconcileOptimisticMutations(list(), [rename], 5).summary)).toEqual(shown);
   // Refused: the change is dropped, and the computer's own name is back.
-  expect(names(applyOptimisticMutations(list(), []))).toEqual([['Site', 'Shop'], ['Site', 'Shop']]);
+  expect(names(applyOptimisticMutations(list(), []))).toEqual([
+    ['Site', 'Shop'],
+    ['Site', 'Shop'],
+  ]);
   // Saved: the computer says it itself.
   const saved = pending(rename.change, 'committed');
   expect(reconcileOptimisticMutations(list({ name: 'Website' }), [saved], 1).pending).toEqual([]);
@@ -55,7 +61,10 @@ test('a new project name shows on the tap, stays over an older list and is gone 
 test('a closed project leaves with its chats and both are back when refused', () => {
   const hide = pending({ kind: 'projectHide', projectId: 'P1' }, 'inFlight');
   expect(names(applyOptimisticMutations(list(), [hide]))).toEqual([['Shop'], ['Shop']]);
-  expect(names(applyOptimisticMutations(list(), []))).toEqual([['Site', 'Shop'], ['Site', 'Shop']]);
+  expect(names(applyOptimisticMutations(list(), []))).toEqual([
+    ['Site', 'Shop'],
+    ['Site', 'Shop'],
+  ]);
 });
 
 test('a chat being moved is listed in its new project and stays the chat it was until it is there', () => {
@@ -93,11 +102,10 @@ test('closing a coordinator hides its threads, nested sub-coordinator, and subwo
   const summary = {
     projects: [{ projectId: 'P1', name: 'Site' }],
     sessions: [
-      { sessionId: 'coord', projectId: 'P1', coordinatorRole: 'coordinator', status: 'running', isSleeping: false },
+      { sessionId: 'coord', projectId: 'P1', isCoordinator: true, status: 'running', isSleeping: false },
       {
         sessionId: 'worker-1',
         projectId: 'P1',
-        coordinatorRole: 'thread',
         coordinatorProjectId: 'P1',
         coordinatorSessionId: 'coord',
         coordinatorThreadState: 'working',
@@ -117,7 +125,7 @@ test('closing a coordinator hides its threads, nested sub-coordinator, and subwo
       {
         sessionId: 'subcoord',
         projectId: 'P1',
-        coordinatorRole: 'coordinator',
+        isCoordinator: true,
         coordinatorProjectId: 'P1',
         coordinatorSessionId: 'coord',
         status: 'running',
@@ -126,7 +134,6 @@ test('closing a coordinator hides its threads, nested sub-coordinator, and subwo
       {
         sessionId: 'grandchild',
         projectId: 'P1',
-        coordinatorRole: 'thread',
         coordinatorProjectId: 'P1',
         coordinatorSessionId: 'subcoord',
         status: 'running',
@@ -135,7 +142,6 @@ test('closing a coordinator hides its threads, nested sub-coordinator, and subwo
       {
         sessionId: 'cloud-worker',
         projectId: 'P1',
-        coordinatorRole: 'thread',
         coordinatorProjectId: 'P1',
         coordinatorSessionId: 'coord',
         claudeCloud: { state: 'running', url: '', branch: '', statusText: '', accountName: '', limitNotice: '' },
@@ -159,11 +165,10 @@ test('closing a worker under an open coordinator reparents its subworker to the 
   const summary = {
     projects: [{ projectId: 'P1', name: 'Site' }],
     sessions: [
-      { sessionId: 'coord', projectId: 'P1', coordinatorRole: 'coordinator', status: 'running', isSleeping: false },
+      { sessionId: 'coord', projectId: 'P1', isCoordinator: true, status: 'running', isSleeping: false },
       {
         sessionId: 'worker-1',
         projectId: 'P1',
-        coordinatorRole: 'thread',
         coordinatorProjectId: 'P1',
         coordinatorSessionId: 'coord',
         status: 'running',
@@ -197,11 +202,7 @@ test('orderSessionIdsChildrenFirst orders lead workers before their lead', () =>
     ],
   } as unknown as GhostexMobileSummary;
 
-  expect(orderSessionIdsChildrenFirst(summary, ['lead', 'sublead', 'worker'])).toEqual([
-    'worker',
-    'sublead',
-    'lead',
-  ]);
+  expect(orderSessionIdsChildrenFirst(summary, ['lead', 'sublead', 'worker'])).toEqual(['worker', 'sublead', 'lead']);
 });
 
 test('closing a coordinator leaves the workers it only stands in for, and they close like ones that stand alone', () => {
@@ -212,11 +213,11 @@ test('closing a coordinator leaves the workers it only stands in for, and they c
     isSleeping: false,
     ...extra,
   });
-  const under = { coordinatorRole: 'thread', coordinatorProjectId: 'P1', coordinatorSessionId: 'coord' };
+  const under = { coordinatorProjectId: 'P1', coordinatorSessionId: 'coord' };
   const summary = {
     projects: [{ projectId: 'P1', name: 'Site' }],
     sessions: [
-      row('coord', { coordinatorRole: 'coordinator' }),
+      row('coord', { isCoordinator: true }),
       row('own', under),
       row('left', { ...under, coordinatorStandsIn: true }),
       row('subworker', {
