@@ -15,8 +15,11 @@ import { tailscaleOnPhone } from '../../machines/easyConnectRoute';
 import { usePermissionLabels } from '../../components/permissions/usePermissionLabels';
 import { useSettingsStore } from '../../settings/store';
 import { themeColourSettings, useAppearance, useAppearanceIsLight } from '../../theme/useAppearance';
+import { rememberCheckRows, rowsToCome } from './checkRows';
 import { Caption, useSettingsStyles } from './SettingsControls';
 import { Masked } from '../../broadcast/Masked';
+import { t } from '../../i18n';
+import { fill } from '../../i18n/fill';
 
 // Settings follows the app’s light/dark choice even if chat has a separate override.
 // Resolve the chat box role for that surface so its text and background stay paired.
@@ -224,6 +227,41 @@ function ListRow({
         color={a.mutedGlyph}
       />
     </Pressable>
+  );
+}
+
+/** What a bar is filled with, so it is as high as a line of text at any text size. */
+const NO_WORDS = '\u00a0';
+
+/** A row of the list before the check says what is in it: as high as the row to come, and nothing to press. */
+function RowToCome({ first, title, secondLine }: { first: boolean; title?: string; secondLine: boolean }) {
+  const a = useAppearance(),
+    styles = useSettingsStyles();
+  const bar = {
+    alignSelf: 'flex-start',
+    borderRadius: 5,
+    overflow: 'hidden',
+    color: 'transparent',
+    backgroundColor: a.neutralFill,
+  } as const;
+  return (
+    <View
+      accessible={title !== undefined}
+      accessibilityElementsHidden={title === undefined}
+      importantForAccessibility={title === undefined ? 'no-hide-descendants' : 'yes'}
+      style={{
+        minHeight: 48,
+        paddingHorizontal: 14,
+        paddingVertical: 10,
+        justifyContent: 'center',
+        gap: 2,
+        borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
+        borderColor: a.border,
+      }}
+    >
+      <Text style={[styles.linkTitle, title === undefined && bar]}>{title ?? NO_WORDS.repeat(28)}</Text>
+      {secondLine ? <Text style={[styles.linkDescription, bar]}>{NO_WORDS.repeat(52)}</Text> : null}
+    </View>
   );
 }
 
@@ -731,6 +769,9 @@ function directionStatus(row: Device | undefined, known: boolean) {
   if (row.state === 'waiting') return 'Waiting for approval';
   return 'Saved · not checked yet';
 }
+/** A row under the map, and whether it has a second line. */
+type CheckRow = { key: string; secondLine?: boolean; render: (first: boolean) => ReactNode };
+
 /**
  * The last check's answers while the app runs, so Devices opens with them and nothing on it moves when the new ones
  * come. Only for drawing: Devices checks again when it opens, and a press waits for that.
@@ -808,7 +849,13 @@ export function DeviceChecks({
   const trouble = failing.length > 0;
   const checkRef = useRef<(() => Promise<void>) | null>(null);
   const autoRun = useRef('');
-  const lastRows = useRef<{ key: string; render: (first: boolean) => ReactNode }[]>([]);
+  const lastRows = useRef<CheckRow[]>([]);
+  // The rows this opening keeps free while the first answers are on their way.
+  const [toCome] = useState(() => rowsToCome(computers.length));
+  const ended = useRef<boolean[] | null>(null);
+  useEffect(() => {
+    if (ended.current !== null) rememberCheckRows(ended.current);
+  });
   useEffect(() => {
     if (!computers.length || autoRun.current === identities) return;
     autoRun.current = identities;
@@ -1012,7 +1059,7 @@ export function DeviceChecks({
   // CDXC:RemoteMachines 2026-12-13 DECISION: the user found Remote "very ugly and disorganized" and asked for a cleanup on desktop and phone. The connection key sits beside Check all, and the pairs, missing connections, details and display options are rows of one list under the graph instead of separate bordered buttons and notes.
   const ready = reports.size > 0 && !stale && !busy && !linking;
   const both = pairs.filter((p) => p.state === 'Both ways').length;
-  const rows: { key: string; render: (first: boolean) => ReactNode }[] = [];
+  const rows: CheckRow[] = [];
   if (ready && !active) {
     for (const p of pairs.filter((p) =>
       review
@@ -1031,7 +1078,7 @@ export function DeviceChecks({
         render: (first) => (
           <ListRow
             first={first}
-            title={all ? 'Hide two-way pairs' : 'Both ways · ' + both}
+            title={all ? t('Hide two-way pairs') : t('Both ways') + ' · ' + both}
             expanded={all}
             onPress={() => setAll(!all)}
           />
@@ -1040,10 +1087,11 @@ export function DeviceChecks({
     if (review || missing.length)
       rows.push({
         key: 'review',
+        secondLine: !review,
         render: (first) => (
           <ListRow
             first={first}
-            title={review ? 'Back to all connections' : 'Connect missing directions'}
+            title={review ? t('Back to all connections') : t('Connect missing directions')}
             description={
               !review
                 ? (missing.length === 1 ? '1 pair can' : missing.length + ' pairs can') + ' be connected both ways.'
@@ -1058,21 +1106,33 @@ export function DeviceChecks({
         ),
       });
   }
-  // A check takes its time: until it is done the rows stay as they were, and the first one has its room.
+  // A check takes its time: until it is done the rows stay as they were, or have their room on a first opening.
   if (busy && !linking && !active && !review) rows.push(...lastRows.current);
-  if (!rows.length && computers.length > 1 && (busy || !reports.size))
-    rows.push({
-      key: 'checking',
-      render: (first) => <ListRow first={first} title="Checking…" onPress={() => {}} />,
-    });
+  if (!rows.length && !reports.size)
+    toCome.forEach((secondLine, i) =>
+      rows.push({
+        key: `to-come-${i}`,
+        render: (first) => (
+          <RowToCome first={first} title={i === 0 ? t('Checking…') : undefined} secondLine={secondLine} />
+        ),
+      }),
+    );
   if (ready && !active && !review) lastRows.current = [...rows];
   if (reports.size && trouble)
     rows.push({
       key: 'details',
+      secondLine: true,
       render: (first) => (
-        <ListRow first={first} title="Connection details" expanded={details} onPress={() => setDetails(!details)} />
+        <ListRow
+          first={first}
+          title={t('Connection details')}
+          description={stale ? t('Needs refresh') : fill("Can't reach {computer}", { computer: failing.join(', ') })}
+          expanded={details}
+          onPress={() => setDetails(!details)}
+        />
       ),
     });
+  ended.current = ready && !active && !review && !all ? rows.map((row) => row.secondLine === true) : null;
   return (
     <View style={{ marginHorizontal: -12, paddingHorizontal: 12, paddingBottom: 12, gap: 8 }}>
       <Network
@@ -1102,10 +1162,6 @@ export function DeviceChecks({
         recheck={trouble ? () => void check() : undefined}
       />
       <View style={{ gap: 9, marginTop: 8 }}>
-        {trouble && !stale ? (
-          <Caption>Can’t reach {failing.join(', ')}. Open Connection details below to troubleshoot.</Caption>
-        ) : null}
-        {stale && trouble ? <Caption>Connection status needs a refresh.</Caption> : null}
         {progress ? (
           <Text accessibilityLiveRegion="polite" style={styles.linkDescription}>
             <Masked text={progress} />
@@ -1113,16 +1169,6 @@ export function DeviceChecks({
         ) : null}
         {ready ? (
           <>
-            {computers
-              .filter(
-                (e) =>
-                  trouble && (!reports.get(e.machine.id)?.complete || !!reports.get(e.machine.id)?.warnings?.length),
-              )
-              .map((e) => (
-                <Caption key={e.machine.id}>
-                  {e.name} · No complete report. Reconnect or update Ghostex there and retry.
-                </Caption>
-              ))}
             {active ? (
               <View
                 style={{
@@ -1208,6 +1254,15 @@ export function DeviceChecks({
             <View key={row.key}>{row.render(i === 0)}</View>
           ))}
         </View>
+        {details && trouble && ready
+          ? computers
+              .filter((e) => !reports.get(e.machine.id)?.complete || !!reports.get(e.machine.id)?.warnings?.length)
+              .map((e) => (
+                <Caption key={e.machine.id}>
+                  {e.name} · No complete report. Reconnect or update Ghostex there and retry.
+                </Caption>
+              ))
+          : null}
         {details && trouble && phone ? (
           <Caption>
             This phone · Tailscale <Masked text={phone} />

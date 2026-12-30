@@ -4988,6 +4988,7 @@
  "Let a worker open a subworker: coordinator, then worker, then subworker.": "ワーカーにサブワーカーを開かせる。コーディネーター、ワーカー、サブワーカーの順です。",
  "Split the screen and see two chats at once.": "画面を分割して2つのチャットを同時に見る。",
  "Turn on Spaces and make one, to keep your projects apart.": "スペースをオンにして1つ作り、プロジェクトを分ける。",
+ "Turned off on this phone": "このスマートフォンでは無効",
  "Swipe sideways in the sidebar to go to the next Space. With a mouse, drag its empty part.": "サイドバーを横にスワイプして次のスペースへ移る。マウスなら空いている部分をドラッグします。",
  "Find an old chat with Search by something that was said in it.": "話した内容から、検索で昔のチャットを見つける。",
  "Ask something in a side chat with /btw while the agent keeps working.": "エージェントが作業を続けている間に、/btw でサイドチャットに質問する。",
