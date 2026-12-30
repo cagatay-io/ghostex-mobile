@@ -2144,7 +2144,15 @@ export const AccountsCopy = localized({
   addAnAccount: 'Add account',
   /** The Add account sheet's title while nothing is saved yet. */
   chooseAgentTitle: 'Choose your agent',
-  provider: { claude: 'Claude', codex: 'Codex' },
+  provider: { claude: 'Claude', codex: 'Codex', grok: 'Grok' },
+  /** What a Grok chat does at its limit, shown only where the computer offers a choice. */
+  grokAtLimitTitle: 'When a Grok chat reaches its limit',
+  grokAtLimit: { wait: 'Wait for the reset', ask: 'Ask me each time' },
+  /** What removing an account leaves on the computer. */
+  removeKeeps: (computer: string, provider: string) =>
+    provider === 'grok'
+      ? `The sign-in and shared history stay on ${computer}.`
+      : `The Swap login and shared history stay on ${computer}.`,
   usageOnlyHeading: 'One account per computer',
   /** Every account that waits for a sign-in, above the lists. */
   needsYou: 'Needs you',

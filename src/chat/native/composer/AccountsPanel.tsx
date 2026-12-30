@@ -27,6 +27,9 @@ import { Glyph } from './icons';
 import { arr, isTrue, num, obj, str, type JsonRecord } from './json';
 import { themedStyles, useTranscriptTheme, type TranscriptTheme } from '../transcript/theme';
 
+/** The providers whose logo has another name: Cursor's is keyed by its CLI, Grok's by Grok Build. */
+const PROVIDER_ICONS: Readonly<Record<string, string>> = { cursor: 'cursor-cli', grok: 'grok-build' };
+
 type Run = (command: JsonRecord, keepOpen: boolean) => void;
 
 function policyCommand(policy: unknown): JsonRecord {
@@ -361,8 +364,7 @@ function NameLine({
   const styles = useStyles();
   const P = useTranscriptTheme();
   const provider = str(account, 'provider') || 'claude';
-  // Cursor's agent logo is keyed by its CLI.
-  const Icon = account !== null ? AGENT_ICONS[provider === 'cursor' ? 'cursor-cli' : provider] : undefined;
+  const Icon = account !== null ? AGENT_ICONS[PROVIDER_ICONS[provider] ?? provider] : undefined;
   return (
     <View style={styles.nameLine}>
       {Icon !== undefined ? <Icon size={16} color={P.foreground} /> : null}

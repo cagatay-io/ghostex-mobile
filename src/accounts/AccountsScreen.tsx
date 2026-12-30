@@ -1,5 +1,5 @@
 /**
- * Accounts: one computer's saved Claude and Codex accounts, picked at the top, with their usage and their sign-ins.
+ * Accounts: one computer's saved Claude, Codex and Grok accounts, picked at the top, with their usage and their sign-ins.
  * Reconnect and Add account start a sign-in on that computer (src/accounts/client.ts); this screen shows its page
  * link (opened in the phone's browser once it appears), the code box Claude asks for, Codex's one-time code, and how
  * it ends. A computer that can't be reached says so plainly and offers nothing that would need it.
@@ -39,6 +39,7 @@ import { usageProviderIconColor, usageProviderIconId, usageProviderLabel } from 
 
 import {
   ACCOUNT_PROVIDERS,
+  addableProviders,
   changeAccount,
   type Preference,
   acknowledgeSignIn,
@@ -46,6 +47,7 @@ import {
   cancelAntigravitySignIn,
   cancelSignIn,
   isManagedProvider,
+  setGrokAtLimit,
   readAntigravitySignIn,
   readManagedAccounts,
   readSignIns,
@@ -55,6 +57,8 @@ import {
   startAntigravitySignIn,
   startSignIn,
   type AccountProvider,
+  type GrokAtLimit,
+  type GrokLimit,
   type AccountsAnswer,
   type AntigravitySignIn,
   type ManagedAccount,
@@ -79,6 +83,8 @@ export type AccountsReading =
       accounts: readonly ManagedAccount[];
       /** What the computer's Add account offers of the usage-only kinds, null from an older computer (AddAccountFoot). */
       usageProvidersOffered?: readonly string[] | null;
+      /** Grok's choice at a limit, null from a computer that keeps no Grok accounts. */
+      grokLimit?: GrokLimit | null;
     };
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Accounts'>;
@@ -140,6 +146,7 @@ export default function AccountsScreen({ navigation, route }: Props) {
             kind: 'accounts',
             accounts: answer.value.accounts,
             usageProvidersOffered: answer.value.usageProvidersOffered,
+            grokLimit: answer.value.grokLimit,
           });
         } else setReading(answer.unreachable ? { kind: 'unreachable' } : { kind: 'failed', message: answer.message });
       });
@@ -494,6 +501,15 @@ export default function AccountsScreen({ navigation, route }: Props) {
           if (mine === connection.current) await read(false);
           return null;
         }}
+        onGrokAtLimit={async (choice) => {
+          const machine = machineTargetFor(machineId);
+          if (!machine) return AccountsCopy.unreachableTitle(computer);
+          const mine = connection.current;
+          const result = await setGrokAtLimit(machine, choice);
+          if (!result.ok) return result.message;
+          if (mine === connection.current) await read(false);
+          return null;
+        }}
         computer={computer}
         platform={platform}
         canPick={machines.length > 1}
@@ -608,6 +624,7 @@ export function AccountsBody({
   opening = false,
   agentReads,
   onPreference,
+  onGrokAtLimit,
   longToken,
   signInsDenied = false,
   antigravity = null,
@@ -632,6 +649,8 @@ export function AccountsBody({
   onDone: () => void;
   onOpenCliProxy?: () => void;
   onPreference?: (account: ManagedAccount, choice: Preference) => Promise<string | null>;
+  /** Saves what a Grok chat does at its limit; says why when it didn't go through. */
+  onGrokAtLimit?: (choice: GrokAtLimit) => Promise<string | null>;
   /** A Claude account's Long-lasting token section. */
   longToken?: (account: ManagedAccount) => ReactNode;
   opening?: boolean;
@@ -691,17 +710,23 @@ export function AccountsBody({
   );
   const pendingChange = useRef(false);
   const change = async (choice: Preference, account = selected) => {
-    if (!onPreference || !account || pendingChange.current) return;
-    pendingChange.current = true;
-    setSaving(true);
-    setIssue(null);
-    try {
+    if (!onPreference || !account) return;
+    await save(async () => {
       const reason = await onPreference(account, choice);
-      setIssue(reason);
       if (!reason && choice === 'remove') {
         setRemove(false);
         setManagedId(null);
       }
+      return reason;
+    });
+  };
+  const save = async (run: () => Promise<string | null>) => {
+    if (pendingChange.current) return;
+    pendingChange.current = true;
+    setSaving(true);
+    setIssue(null);
+    try {
+      setIssue(await run());
     } catch {
       setIssue('Couldn’t save changes. Check the connection and try again.');
     } finally {
@@ -894,9 +919,9 @@ export function AccountsBody({
                         Remove {selectedName} from {canPick ? computer : 'Ghostex'}?
                       </Text>
                       <Text style={styles.paragraph}>
-                        {selected.usageOnly
+                        {selected.usageOnly || selected.removeDeletesSignIn
                           ? `This deletes its saved sign-in from ${computer}. You can add it again later.`
-                          : `The Swap login and shared history stay on ${computer}.`}
+                          : AccountsCopy.removeKeeps(computer, selected.provider)}
                         {!selected.usageOnly && selected.chatCount
                           ? ` ${selected.chatCount === 1 ? 'One saved chat is linked' : selected.chatCount + ' saved chats are linked'}. Choose another account to resume.`
                           : ''}
@@ -922,6 +947,8 @@ export function AccountsBody({
                 setIssue(null);
                 setManagedId(id);
               }}
+              grokLimit={reading.grokLimit ?? null}
+              onGrokAtLimit={onGrokAtLimit ? (choice) => void save(() => onGrokAtLimit(choice)) : undefined}
               onPause={onPreference ? (account) => void change('pause', account) : undefined}
               saving={saving}
               issue={issue}
@@ -991,6 +1018,8 @@ function broadcastDefaultLabel(accounts: readonly ManagedAccount[], label: strin
 function AccountsListSection({
   onManage,
   onPause,
+  grokLimit,
+  onGrokAtLimit,
   saving,
   issue,
   signInsDenied,
@@ -1005,6 +1034,8 @@ function AccountsListSection({
   onManage: (id: string) => void;
   /** Pauses the account, or resumes a paused one. */
   onPause?: (account: ManagedAccount) => void;
+  grokLimit: GrokLimit | null;
+  onGrokAtLimit?: (choice: GrokAtLimit) => void;
   saving: boolean;
   /** Why the last Pause or Resume didn't go through. */
   issue: string | null;
@@ -1067,6 +1098,9 @@ function AccountsListSection({
               {broadcastMode ? broadcastDefaultLabel(all, all[0]?.defaultLabel ?? 'Auto') : (all[0]?.defaultLabel ?? 'Auto')}
             </Text>
             {rows.map(row)}
+            {provider === 'grok' && grokLimit !== null && grokLimit.choices.length > 1 && onGrokAtLimit ? (
+              <GrokAtLimitCard limit={grokLimit} saving={saving} onChoose={onGrokAtLimit} />
+            ) : null}
           </View>
         );
       })}
@@ -1084,10 +1118,54 @@ function AccountsListSection({
         computer={computer}
         platform={platform}
         usageProvidersOffered={usageProvidersOffered}
+        grokLimit={grokLimit}
         signingIn={signingIn}
         onAdd={onAdd}
       />
     </>
+  );
+}
+
+/** What a Grok chat does at its limit, under the Grok accounts, while the computer offers more than one way. */
+function GrokAtLimitCard({
+  limit,
+  saving,
+  onChoose,
+}: {
+  limit: GrokLimit;
+  saving: boolean;
+  onChoose: (choice: GrokAtLimit) => void;
+}) {
+  const appearance = useAppearance();
+  const styles = useMemo(() => createStyles(appearance), [appearance]);
+  const [picking, setPicking] = useState(false);
+  return (
+    <View style={styles.card}>
+      <Text style={styles.strong}>{AccountsCopy.grokAtLimitTitle}</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${AccountsCopy.grokAtLimitTitle}: ${AccountsCopy.grokAtLimit[limit.picked]}`}
+        disabled={saving}
+        onPress={() => setPicking(true)}
+        style={({ pressed }) => [styles.neutralButton, pressed && styles.neutralPressed, saving && styles.dim]}
+      >
+        <Text style={styles.neutralLabel}>{AccountsCopy.grokAtLimit[limit.picked]}</Text>
+      </Pressable>
+      <ActionSheet
+        visible={picking}
+        title={AccountsCopy.grokAtLimitTitle}
+        items={limit.choices.map((choice) => ({
+          key: choice,
+          label: AccountsCopy.grokAtLimit[choice],
+          selected: choice === limit.picked,
+          onPress: () => {
+            setPicking(false);
+            if (choice !== limit.picked) onChoose(choice);
+          },
+        }))}
+        onClose={() => setPicking(false)}
+      />
+    </View>
   );
 }
 
@@ -1123,7 +1201,7 @@ function offeredUsageProviders(
  *
  * CDXC:Settings 2026-12-12 DECISION:
  * User, on the Accounts design review (Q1 "Agent first", then "implement pls"): adding an account starts by picking the
- * agent, Claude or Codex, and an empty list asks for that choice. Supersedes the logos above Add account (2026-12-01,
+ * agent, Claude or Codex (and Grok, where the computer keeps Grok accounts), and an empty list asks for that choice. Supersedes the logos above Add account (2026-12-01,
  * Q330/Q335/Q338). The usage-only kinds sign in only in Settings on the computer, which the sheet says.
  * SEE-ALSO: apps/desktop/src/app/window/settings_modal/tabs/accounts/manager.rs (`render_add_pick`) in Ghostex.
  */
@@ -1133,6 +1211,7 @@ function AddAccountFoot({
   computer,
   platform,
   usageProvidersOffered,
+  grokLimit,
   signingIn,
   onAdd,
 }: {
@@ -1141,14 +1220,18 @@ function AddAccountFoot({
   computer: string;
   platform: string | null;
   usageProvidersOffered: readonly string[] | null;
+  grokLimit: GrokLimit | null;
   signingIn: boolean;
   onAdd: (provider: AccountProvider) => void;
 }) {
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
   const [picking, setPicking] = useState(false);
-  const managed: readonly AccountProvider[] = signInsDenied ? [] : ACCOUNT_PROVIDERS;
-  const offered = offeredUsageProviders(platform, usageProvidersOffered);
+  const managed: readonly AccountProvider[] = signInsDenied ? [] : addableProviders(grokLimit);
+  // A kind that can be added as an account here isn't pointed at on the computer as well.
+  const offered = offeredUsageProviders(platform, usageProvidersOffered).filter(
+    (provider) => !managed.some((kind) => kind === provider),
+  );
   if (managed.length === 0) return null;
   // No account yet: offer the agents directly.
   const empty = accounts.length === 0;
