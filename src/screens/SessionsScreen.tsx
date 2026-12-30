@@ -1843,7 +1843,11 @@ export default function SessionsScreen({ navigation }: Props) {
     botMenu: ({ machineId, row }, anchor) => gbots.openBotMenu(machineId, row, anchor),
     foldBot: ({ machineId, row }) => collapse.toggleProject(machineId, row.projectKey),
     botsMenu: () => {
-      if (machine !== null) gbots.openHeadingMenu(machine.id);
+      // The selected computer, or with its GBots off one that shows its own here.
+      const on = [machine, ...machines].find(
+        (entry) => entry !== null && gbotsOnIn(inventoriesByMachineId[entry.id]?.summary),
+      );
+      if (on != null) gbots.openHeadingMenu(on.id);
     },
   };
   const airAiSummary = chiefRowModel === null ? null : (inventoriesByMachineId[chiefRowModel.machineId]?.summary ?? null);
