@@ -15,6 +15,7 @@ import { keepingCrashReports, setKeepingCrashReports } from '../feedback/crashRe
 import type { AttentionAlertsFor } from '../notifications/attentionAlerts';
 import { Platform } from 'react-native';
 import { create } from 'zustand';
+import { QUIET_LINES, type QuietLines } from '../chat/quietLinesSettings';
 import { readNewChatsOpenIn, type NewChatsOpenIn } from './newChatsOpenIn';
 import { onLanguageFileLoaded, sanitizeLanguage, setLanguage, wordsInUse, type LanguageCode } from '../i18n';
 
@@ -280,6 +281,11 @@ export type GhostexSettings = ThemeColourSettings & {
   /** The language of the app's own words (src/i18n); English until one is picked in Settings › General. */
   language: LanguageCode;
   /**
+   * What the phone says of the quiet lines (`chat/quietLinesSettings.ts`); `null` follows each chat's computer, as a
+   * phone that saved settings before 2026-12-27 without setting one still does.
+   */
+  chatQuietView: QuietLines | null;
+  /**
    * What the Sessions list's rows show, on Settings › Sessions (desktop Card details: project icons, agent icon,
    * last active time). On by default.
    */
@@ -498,6 +504,7 @@ export function defaultSettings(): GhostexSettings {
     chatComposerContextRing: true,
     chatComposerMinLines: CHAT_COMPOSER_MIN_LINES_MIN,
     language: 'en',
+    chatQuietView: QUIET_LINES,
     sessionsShowProjectIcons: true,
     sessionsShowAgentIcons: true,
     sessionsShowLastActive: true,
@@ -903,6 +910,7 @@ function sanitizeSettings(value: unknown): GhostexSettings {
     chatComposerContextRing: bool('chatComposerContextRing', defaults.chatComposerContextRing),
     chatComposerMinLines: normalizeChatComposerMinLines(record.chatComposerMinLines),
     language: sanitizeLanguage(record.language),
+    chatQuietView: record.chatQuietView !== null && typeof record.chatQuietView === 'object' ? QUIET_LINES : null,
     sessionsShowProjectIcons: bool('sessionsShowProjectIcons', defaults.sessionsShowProjectIcons),
     sessionsShowAgentIcons: bool('sessionsShowAgentIcons', defaults.sessionsShowAgentIcons),
     sessionsShowLastActive: bool('sessionsShowLastActive', defaults.sessionsShowLastActive),

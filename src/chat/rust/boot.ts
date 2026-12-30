@@ -13,7 +13,7 @@ import type { ChatStorageKey } from './events';
 import { decodeStoredDraft, nextDraftVersion, type StoredDraft } from './host-records';
 import { onStorageStoreWritten, readRecords, scanMultipleStores, writeRecord } from './storage';
 import { isBroadcastModeOn } from '../../settingsSync/broadcastMode';
-import { QUIET_LINES } from '../quietLinesSettings';
+import type { QuietLines } from '../quietLinesSettings';
 import { newChatsView, type ChatViewLevel } from '../../settings/newChatsOpenIn';
 import { useSettingsStore } from '../../settings/store';
 import { queueWhileWorking, useSyncedEntriesStore } from '../../settingsSync/syncedEntries';
@@ -39,7 +39,7 @@ export type ComposerBootRead = {
     statusLine?: boolean;
     /** The chat box's row; the host sets it, since it follows the computer too (`chat/composerRowSettings.ts`). */
     composerRow?: ReturnType<typeof composerRowSettings>;
-    quietView: typeof QUIET_LINES;
+    quietView?: QuietLines;
   };
   contextPreferences: {
     claude: unknown;
@@ -344,7 +344,8 @@ export async function readComposerBoot(sessionKey: string, nowMs: number): Promi
       // carry; this phone's own pins stay for a computer that sends none (gx-chat-core
       // `menus/context/computer_pins.rs`, CDXC:SessionChat 2026-11-12).
       statusLineFromComputer: true,
-      quietView: QUIET_LINES,
+      // The phone's own once it has one; without one each chat follows its computer (`quietLinesSettings.ts`).
+      ...(settings.chatQuietView === null ? {} : { quietView: settings.chatQuietView }),
     },
     contextPreferences: resolvedGlobal.contextPreferences,
     dismissedNotice,
