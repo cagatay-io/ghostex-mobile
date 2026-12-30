@@ -31,7 +31,7 @@ import { type ContextMenuItem, type MenuAnchor } from '../../components/sessions
 import type { WorkChipActions } from '../../components/sessions/WorkChips';
 import { NewSessionProjectRow } from '../../components/sessions/NewSessionPlace';
 import { blockedDetail } from '../../components/sessions/sessionStatus';
-import { hasBusyThreads } from './inactive-sessions';
+import { hasBusyThreads, isThreadOf } from './inactive-sessions';
 import { noteNewSessionIn, projectChoicesNow, repoKeyOfProject } from './new-session-place';
 import { ShareNewChatCopy } from '../../copy/share';
 import type { NewChatOpener } from './newChatOpener';
@@ -136,6 +136,7 @@ import {
   StripCopy,
   WebPreviewCopy,
 } from '../../copy';
+import { LibraryCopy } from '../../copy/library';
 import { LivePagesCopy } from '../../copy/livePages';
 import { isDemoMachine } from '../../demo/identity';
 import { Glyph } from '../../chat/native/cards/icons';
@@ -208,7 +209,6 @@ import {
   COORDINATOR_UPDATED_NOTICE,
   COPY_NOTICES,
   copyWithNotice,
-  makeCoordinator as makeCoordinatorWith,
   makeMainCoordinator as makeMainCoordinatorWith,
   resolveCoordinatorThread as resolveCoordinatorThreadWith,
   sleepInactiveCoordinatorThreads as sleepInactiveCoordinatorThreadsWith,
@@ -371,7 +371,7 @@ export type SessionsScreenMenusDeps = {
    * time (SessionsScreen.tsx `afterSessionMenu`).
    */
   closeSessionMenuThen: (work: () => void) => void;
-  setTransientStatus: (message: string | null, options?: { title?: string }) => void;
+  setTransientStatus: (message: string | null, options?: { title?: string; error?: boolean }) => void;
   /** The Unified list's Snooze (a wake time) and Unsnooze (`null`), through gxserver. */
   snoozeSession?: (target: MachineRecord, session: GhostexSession, wakeAt: Date | null) => Promise<void>;
   /** What a row's work chips do; Clean Up Worktree and Keep Worktree run its `answerCleanup`, as the row's sheet does. */
@@ -679,10 +679,8 @@ export function useSessionsScreenMenus({
   /** The coordinator rows' progress line and notices (./session-menu-actions.ts, shared with the chat's and terminal's ⋯). */
   const menuFeedback: SessionMenuFeedback = {
     setProgress,
-    notify: (message) => setTransientStatus(message),
+    notify: (message, error) => setTransientStatus(message, { error }),
   };
-  const makeCoordinator = (machine: MachineRecord, session: GhostexSession) =>
-    makeCoordinatorWith(machine, session, menuFeedback);
   const makeMainCoordinator = (machine: MachineRecord, session: GhostexSession) =>
     makeMainCoordinatorWith(machine, session, menuFeedback);
   const sleepInactiveCoordinatorThreads = (machine: MachineRecord, session: GhostexSession) =>
@@ -780,7 +778,7 @@ export function useSessionsScreenMenus({
       if (scope.project === undefined) throw new Error(`Menu message ${message.type} needs a project.`);
       return scope.project;
     };
-    // Close, Close Below, Close Inactive, Close Project, Remove Worktree and Make Coordinator asked "Are you sure?" on
+    // Close, Close Below, Close Inactive, Close Project and Remove Worktree asked "Are you sure?" on
     // their own row already (./confirm-commands.ts), so they act at once.
     switch (message.type) {
       case 'closeSession': {
@@ -816,12 +814,9 @@ export function useSessionsScreenMenus({
       case 'exportSessionTranscript':
         void exportTranscript(requireSession());
         return;
-      case 'makeCoordinator': {
-        const { session } = requireSession().item;
-        setOverlay(NONE);
-        void makeCoordinator(machine, session);
+      case 'makeCoordinator':
+        setOverlay({ kind: 'makeCoordinator', ctx: requireSession() });
         return;
-      }
       case 'sleepInactiveCoordinatorThreads':
         void sleepInactiveCoordinatorThreads(machine, requireSession().item.session);
         return;
@@ -1120,11 +1115,7 @@ export function useSessionsScreenMenus({
         customTags: summaryFor(ctx.machine.id)?.customSessionTags ?? EMPTY_CUSTOM_SESSION_TAGS,
         below: sessionsBelow(ctx),
         threads: ctx.item.session.isCoordinator
-          ? (summaryFor(ctx.machine.id)?.sessions ?? []).filter(
-              (thread) =>
-                thread.coordinatorProjectId === ctx.item.session.projectId &&
-                thread.coordinatorSessionId === ctx.item.session.sessionId,
-            )
+          ? (summaryFor(ctx.machine.id)?.sessions ?? []).filter((thread) => isThreadOf(thread, ctx.item.session))
           : [],
         project:
           summaryFor(ctx.machine.id)?.projects.find((project) => project.projectId === ctx.item.session.projectId) ??
@@ -1989,6 +1980,16 @@ export function useSessionsScreenMenus({
     });
     items.push({
       kind: 'item',
+      key: 'library',
+      label: LibraryCopy.title,
+      icon: <Glyph name="folders" size={14} color={menuIconColor} />,
+      onPress: () => {
+        setOverlay(NONE);
+        navigation.navigate('Library');
+      },
+    });
+    items.push({
+      kind: 'item',
       key: 'search-prompts',
       label: SessionsMenuCopy.searchPrompts,
       icon: <SearchGlyph size={14} color={menuIconColor} />,
@@ -2775,6 +2776,7 @@ export function useSessionsScreenMenus({
     openCoordinatorAgentStep,
     coordinatorAgentMenuItems,
     createCoordinatorOn,
+    menuFeedback,
     loadCoordinatorDetails,
     loadCoordinatorPlaybook,
     saveCoordinatorDetails,

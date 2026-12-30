@@ -75,6 +75,7 @@ import { SessionMenuComputer } from './SessionMenuComputer';
 import CoordinatorDetailsSheet from './CoordinatorDetailsSheet';
 import CoordinatorPlaybookSheet from './CoordinatorPlaybookSheet';
 import { getCachedCoordinatorDetails, getCachedCoordinatorPlaybook } from '../../coordinators/coordinatorCache';
+import MakeCoordinatorDialog from './MakeCoordinatorDialog';
 import { MoveToProjectSheet } from './MoveToProjectSheet';
 import { newSessionSheetChoicesNow } from './new-session-place';
 import NewCoordinatorSheet from './NewCoordinatorSheet';
@@ -336,6 +337,7 @@ export function SessionsScreenOverlays({
     openCoordinatorAgentStep,
     coordinatorAgentMenuItems,
     createCoordinatorOn,
+    menuFeedback,
     loadCoordinatorDetails,
     loadCoordinatorPlaybook,
     saveCoordinatorDetails,
@@ -868,6 +870,16 @@ export function SessionsScreenOverlays({
           load={() => loadCoordinatorDetails(overlay.ctx, overlay.mode)}
           onSave={(edit) => saveCoordinatorDetails(overlay.ctx, edit)}
           onCancel={() => setOverlay(NONE)}
+        />
+      ) : null}
+
+      {overlay.kind === 'makeCoordinator' ? (
+        <MakeCoordinatorDialog
+          key={`${overlay.ctx.machine.id}:${overlay.ctx.item.session.projectId}:${overlay.ctx.item.session.sessionId}`}
+          machine={overlay.ctx.machine}
+          session={overlay.ctx.item.session}
+          feedback={menuFeedback}
+          onClose={() => setOverlay(NONE)}
         />
       ) : null}
 
