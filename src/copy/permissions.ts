@@ -22,7 +22,7 @@ export const PermissionsCopy = localized({
     'Pairing and Collab approvals always ask. Delete checks, folder trust and exceptions are on the computer, in Settings › Agent Permissions.',
   folderTrustOff: (computer: string) =>
     fill(
-      "Also asks before trusting a new folder. To change that, use the Ghostex app on {computer} or scan that computer's code with this phone.",
+      "Also asks before trusting a new folder. To change that, use the Ghostex app on {computer} or connect this phone with that computer's code.",
       { computer },
     ),
   noComputers: 'Pair a computer to set how its agents ask.',

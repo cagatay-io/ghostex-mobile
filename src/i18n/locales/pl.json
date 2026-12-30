@@ -302,7 +302,7 @@
  "Alphabetical": "Alfabetycznie",
  "Already answered": "Już udzielono odpowiedzi",
  "Already being worked on": "Praca nad tym już trwa",
- "Also asks before trusting a new folder. To change that, use the Ghostex app on {computer} or scan that computer's code with this phone.": "Pyta też przed zaufaniem nowemu folderowi. Aby to zmienić, użyj aplikacji Ghostex na {computer} albo zeskanuj kod tego komputera tym telefonem.",
+ "Also asks before trusting a new folder. To change that, use the Ghostex app on {computer} or connect this phone with that computer's code.": "Pyta też przed zaufaniem nowemu folderowi. Aby to zmienić, użyj aplikacji Ghostex na {computer} albo połącz ten telefon za pomocą kodu tego komputera.",
  "Also notify right away when a coordinator’s worker asks its built-in question tool, before the 1-minute handoff to your coordinator’s Inbox.": "Powiadamiaj też od razu, gdy pracownik koordynatora użyje swojego wbudowanego narzędzia pytań, zanim po 1 minucie pytanie trafi do Skrzynki koordynatora.",
  "Also open the Ghostex app": "Otwórz także aplikację Ghostex",
  "Also use expiring Claude resets at a limit": "Używaj też wygasających resetów Claude przy limicie",
