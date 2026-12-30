@@ -47,7 +47,6 @@
  "1 tool has its own rule.": "1 个工具有自己的规则。",
  "1 unchanged line": "1 行未更改",
  "1 update": "1 个更新",
- "1 was not approved": "有 1 项未批准",
  "1. On your computer": "1. 在你的电脑上",
  "10 min": "10 分钟",
  "100.x.y.z or name.tailnet.ts.net": "100.x.y.z 或 name.tailnet.ts.net",
@@ -378,7 +377,6 @@
  "Approvals": "审批",
  "Approvals and sign-ins": "审批与登录",
  "Approve": "批准",
- "Approve All in Review": "批准审核中的全部",
  "Approve dangerous commands after checking with supervisor model": "经监督者模型检查后批准危险命令",
  "Approve only if your phone shows the same PIN. Deny it if you aren’t adding one right now.": "只有当你的手机显示相同的 PIN 时才批准。如果你现在没有在添加手机，请拒绝。",
  "Approve only if your phone shows the same words. Deny it if you aren’t adding one right now.": "仅当你的手机显示相同的词语时才批准。如果你现在没有添加手机，请拒绝。",
@@ -4277,7 +4275,6 @@
  "You answered this. Take your answer back to change it.": "你已回答。撤回回答即可更改。",
  "You answered this. The answer was sent, so it stays done.": "你已回答。回答已发送，因此保持已完成。",
  "You answered {answer}": "你的回答：{answer}",
- "You approved this. The agent was told, so it stays done.": "你已批准。已告知智能体，因此保持已完成。",
  "You can attach up to 5 PNG, JPEG or WebP screenshots of 5 MB each.": "最多可附加 5 张 PNG、JPEG 或 WebP 截图，每张不超过 5 MB。",
  "You can close this. It keeps going.": "你可以关闭此窗口，更新会继续。",
  "You can pick several options. Choose them in the session.": "可以选择多个选项。在会话中选择。",
@@ -5200,5 +5197,12 @@
  "Enable leads for this project": "为此项目启用主导者",
  "Normal": "常规",
  "Show this screen on my other devices": "在我的其他设备上显示这个屏幕",
- "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "摘要将每条较早的回复折叠成一行。常规显示所有回复。详细还会显示回复之间的全部工作。聊天中的 更多操作 > 视图 可为该聊天选择视图。"
+ "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "摘要将每条较早的回复折叠成一行。常规显示所有回复。详细还会显示回复之间的全部工作。聊天中的 更多操作 > 视图 可为该聊天选择视图。",
+ "1 was not marked seen": "有 1 项未标为已查看",
+ "1 was not merged": "有 1 项未合并",
+ "Mark All in Review as Seen": "将审核中的全部标为已查看",
+ "Merge Everything": "全部合并",
+ "Tells the agent to merge the 1 that waits for your yes. You can undo it.": "让智能体合并等待你同意的 1 项。你可以撤销。",
+ "Tells the agents to merge the {count} that wait for your yes. You can undo it.": "让智能体合并等待你同意的 {count} 项。你可以撤销。",
+ "You said to merge this. The agent was told, so it stays done.": "你已同意合并。已告知智能体，因此保持已完成。"
 }

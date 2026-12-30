@@ -47,7 +47,6 @@
  "1 tool has its own rule.": "1 outil a sa propre règle.",
  "1 unchanged line": "1 ligne inchangée",
  "1 update": "1 mise à jour",
- "1 was not approved": "1 n'a pas été approuvée",
  "1. On your computer": "1. Sur votre ordinateur",
  "10 min": "10 min",
  "100.x.y.z or name.tailnet.ts.net": "100.x.y.z ou name.tailnet.ts.net",
@@ -377,7 +376,6 @@
  "Approvals": "Approbations",
  "Approvals and sign-ins": "Approbations et connexions",
  "Approve": "Approuver",
- "Approve All in Review": "Tout approuver dans Revue",
  "Approve dangerous commands after checking with supervisor model": "Approuver les commandes dangereuses après vérification par le modèle superviseur",
  "Approve only if your phone shows the same PIN. Deny it if you aren’t adding one right now.": "N'approuvez que si votre téléphone affiche le même PIN. Refusez si vous n'êtes pas en train d'en ajouter un.",
  "Approve only if your phone shows the same words. Deny it if you aren’t adding one right now.": "N'approuvez que si votre téléphone affiche les mêmes mots. Refusez si vous n'en ajoutez pas un en ce moment.",
@@ -4275,7 +4273,6 @@
  "You answered this. Take your answer back to change it.": "Vous y avez répondu. Reprenez la réponse pour la changer.",
  "You answered this. The answer was sent, so it stays done.": "Vous y avez répondu. La réponse est envoyée, donc cela reste fait.",
  "You answered {answer}": "Vous avez répondu {answer}",
- "You approved this. The agent was told, so it stays done.": "Vous l'avez approuvé. L'agent est prévenu, donc cela reste fait.",
  "You can attach up to 5 PNG, JPEG or WebP screenshots of 5 MB each.": "Vous pouvez joindre jusqu'à 5 captures d'écran PNG, JPEG ou WebP de 5 Mo chacune.",
  "You can close this. It keeps going.": "Vous pouvez fermer ceci. Ça continue.",
  "You can pick several options. Choose them in the session.": "Vous pouvez choisir plusieurs options. Choisissez-les dans la session.",
@@ -5198,5 +5195,12 @@
  "Enable leads for this project": "Activer les responsables pour ce projet",
  "Normal": "Normal",
  "Show this screen on my other devices": "Montrer cet écran sur mes autres appareils",
- "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "Résumé replie chaque ancienne réponse sur une ligne. Normal affiche toutes les réponses. Détaillé affiche aussi tout le travail entre les réponses. Plus d'actions > Vue dans un chat choisit la vue de ce chat."
+ "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "Résumé replie chaque ancienne réponse sur une ligne. Normal affiche toutes les réponses. Détaillé affiche aussi tout le travail entre les réponses. Plus d'actions > Vue dans un chat choisit la vue de ce chat.",
+ "1 was not marked seen": "1 n'a pas été marqué comme vu",
+ "1 was not merged": "1 n'a pas été fusionné",
+ "Mark All in Review as Seen": "Tout marquer comme vu dans Revue",
+ "Merge Everything": "Tout fusionner",
+ "Tells the agent to merge the 1 that waits for your yes. You can undo it.": "Dit à l'agent de fusionner le seul qui attend votre accord. Vous pouvez annuler.",
+ "Tells the agents to merge the {count} that wait for your yes. You can undo it.": "Dit aux agents de fusionner les {count} qui attendent votre accord. Vous pouvez annuler.",
+ "You said to merge this. The agent was told, so it stays done.": "Vous avez demandé la fusion. L'agent est prévenu, donc cela reste fait."
 }

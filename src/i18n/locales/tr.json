@@ -47,7 +47,6 @@
  "1 tool has its own rule.": "1 aracın kendi kuralı var.",
  "1 unchanged line": "1 değişmeyen satır",
  "1 update": "1 güncelleme",
- "1 was not approved": "1 tanesi onaylanmadı",
  "1. On your computer": "1. Bilgisayarınızda",
  "10 min": "10 dk",
  "100.x.y.z or name.tailnet.ts.net": "100.x.y.z veya name.tailnet.ts.net",
@@ -378,7 +377,6 @@
  "Approvals": "Onaylar",
  "Approvals and sign-ins": "Onaylar ve oturum açmalar",
  "Approve": "Onayla",
- "Approve All in Review": "İnceleme'dekilerin tümünü onayla",
  "Approve dangerous commands after checking with supervisor model": "Tehlikeli komutları süpervizör modeliyle kontrol ettikten sonra onayla",
  "Approve only if your phone shows the same PIN. Deny it if you aren’t adding one right now.": "Yalnızca telefonunuz aynı PIN'i gösteriyorsa onaylayın. Şu anda bir telefon eklemiyorsanız reddedin.",
  "Approve only if your phone shows the same words. Deny it if you aren’t adding one right now.": "Yalnızca telefonunuz aynı kelimeleri gösteriyorsa onaylayın. Şu anda bir telefon eklemiyorsanız reddedin.",
@@ -4277,7 +4275,6 @@
  "You answered this. Take your answer back to change it.": "Bunu yanıtladınız. Değiştirmek için yanıtınızı geri alın.",
  "You answered this. The answer was sent, so it stays done.": "Bunu yanıtladınız. Yanıt gönderildi, bu yüzden tamamlanmış kalır.",
  "You answered {answer}": "Yanıtın: {answer}",
- "You approved this. The agent was told, so it stays done.": "Bunu onayladınız. Ajana bildirildi, bu yüzden tamamlanmış kalır.",
  "You can attach up to 5 PNG, JPEG or WebP screenshots of 5 MB each.": "Her biri 5 MB olan en fazla 5 PNG, JPEG veya WebP ekran görüntüsü ekleyebilirsiniz.",
  "You can close this. It keeps going.": "Bunu kapatabilirsiniz. Güncelleme devam eder.",
  "You can pick several options. Choose them in the session.": "Birkaç seçenek seçebilirsiniz. Bunları oturumda seçin.",
@@ -5200,5 +5197,12 @@
  "Enable leads for this project": "Bu proje için liderleri etkinleştir",
  "Normal": "Normal",
  "Show this screen on my other devices": "Bu ekranı diğer cihazlarımda göster",
- "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "Özet, eski yanıtların her birini tek satıra katlar. Normal tüm yanıtları gösterir. Ayrıntılı, yanıtlar arasındaki tüm işi de gösterir. Bir sohbette Diğer eylemler > Görünüm, o sohbetin görünümünü seçer."
+ "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "Özet, eski yanıtların her birini tek satıra katlar. Normal tüm yanıtları gösterir. Ayrıntılı, yanıtlar arasındaki tüm işi de gösterir. Bir sohbette Diğer eylemler > Görünüm, o sohbetin görünümünü seçer.",
+ "1 was not marked seen": "1 tanesi görüldü olarak işaretlenmedi",
+ "1 was not merged": "1 tanesi birleştirilmedi",
+ "Mark All in Review as Seen": "İnceleme'dekilerin tümünü görüldü işaretle",
+ "Merge Everything": "Tümünü birleştir",
+ "Tells the agent to merge the 1 that waits for your yes. You can undo it.": "Ajana, onayınızı bekleyen 1 tanesini birleştirmesini söyler. Geri alabilirsiniz.",
+ "Tells the agents to merge the {count} that wait for your yes. You can undo it.": "Ajanlara, onayınızı bekleyen {count} tanesini birleştirmelerini söyler. Geri alabilirsiniz.",
+ "You said to merge this. The agent was told, so it stays done.": "Bunun birleştirilmesini istediniz. Ajana bildirildi, bu yüzden tamamlanmış kalır."
 }

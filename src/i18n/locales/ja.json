@@ -47,7 +47,6 @@
  "1 tool has its own rule.": "ツール1件に独自のルールがあります。",
  "1 unchanged line": "変更なしの1行",
  "1 update": "アップデート1件",
- "1 was not approved": "1件は承認されませんでした",
  "1. On your computer": "1. お使いのコンピューターで",
  "10 min": "10分",
  "100.x.y.z or name.tailnet.ts.net": "100.x.y.z または name.tailnet.ts.net",
@@ -378,7 +377,6 @@
  "Approvals": "承認",
  "Approvals and sign-ins": "承認とサインイン",
  "Approve": "承認",
- "Approve All in Review": "レビュー中をすべて承認",
  "Approve dangerous commands after checking with supervisor model": "スーパーバイザーモデルで確認してから危険なコマンドを承認",
  "Approve only if your phone shows the same PIN. Deny it if you aren’t adding one right now.": "スマートフォンに同じ PIN が表示されている場合のみ承認してください。今追加していない場合は拒否してください。",
  "Approve only if your phone shows the same words. Deny it if you aren’t adding one right now.": "スマートフォンに同じ言葉が表示されている場合のみ承認してください。今追加していない場合は拒否してください。",
@@ -4277,7 +4275,6 @@
  "You answered this. Take your answer back to change it.": "回答済みです。変更するには回答を取り消してください。",
  "You answered this. The answer was sent, so it stays done.": "回答済みです。回答は送信されたので、完了のままになります。",
  "You answered {answer}": "あなたの回答: {answer}",
- "You approved this. The agent was told, so it stays done.": "承認済みです。エージェントに伝えたので、完了のままになります。",
  "You can attach up to 5 PNG, JPEG or WebP screenshots of 5 MB each.": "PNG、JPEG、WebP のスクリーンショットを、それぞれ 5 MB で最大5枚まで添付できます。",
  "You can close this. It keeps going.": "これは閉じてもかまいません。処理は続きます。",
  "You can pick several options. Choose them in the session.": "複数の選択肢を選べます。セッションで選んでください。",
@@ -5200,5 +5197,12 @@
  "Enable leads for this project": "このプロジェクトでリードを有効にする",
  "Normal": "通常",
  "Show this screen on my other devices": "ほかのデバイスにこの画面を表示",
- "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "「要約」は古い返信をそれぞれ1行に折りたたみます。「通常」はすべての返信を表示します。「詳細」は返信の間のすべての作業も表示します。チャットの「その他の操作 > 表示」で、そのチャットの表示を選べます。"
+ "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "「要約」は古い返信をそれぞれ1行に折りたたみます。「通常」はすべての返信を表示します。「詳細」は返信の間のすべての作業も表示します。チャットの「その他の操作 > 表示」で、そのチャットの表示を選べます。",
+ "1 was not marked seen": "1件は確認済みにできませんでした",
+ "1 was not merged": "1件はマージされませんでした",
+ "Mark All in Review as Seen": "レビュー中をすべて確認済みにする",
+ "Merge Everything": "すべてマージ",
+ "Tells the agent to merge the 1 that waits for your yes. You can undo it.": "あなたの承認を待っている1件をマージするようエージェントに伝えます。元に戻せます。",
+ "Tells the agents to merge the {count} that wait for your yes. You can undo it.": "あなたの承認を待っている{count}件をマージするようエージェントに伝えます。元に戻せます。",
+ "You said to merge this. The agent was told, so it stays done.": "マージするよう指示済みです。エージェントに伝えたので、完了のままになります。"
 }

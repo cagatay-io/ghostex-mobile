@@ -47,7 +47,6 @@
  "1 tool has its own rule.": "1 ferramenta tem regra própria.",
  "1 unchanged line": "1 linha sem alterações",
  "1 update": "1 atualização",
- "1 was not approved": "1 não foi aprovado",
  "1. On your computer": "1. No seu computador",
  "10 min": "10 min",
  "100.x.y.z or name.tailnet.ts.net": "100.x.y.z ou name.tailnet.ts.net",
@@ -377,7 +376,6 @@
  "Approvals": "Aprovações",
  "Approvals and sign-ins": "Aprovações e logins",
  "Approve": "Aprovar",
- "Approve All in Review": "Aprovar tudo em Revisão",
  "Approve dangerous commands after checking with supervisor model": "Aprovar comandos perigosos após verificar com o modelo supervisor",
  "Approve only if your phone shows the same PIN. Deny it if you aren’t adding one right now.": "Aprove só se o seu celular mostrar o mesmo PIN. Negue se você não está adicionando um agora.",
  "Approve only if your phone shows the same words. Deny it if you aren’t adding one right now.": "Aprove só se o seu celular mostrar as mesmas palavras. Negue se você não está adicionando um agora.",
@@ -4276,7 +4274,6 @@
  "You answered this. Take your answer back to change it.": "Você respondeu isto. Retire sua resposta para mudar.",
  "You answered this. The answer was sent, so it stays done.": "Você respondeu isto. A resposta foi enviada, então fica concluído.",
  "You answered {answer}": "Você respondeu {answer}",
- "You approved this. The agent was told, so it stays done.": "Você aprovou isto. O agente foi avisado, então fica concluído.",
  "You can attach up to 5 PNG, JPEG or WebP screenshots of 5 MB each.": "Você pode anexar até 5 capturas de tela PNG, JPEG ou WebP de 5 MB cada.",
  "You can close this. It keeps going.": "Você pode fechar isto. Ela continua.",
  "You can pick several options. Choose them in the session.": "Você pode escolher várias opções. Escolha-as na sessão.",
@@ -5199,5 +5196,12 @@
  "Enable leads for this project": "Ativar líderes neste projeto",
  "Normal": "Normal",
  "Show this screen on my other devices": "Mostrar esta tela nos meus outros dispositivos",
- "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "Resumo recolhe cada resposta antiga em uma linha. Normal mostra todas as respostas. Detalhado mostra também todo o trabalho entre as respostas. Mais ações > Visualizar em um chat escolhe a visualização desse chat."
+ "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "Resumo recolhe cada resposta antiga em uma linha. Normal mostra todas as respostas. Detalhado mostra também todo o trabalho entre as respostas. Mais ações > Visualizar em um chat escolhe a visualização desse chat.",
+ "1 was not marked seen": "1 não foi marcado como visto",
+ "1 was not merged": "1 não foi mesclado",
+ "Mark All in Review as Seen": "Marcar tudo em Revisão como visto",
+ "Merge Everything": "Mesclar tudo",
+ "Tells the agent to merge the 1 that waits for your yes. You can undo it.": "Diz ao agente para mesclar o único que espera o seu sim. Você pode desfazer.",
+ "Tells the agents to merge the {count} that wait for your yes. You can undo it.": "Diz aos agentes para mesclar os {count} que esperam o seu sim. Você pode desfazer.",
+ "You said to merge this. The agent was told, so it stays done.": "Você mandou mesclar isto. O agente foi avisado, então fica concluído."
 }

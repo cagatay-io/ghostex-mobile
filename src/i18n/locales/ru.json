@@ -47,7 +47,6 @@
  "1 tool has its own rule.": "У 1 инструмента своё правило.",
  "1 unchanged line": "1 неизменённая строка",
  "1 update": "1 обновление",
- "1 was not approved": "1 не подтверждён",
  "1. On your computer": "1. На вашем компьютере",
  "10 min": "10 мин",
  "100.x.y.z or name.tailnet.ts.net": "100.x.y.z или name.tailnet.ts.net",
@@ -378,7 +377,6 @@
  "Approvals": "Подтверждения",
  "Approvals and sign-ins": "Подтверждения и входы",
  "Approve": "Подтвердить",
- "Approve All in Review": "Подтвердить все в «Просмотре»",
  "Approve dangerous commands after checking with supervisor model": "Подтверждать опасные команды после проверки моделью-супервайзером",
  "Approve only if your phone shows the same PIN. Deny it if you aren’t adding one right now.": "Подтверждайте, только если на телефоне показан тот же PIN. Отклоните, если вы сейчас не добавляете телефон.",
  "Approve only if your phone shows the same words. Deny it if you aren’t adding one right now.": "Подтверждайте, только если ваш телефон показывает те же слова. Отклоните, если вы сейчас ничего не добавляете.",
@@ -4277,7 +4275,6 @@
  "You answered this. Take your answer back to change it.": "Вы ответили на это. Отзовите ответ, чтобы изменить.",
  "You answered this. The answer was sent, so it stays done.": "Вы ответили на это. Ответ отправлен, поэтому это остаётся выполненным.",
  "You answered {answer}": "Ваш ответ: {answer}",
- "You approved this. The agent was told, so it stays done.": "Вы это подтвердили. Агенту сообщили, поэтому это остаётся выполненным.",
  "You can attach up to 5 PNG, JPEG or WebP screenshots of 5 MB each.": "Можно прикрепить до 5 снимков экрана PNG, JPEG или WebP по 5 МБ каждый.",
  "You can close this. It keeps going.": "Окно можно закрыть. Процесс продолжится.",
  "You can pick several options. Choose them in the session.": "Можно выбрать несколько вариантов. Выберите их в сессии.",
@@ -5200,5 +5197,12 @@
  "Enable leads for this project": "Включить лидов для этого проекта",
  "Normal": "Обычный",
  "Show this screen on my other devices": "Показывать этот экран на других моих устройствах",
- "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "«Сводка» сворачивает каждый старый ответ в одну строку. «Обычный» показывает все ответы. «Подробный» показывает ещё и всю работу между ответами. «Ещё действия» > «Вид» в чате выбирает вид этого чата."
+ "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "«Сводка» сворачивает каждый старый ответ в одну строку. «Обычный» показывает все ответы. «Подробный» показывает ещё и всю работу между ответами. «Ещё действия» > «Вид» в чате выбирает вид этого чата.",
+ "1 was not marked seen": "1 не отмечен просмотренным",
+ "1 was not merged": "1 не слит",
+ "Mark All in Review as Seen": "Отметить всё в «Просмотре» просмотренным",
+ "Merge Everything": "Слить всё",
+ "Tells the agent to merge the 1 that waits for your yes. You can undo it.": "Агент получит указание слить 1, который ждёт вашего согласия. Это можно отменить.",
+ "Tells the agents to merge the {count} that wait for your yes. You can undo it.": "Агенты получат указание слить те, что ждут вашего согласия ({count}). Это можно отменить.",
+ "You said to merge this. The agent was told, so it stays done.": "Вы разрешили слияние. Агенту сообщили, поэтому это остаётся выполненным."
 }
