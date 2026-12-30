@@ -350,8 +350,10 @@ export function QuestionReplyHost({ chat }: { chat: RustChat }) {
         if (scope !== null && row !== null) dropReplyDrafts(scope, [row]);
         // On an Inbox row the words wait behind its Undo.
         const undo = target.undoable !== undefined ? { undoable: target.undoable } : {};
-        const name = isOwnDraft(target.key ?? '') ? target.key : target.undoable;
-        if (name !== undefined && self !== null) sentFrom.set(sentKey(self, name), { target, owner: self, scope });
+        // By its row too: a core from before 15.1 tells no draft with its Undo.
+        const names = [target.undoable, isOwnDraft(target.key ?? '') ? target.key : undefined];
+        for (const name of names)
+          if (name !== undefined && self !== null) sentFrom.set(sentKey(self, name), { target, owner: self, scope });
         // Its own command (a suggestion's Reply): the words as its `text`.
         if (target.send !== undefined) {
           dispatch({ ...target.send, ...undo, text } as never);

@@ -39,7 +39,10 @@ const MAX_TEXT_CHARS = 20_000;
 const STALE_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_DRAFTS = 400;
 
-/** `unsent` marks a suggestion's own words (`isOwnDraft`) that their computer has not got yet. */
+/**
+ * `unsent` marks a suggestion's own words (`isOwnDraft`) that their computer has not got yet; with an empty `text`, that
+ * they are gone, or an app start after a lost connection would bring them back from the computer.
+ */
 type Kept = { text: string; at: number; unsent?: true };
 
 const useDrafts = create<{ drafts: Record<string, Kept> }>(() => ({ drafts: {} }));
@@ -298,13 +301,19 @@ export function keepReplyDraft(scope: ReplyDraftScope, row: string, text: string
   const words = text.slice(0, MAX_TEXT_CHARS);
   useDrafts.setState((state) => {
     const drafts = { ...state.drafts };
-    if (words.trim().length === 0) delete drafts[key];
+    if (words.trim().length === 0) forget(drafts, key);
     else drafts[key] = { text: words, at: Date.now(), ...(isOwnDraft(row) ? { unsent: true } : {}) };
     return { drafts };
   });
   changed.set(key, performance.now());
   persistSoon();
   if (!isOwnDraft(row) || keepsOwn.has(scopePrefix(scope))) saveSoon(scope, row);
+}
+
+/** Takes the draft `key` out of `drafts`; a suggestion's own one stays as gone until its computer knows. */
+function forget(drafts: Record<string, Kept>, key: string): void {
+  if (isOwnDraft(key) && drafts[key] !== undefined) drafts[key] = { text: '', at: Date.now(), unsent: true };
+  else delete drafts[key];
 }
 
 /** Saves `row` on the computer, as it stands after a pause. */
@@ -328,12 +337,16 @@ function saveSoon(scope: ReplyDraftScope, row: string): void {
   );
 }
 
-/** The computer has `text` of the draft `key`, which may have been typed on since. */
+/** The computer has `text` of the draft `key` (none when empty), which may have been typed on since. */
 function noteSaved(key: string, text: string): void {
   const kept = useDrafts.getState().drafts[key];
   if (kept?.unsent !== true || kept.text !== text) return;
   changed.set(key, performance.now());
-  useDrafts.setState((state) => ({ drafts: { ...state.drafts, [key]: { text, at: kept.at } } }));
+  useDrafts.setState((state) => {
+    const drafts = { ...state.drafts, [key]: { text, at: kept.at } };
+    if (text.length === 0) delete drafts[key];
+    return { drafts };
+  });
   persistSoon();
 }
 
@@ -342,13 +355,13 @@ export function dropReplyDrafts(scope: ReplyDraftScope, rows: readonly string[])
   if (rows.length === 0) return;
   useDrafts.setState((state) => {
     const drafts = { ...state.drafts };
-    for (const row of rows) delete drafts[draftKey(scope, row)];
+    for (const row of rows) forget(drafts, draftKey(scope, row));
     return { drafts };
   });
   for (const row of rows) changed.set(draftKey(scope, row), performance.now());
   persistSoon();
   for (const row of rows) unsaved.get(scopePrefix(scope))?.delete(row);
-  enqueue(scope, { op: 'drop', rows: [...rows] });
+  enqueue(scope, { op: 'drop', rows: [...rows] }, () => rows.forEach((row) => noteSaved(draftKey(scope, row), '')));
 }
 
 /** Every `reply` object anywhere in `value` (the dock's rows, the Work panel's `actions`). */

@@ -35,6 +35,7 @@ const at = Date.now();
 const left = {
   'm/P1/newer\nstatus-note:N1:comment': { text: 'Old words', at },
   'm/P1/none\nstatus-note:N1:comment': { text: 'Queued on the computer since', at },
+  'm/P1/told\nstatus-note:N1:comment': { text: '', at, unsent: true },
   'm/P1/away\nstatus-note:N1:comment': { text: 'Typed without a connection', at, unsent: true },
 };
 let onPhone = JSON.stringify(left);
@@ -140,4 +141,33 @@ test('what is typed or queued while the list is read stays so', async () => {
   await saved();
   expect(replyDraft(chat, comment)).toBe('');
   expect(replyDraft(chat, why)).toBe('Typed now');
+});
+
+test('a comment queued while the computer was away stays gone, and the computer hears of it later', async () => {
+  const chat = scope('gone');
+  lists.gone = { drafts: {}, ownDrafts: { [comment]: 'Queued by now' } };
+  loadReplyDrafts(chat);
+  await saved();
+  expect(replyDraft(chat, comment)).toBe('Queued by now');
+  away.add('gone');
+  dropReplyDrafts(chat, [comment]);
+  await saved();
+  expect(replyDraft(chat, comment)).toBe('');
+  // What the next start of the app reads: gone, and not told yet.
+  const { text, unsent } = JSON.parse(onPhone)['m/P1/gone\nstatus-note:N1:comment'];
+  expect([text, unsent]).toEqual(['', true]);
+  away.delete('gone');
+  dropReplyDrafts(chat, [comment]);
+  await saved();
+  expect(JSON.parse(onPhone)['m/P1/gone\nstatus-note:N1:comment']).toBe(undefined);
+});
+
+test('gone since an earlier run: the computer is told, and its old words do not come back', async () => {
+  lists.told = { drafts: {}, ownDrafts: { [comment]: 'Queued before the restart' } };
+  loadReplyDrafts(scope('told'));
+  await saved();
+  await saved();
+  expect(replyDraft(scope('told'), comment)).toBe('');
+  expect(sent('told', 'set').map(({ text }) => text)).toEqual(['']);
+  expect(JSON.parse(onPhone)['m/P1/told\nstatus-note:N1:comment']).toBe(undefined);
 });
