@@ -1232,6 +1232,8 @@ export type QueuedSuggestion = {
   id: string;
   title: string;
   suggestionType: { id: string; word: string; icon: string } | null;
+  /** The user's words that go with it, empty without any; absent from an older core. */
+  comment?: string;
   takeBack: { label: string; command: UserAction };
 };
 

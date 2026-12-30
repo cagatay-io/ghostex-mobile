@@ -78,7 +78,9 @@ export function startInboxRun(kind: InboxRunKind = 'main', within: string | null
 }
 
 /** What a row's menu writes to the agent with, once its item is on screen. */
-export type InboxWrite = 'reply' | 'askForChanges';
+export type InboxWrite = 'reply' | 'comment' | 'askForChanges';
+/** The box the words of `written` go back in. */
+const boxOf = ({ comment }: InboxWritten): InboxWrite => (comment === true ? 'comment' : 'reply');
 let write: { on: InboxStepId; with: InboxWrite; words?: string } | null = null;
 
 /** The box the item that just came on screen was opened for, and the words of a reply that was just taken back. */
@@ -162,8 +164,8 @@ function undoAwayFromRun(last: Held): void {
       void takeBackInboxAnswer(machineId, item, answerId, written);
   if (only === undefined || reply === undefined) return;
   const on = { item: inboxItemKey(only.machineId, only.item) };
-  if (!openInInboxRun(on, 'reply')) return;
-  write = { on, with: 'reply', words: reply };
+  if (!openInInboxRun(on, boxOf(only.written))) return;
+  write = { on, with: boxOf(only.written), words: reply };
   const { navigateWhenReady, navigationRef } = require('../app/deepLinks') as typeof DeepLinksModule;
   // Back to the one under the chat: a second one on top leaves the words to that one.
   navigateWhenReady(() => navigationRef.navigate('InboxCatchUp', undefined, { pop: true }));
@@ -191,7 +193,7 @@ export function skipInboxProject(project: string): void {
 
 /**
  * Marks what is on screen and sends what `commandOf` gives for each of its items. `on` is what the reader saw: a tap
- * that lands after something else came up does nothing.
+ * that lands after something else came up does nothing. Whether anything was taken.
  */
 export function answerInInboxRun(
   on: InboxStepId,
@@ -200,10 +202,10 @@ export function answerInInboxRun(
   commandOf: (item: InboxItem) => unknown,
   /** An answer that goes on in its chat, which opens now: there is no Undo to wait out. */
   inChat = false,
-): void {
+): boolean {
   const run = inboxRun();
-  if (run === null || !sameStep(run.current, on)) return;
-  answerEach(run, run.taken(), commandOf, label, inChat, (next, name) => next.take(mark, label, name));
+  if (run === null || !sameStep(run.current, on)) return false;
+  return answerEach(run, run.taken(), commandOf, label, inChat, (next, name) => next.take(mark, label, name));
 }
 
 /** Clear all of the Catch up through what is finished: all of it is seen, behind one Undo. */
@@ -221,7 +223,7 @@ function answerEach(
   label: string,
   inChat: boolean,
   take: (next: InboxRun, name: string) => void,
-): void {
+): boolean {
   const taken = entries.flatMap((entry) => {
     const project = run.project(entry.project);
     const command = commandOf(entry.item);
@@ -229,13 +231,17 @@ function answerEach(
       ? []
       : [{ project, item: entry.item, command, answerId: randomUuid() }];
   });
-  if (taken.length === 0) return;
+  if (taken.length === 0) return false;
   const atOnce = inChat || taken.some(({ command }) => ownerAnswer(command) !== null);
   const name = randomUuid();
   const wait = atOnce ? 0 : Math.min(...taken.map(({ project, command }) => undoMsOf(project.machineId, command)));
   const writtenOf = (command: object): InboxWritten => {
-    const { text, picks } = command as { text?: unknown; picks?: string[] };
-    return { reply: typeof text === 'string' ? text : undefined, picks };
+    const { text, picks, comment } = command as { text?: unknown; picks?: string[]; comment?: unknown };
+    return {
+      reply: typeof text === 'string' ? text : undefined,
+      picks,
+      ...(comment === true ? { comment } : {}),
+    };
   };
   const answers = taken.map(({ project: { machineId, projectId }, item, command, answerId }) => ({
     machineId,
@@ -266,6 +272,7 @@ function answerEach(
   }
   sending = false;
   follow();
+  return true;
 }
 
 /** The run after its computers brought items back. */
@@ -290,8 +297,8 @@ export function undoInInboxRun(): void {
   held = held.filter((one) => one !== last);
   const waits = last.until > Date.now();
   const on = inboxRun()?.current ?? null;
-  const reply = last.answers.length === 1 ? last.answers[0]?.written.reply : undefined;
-  if (waits && on !== null && reply !== undefined) write = { on, with: 'reply', words: reply };
+  const written = last.answers.length === 1 ? last.answers[0]?.written : undefined;
+  if (waits && on !== null && written?.reply !== undefined) write = { on, with: boxOf(written), words: written.reply };
   void Promise.all(
     last.answers.map(({ machineId, projectId, item, answerId, written }) =>
       waits

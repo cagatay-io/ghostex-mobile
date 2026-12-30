@@ -2524,6 +2524,11 @@ export const InboxCopy = localized({
   snoozed: (count: number) => `${count} snoozed`,
   /** After Queue it: the suggestion waits at the chat box of `chat`, which is not on the screen. */
   queuedIn: (chat: string) => (chat.length > 0 ? `Queued in ${chat}` : 'Queued'),
+  /** Beside Queue it: it goes into the queue with the user's words, and what its box asks. */
+  commentAndQueue: 'Comment + queue',
+  commentHint: 'Your comment goes to the agent with this suggestion…',
+  /** Under a suggestion in the queue that has one. */
+  yourComment: 'Your comment: {comment}',
   muted: (count: number) => plural(count, 'muted project', 'muted projects'),
   projects: 'Projects',
   projectsShown: (shown: number, all: number) => (shown === all ? 'All projects' : `${shown} of ${all} projects`),
