@@ -34,6 +34,7 @@ import { agentAccent } from './agentColors';
 import { Glyph } from './icons';
 import { arr, isTrue, obj, str, type JsonRecord } from './json';
 import { degradedNoteFor, effortFor, reasoningFor } from './modelMenuState';
+import { ModelMenuHelp } from './ModelMenuHelp';
 import { ModelMenuLine } from './ModelMenuLine';
 import { ModelMenuChoices, ModelMenuTray } from './ModelMenuTray';
 import { Sheet } from './Sheet';
@@ -119,6 +120,9 @@ export function ModelMenuSheet({
   const [query, setQuery] = useState('');
   /** The Mode page is open. */
   const [modeOpen, setModeOpen] = useState(false);
+  /** The ⓘ's box with the icons' names is open; it stands above the slider's line, at `lineTop`. */
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [lineTop, setLineTop] = useState(0);
   const list = useRef<ScrollViewInstance>(null);
   /** The agent tabs, which scroll sideways when they do not fit. */
   const tabStrip = useRef<ScrollViewInstance>(null);
@@ -131,6 +135,7 @@ export function ModelMenuSheet({
   useEffect(() => {
     if (!visible) return;
     // Every visit starts on the session's own agent with an empty search (state.rs, `show_model_menu`).
+    setHelpOpen(false);
     setCursor(null);
     setEffort(null);
     setOpenButton(null);
@@ -564,7 +569,9 @@ export function ModelMenuSheet({
           mode={mode ?? null}
           disabled={disabled}
           sessionScope={sessionScope}
-          canRefresh={refresh !== null}
+          helpOpen={helpOpen}
+          onTop={setLineTop}
+          onHelp={() => setHelpOpen(true)}
           onEffort={setLevel}
           onActivate={activate}
           onMode={() => setModeOpen(true)}
@@ -585,6 +592,16 @@ export function ModelMenuSheet({
           onApply={apply}
           {...(applyLabel !== undefined ? { label: applyLabel } : {})}
         />
+        {helpOpen ? (
+          <ModelMenuHelp
+            lineTop={lineTop}
+            mode={mode ?? null}
+            fast={fastSetting !== undefined}
+            canRefresh={refresh !== null}
+            canAddAgent={isTrue(menu, 'addAgent')}
+            onClose={() => setHelpOpen(false)}
+          />
+        ) : null}
       </View>
     </Sheet>
   );

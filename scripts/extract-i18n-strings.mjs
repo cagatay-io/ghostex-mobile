@@ -14,6 +14,7 @@ import { join, relative } from 'node:path';
 
 const root = new URL('..', import.meta.url).pathname;
 const SOURCES = [
+  'src/chat/native/composer/ModelMenuHelp.tsx',
   'src/chat/native/transcript/UnsendControls.tsx',
   'src/copy.ts',
   'src/copy',
