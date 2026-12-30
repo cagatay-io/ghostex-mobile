@@ -153,7 +153,8 @@ export function sectionActions(projects: readonly InboxProject[]): SectionAction
       run: () => void readAllPings(projects),
     },
     {
-      key: 'merge-all',
+      // Which ones: the menu's guard holds a tap that falls just after they changed (InboxScreen.tsx).
+      key: `merge-all:${JSON.stringify(mergeable(projects).map(({ project, item }) => [project.key, item.sessionId, item.id, item.offer]))}`,
       label: InboxCopy.mergeAll,
       note: InboxCopy.mergeAllNote(mergeable(projects).length),
       icon: 'git-merge',

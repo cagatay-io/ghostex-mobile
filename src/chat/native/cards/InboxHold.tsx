@@ -13,6 +13,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { InboxCopy } from '../../../copy';
 import { themedStyles } from '../transcript/theme';
 import { arr, obj, str, type JsonRecord } from './json';
 
@@ -61,6 +62,23 @@ export function onlyDrawn(section: JsonRecord): JsonRecord {
     return { ...press, command: { ...command, ...kept('statusIds', 'statusId'), ...kept('pageIds', 'pageId') } };
   };
   return { ...section, queueAll: of(section.queueAll), markAllRead: of(section.markAllRead) };
+}
+
+/**
+ * The Pings header while newer pings wait behind the pill: Merge everything takes and counts only the ones drawn
+ * (`merge_action` over the drawn rows in desktop's `work_cards/dock_lists.rs`).
+ */
+export function mergesDrawn(pings: JsonRecord, drawn: JsonRecord[]): JsonRecord {
+  const all = obj(pings.mergeAll);
+  const command = obj(all?.command);
+  if (all === null || command === null) return pings;
+  const shown = new Set(drawn.flatMap((row) => [row, ...arr(row.duplicates).map(obj)].map((one) => str(one, 'key'))));
+  const keys = arr(command.keys).filter((key) => typeof key === 'string' && shown.has(key));
+  return {
+    ...pings,
+    mergeAll:
+      keys.length === 0 ? null : { ...all, hint: InboxCopy.mergeAllNote(keys.length), command: { ...command, keys } },
+  };
 }
 
 /** The pill's words: "1 new", "2 new". */
