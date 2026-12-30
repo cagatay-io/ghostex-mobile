@@ -5201,5 +5201,18 @@
  "Show this screen on my other devices": "Mostrar esta pantalla en mis otros dispositivos",
  "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "Resumen pliega cada respuesta anterior en una línea. Normal muestra todas las respuestas. Detallado muestra también todo el trabajo entre respuestas. Más acciones > Vista en un chat elige la vista de ese chat.",
  "Account removed": "Cuenta eliminada",
- "Use this computer’s login or switch accounts to send this.": "Usa el inicio de sesión de este equipo o cambia de cuenta para enviar esto."
+ "Use this computer’s login or switch accounts to send this.": "Usa el inicio de sesión de este equipo o cambia de cuenta para enviar esto.",
+ "Removed account": "Cuenta eliminada",
+ "Removed from Ghostex. Use this computer's login, or add an account in Settings.": "Se eliminó de Ghostex. Usa la sesión de esta computadora o agrega una cuenta en Ajustes.",
+ "Removed from Ghostex. Use this computer's login, or switch to another account.": "Se eliminó de Ghostex. Usa la sesión de esta computadora o cambia a otra cuenta.",
+ "This chat's {agent} account was removed from Ghostex. It keeps running for now; use this computer's login before it signs out or restarts.": "La cuenta de {agent} de este chat se eliminó de Ghostex. Por ahora sigue funcionando; usa la sesión de esta computadora antes de que cierre sesión o se reinicie.",
+ "This chat's {agent} account was removed from Ghostex. It keeps running for now; use this computer's login, or switch to another account, before it signs out or restarts.": "La cuenta de {agent} de este chat se eliminó de Ghostex. Por ahora sigue funcionando; usa la sesión de esta computadora o cambia a otra cuenta antes de que cierre sesión o se reinicie.",
+ "This chat's {agent} account was removed from Ghostex. Use this computer's login to continue. Waiting messages stay queued until then.": "La cuenta de {agent} de este chat se eliminó de Ghostex. Usa la sesión de esta computadora para continuar. Los mensajes en espera seguirán en cola hasta entonces.",
+ "This chat's {agent} account was removed from Ghostex. Use this computer's login, or switch to another account. Waiting messages stay queued until then.": "La cuenta de {agent} de este chat se eliminó de Ghostex. Usa la sesión de esta computadora o cambia a otra cuenta. Los mensajes en espera seguirán en cola hasta entonces.",
+ "This computer's login": "Sesión de esta computadora",
+ "Use login →": "Usar sesión →",
+ "Use this computer's login": "Usar la sesión de esta computadora",
+ "Uses Claude Code's own sign-in on this computer.": "Usa el inicio de sesión propio de Claude Code en esta computadora.",
+ "Uses Codex's own sign-in on this computer.": "Usa el inicio de sesión propio de Codex en esta computadora.",
+ "{account} was removed": "Se eliminó {account}"
 }

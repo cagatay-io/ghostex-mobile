@@ -21,6 +21,7 @@ import { AGENT_ICONS } from '../../../assets/agentIcons.generated';
 import { maskAccountSlot, maskEmail } from '../../../broadcast/mask';
 import { useWasmMaskedText, useWasmMaskedTexts } from '../../../broadcast/wasmMask';
 import { UsageCopy } from '../../../copy';
+import { coreText } from '../../../i18n/coreText';
 import { useBroadcastMode } from '../../../settingsSync/broadcastMode';
 import { currentProblem, usageColumns, usageLines, USAGE_COLUMNS, type UsageColumn } from './accountUsage';
 import { Glyph } from './icons';
@@ -184,7 +185,13 @@ function SessionBlocks({
       <View style={[styles.account, str(session, 'activeLabel').length > 0 ? styles.accountActive : null]}>
         <NameLine
           account={obj(session.current)}
-          name={broadcastMode ? maskAccountSlot(0) : str(session, 'name')}
+          name={
+            broadcastMode
+              ? maskAccountSlot(0)
+              : str(session, 'name') === 'Removed account'
+                ? coreText('Removed account')
+                : str(session, 'name')
+          }
           email={broadcastMode ? (email.length > 0 ? maskEmail(email) : '') : email}
           active={str(session, 'activeLabel')}
         >
@@ -200,7 +207,7 @@ function SessionBlocks({
           ) : null}
         </NameLine>
         {problem !== null ? (
-          <Text style={styles.paragraph}>{maskText(problem.message)}</Text>
+          <Text style={styles.paragraph}>{coreText(maskText(problem.message))}</Text>
         ) : null}
         {broadcastMode ? (
           <Text style={styles.paragraph}>Usage hidden in Broadcast mode.</Text>
@@ -220,18 +227,19 @@ function SessionBlocks({
           const record = obj(row) ?? {};
           const slotNumber = useOwnLogin ? 0 : ++savedSlot;
           const rowName = useOwnLogin
-            ? str(row, 'name')
+            ? coreText(str(row, 'name'))
             : broadcastMode
               ? maskAccountSlot(slotNumber)
               : str(row, 'name');
+          const rowAction = useOwnLogin ? coreText(str(row, 'action')) : str(row, 'action');
           const rowEmail = str(row, 'email');
           const displayRowEmail = broadcastMode ? (rowEmail.length > 0 ? maskEmail(rowEmail) : '') : rowEmail;
-          const subtitle = rowError.length > 0 ? maskText(rowError) : useOwnLogin ? str(row, 'detail') : '';
+          const subtitle = rowError.length > 0 ? maskText(rowError) : useOwnLogin ? coreText(str(row, 'detail')) : '';
           return (
             <Pressable
               key={`${index}:${useOwnLogin ? 'own-login' : str(row, 'id')}`}
               accessibilityRole="button"
-              accessibilityLabel={`${rowName} ${str(row, 'action')}`}
+              accessibilityLabel={`${rowName} ${rowAction}`}
               disabled={busy}
               onPress={() =>
                 onCommand(
@@ -246,7 +254,7 @@ function SessionBlocks({
               style={({ pressed }) => [styles.account, pressed ? styles.pressed : null, busy ? styles.dim : null]}
             >
               <NameLine account={record} name={rowName} email={displayRowEmail}>
-                <Text style={styles.accountAction}>{str(row, 'action')}</Text>
+                <Text style={styles.accountAction}>{rowAction}</Text>
               </NameLine>
               {subtitle.length > 0 ? (
                 <Text style={styles.paragraph}>{subtitle}</Text>
