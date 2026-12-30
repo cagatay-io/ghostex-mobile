@@ -44,6 +44,7 @@ export const COMPUTER_ONLY_SETTINGS: readonly ComputerOnlySetting[] = [
   {"key":"chatAnswersWaitForIdle","title":"Send form answers","page":"Chat","tab":"chat","words":[]},
   {"key":"chatPageOpenTarget","title":"Open Live pages in","page":"Chat","tab":"chat","words":[]},
   {"key":"sessionChatConfirmEscapeInterrupt","title":"Interrupt with","page":"Chat Box","tab":"chatBox","words":[]},
+  {"key":"chatTabIndents","title":"Tab indents","page":"Chat Box","tab":"chatBox","words":[]},
   {"key":"chatTabQueues","title":"Tab to queue","page":"Chat Box","tab":"chatBox","words":[]},
   {"key":"chatAutoList","title":"Auto List","page":"Chat Box","tab":"chatBox","words":[]},
   {"key":"chatBranchChangedCard","title":"Branch changed card","page":"Chat Box","tab":"chatBox","words":[]},

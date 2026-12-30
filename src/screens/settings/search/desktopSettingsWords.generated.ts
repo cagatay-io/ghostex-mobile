@@ -216,6 +216,12 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "options": [],
     "keywords": []
   },
+  "chatComposerMinLines": {
+    "title": "Lines in the chat box",
+    "subtitle": "How many lines of text the chat box shows while it is empty. It still grows with a longer message, up to a third of the chat. The phone has its own in its Settings > Chat.",
+    "options": [],
+    "keywords": []
+  },
   "chatComposerTerminalButton": {
     "title": "Terminal button in the chat box",
     "subtitle": "Show the Terminal View button in the chat box. Off, Terminal View is in the ••• menu, and the ••• button turns red with the reason when the terminal has a problem.",
