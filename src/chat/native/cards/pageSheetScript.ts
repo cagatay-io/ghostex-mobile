@@ -147,7 +147,7 @@ export const PAGE_SCRIPT = `(() => {
   const isPageAsset = (src) => /^https?:\\/\\/[^/]+\\/visual\\/[0-9a-f]{32}\\/asset\\/[0-9a-f]{32}$/i.test(src);
   // A picture kept beside the page (server/src/visual_pages/parts/media.rs). The viewer loads it by its
   // address, also one the page has not loaded yet: a gallery holds many, too much to hand over drawn.
-  const isKeptPicture = (src) => /^https?:\\/\\/[^/]+\\/visual\\/video\\/[0-9a-f]{32}\\/stream$/i.test(src);
+  const isKeptPicture = (src) => /^https?:\\/\\/[^/]+\\/visual\\/video\\/[0-9a-f]{32}\\/stream$/.test(src);
   const nameOf = (src) => {
     if (/^data:/i.test(src)) {
       const type = ((/^data:image\\/([a-z0-9.+-]+)/i.exec(src) || [])[1] || 'png').toLowerCase();
@@ -188,7 +188,7 @@ export const PAGE_SCRIPT = `(() => {
       const src = readable(img);
       if (!src) continue;
       if (img === tapped) index = images.length;
-      const kind = img.getAttribute('data-gx-kind');
+      const kind = img.getAttribute('data-gx-kind') || '';
       images.push({ src, name: isKeptPicture(src) ? 'image.' + (/^[a-z]{3,4}$/.test(kind) ? kind : 'png') : nameOf(src) });
     }
     if (index >= 0) send({ type: 'images', index, images });
