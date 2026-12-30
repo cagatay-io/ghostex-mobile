@@ -1,9 +1,9 @@
 /**
  * The Library: every file your agents made for you, on all your computers, as thumbnails by day at first. Media Gen
- * is one tap away at the top; a hold on a file has its actions.
+ * is one tap away at the bottom right; a hold on a file has its actions.
  *
  * CDXC:Library 2026-12-30 DECISION:
- * User: "let's somehow please merge this with media gen, so we can show the media gen stuff with 1 click but hidden by default / also we need details view and thumbnails view and grouping and sorting pls". And: "we need to see list of projects to filter in but shows me field to type in to filter, and we need to show the projects by most recent". On the phone Media Gen keeps its own screen, with its box at the bottom.
+ * User: "let's somehow please merge this with media gen, so we can show the media gen stuff with 1 click but hidden by default / also we need details view and thumbnails view and grouping and sorting pls". And: "we need to see list of projects to filter in but shows me field to type in to filter, and we need to show the projects by most recent". User (Q3954): "Also, please, MediaGen, not a button on the top right. I want a circle bottom right that I click to generate. It should say MediaGen or something, so it's bigger and more prominent bottom right of the file thingy." On the phone Media Gen keeps its own screen, opened from the prominent bottom-right button.
  * SEE-ALSO: apps/desktop/src/app/native_library/ in the main repo (the desktop's page).
  */
 
@@ -481,7 +481,6 @@ export default function LibraryScreen({ navigation }: Props) {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.chips}
         >
-          {chip(LibraryCopy.mediaGen, false, LibraryCopy.mediaGen, () => navigation.navigate('MediaGen'), false)}
           {chip(
             project === null ? LibraryCopy.allProjects : project === NO_PROJECT ? LibraryCopy.noProject : shown(project),
             project !== null,
@@ -552,6 +551,26 @@ export default function LibraryScreen({ navigation }: Props) {
         ListEmptyComponent={empty ?? undefined}
         ListFooterComponent={footer}
       />
+
+      {!keyboardOpen ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={LibraryCopy.mediaGen}
+          onPress={() => navigation.navigate('MediaGen')}
+          style={({ pressed }) => [
+            styles.mediaFab,
+            {
+              backgroundColor: appearance.accent,
+              right: Math.max(insets.right, 16) + 4,
+              bottom: Math.max(insets.bottom, 16) + 12,
+              opacity: pressed ? 0.85 : 1,
+            },
+          ]}
+        >
+          <Glyph name="wand" size={18} color={appearance.accentForeground} />
+          <Text style={[styles.mediaFabLabel, { color: appearance.accentForeground }]}>{LibraryCopy.mediaGen}</Text>
+        </Pressable>
+      ) : null}
 
       <ProjectSheet
         visible={sheet === 'project'}
@@ -692,7 +711,23 @@ const styles = StyleSheet.create({
   chips: { gap: 6, paddingHorizontal: 12 },
   chipLabel: { maxWidth: 200 },
   list: { flex: 1 },
-  listContent: { flexGrow: 1, paddingHorizontal: 12, paddingBottom: 24, gap: GAP },
+  listContent: { flexGrow: 1, paddingHorizontal: 12, paddingBottom: 96, gap: GAP },
+  mediaFab: {
+    position: 'absolute',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    height: 52,
+    paddingHorizontal: 20,
+    borderRadius: 26,
+    elevation: 6,
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+  },
+  mediaFabLabel: { fontSize: 15, fontWeight: '600' },
   rows: { gap: 2, paddingHorizontal: 4 },
   row: { flexDirection: 'row', gap: GAP, alignItems: 'stretch' },
   space: { flex: 1 },
