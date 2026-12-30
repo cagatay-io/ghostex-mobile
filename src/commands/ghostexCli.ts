@@ -764,16 +764,6 @@ export function forkSessionCommand(sessionId: string, messageId?: string): strin
 }
 
 /**
- * Bring back a fork to its parent chat: `ghostex bring-back-fork --session-id <id> [--project-id <id>] --json`.
- */
-export function bringBackForkCommand(sessionId: string, projectId?: string): string {
-  return (
-    `ghostex bring-back-fork --session-id ${shellQuote(requireId(sessionId, 'session id'))}` +
-    `${projectFlag(projectId)} --json`
-  );
-}
-
-/**
  * Keep-awake lease: `ghostex hold-sessions-awake --sessions-json <json>
  * --ttl-ms <n> --holder-id <id> [--release] --json`.
  *

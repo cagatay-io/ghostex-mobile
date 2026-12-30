@@ -208,7 +208,6 @@ import {
   makeMainCoordinator as makeMainCoordinatorWith,
   resolveCoordinatorThread as resolveCoordinatorThreadWith,
   sleepInactiveCoordinatorThreads as sleepInactiveCoordinatorThreadsWith,
-  bringBackFork as bringBackForkWith,
   unlinkLead as unlinkLeadWith,
   type SessionMenuFeedback,
 } from './session-menu-actions';
@@ -795,9 +794,6 @@ export function useSessionsScreenMenus({
           forkSessionCommand(message.sessionId),
           ProgressCopy.creatingTerminal(requireSession().item.projectTitle),
         );
-        return;
-      case 'bringBackFork':
-        void bringBackForkWith(machine, requireSession().item.session, menuFeedback);
         return;
       case 'exportSessionTranscript':
         void exportTranscript(requireSession());

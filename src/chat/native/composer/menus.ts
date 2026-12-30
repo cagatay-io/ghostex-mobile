@@ -415,7 +415,6 @@ const SHARED_PLACES = new Set([
   'markThreadDone',
   'copy',
   'tagAs',
-  'bringBackToParent',
   'closeAfterDone',
   'linkTo',
   'makeCoordinator',
