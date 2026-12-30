@@ -11,7 +11,7 @@
  * SEE-ALSO: server/src/outside_apps/http.rs in the Ghostex repo (what every call does and who may make it).
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { create } from 'zustand';
 
 import { chatMachineLink } from '../chat/rust/machine-link';
@@ -96,17 +96,20 @@ export async function readOutsideApps(machine: MachineConnectionTarget): Promise
  * The user's other computers with their projects, asked once: every one of them has to answer first. None while they
  * are asked, and on a computer whose Ghostex doesn't know the question.
  */
-export function useOtherComputers(machine: MachineConnectionTarget): readonly OtherComputer[] {
+export function useOtherComputers(machine: MachineRecord): readonly OtherComputer[] {
   const [computers, setComputers] = useState<readonly OtherComputer[]>([]);
+  // Its record is a new one each time it answers.
+  const asked = useRef(machine);
+  asked.current = machine;
   useEffect(() => {
     let gone = false;
-    void callOutsideApps(machine, { op: 'computers' }).then((answer) => {
+    void callOutsideApps(asked.current, { op: 'computers' }).then((answer) => {
       if (answer.ok && !gone) setComputers(parseOtherComputers(answer.value));
     });
     return () => {
       gone = true;
     };
-  }, [machine]);
+  }, [machine.id]);
   return computers;
 }
 

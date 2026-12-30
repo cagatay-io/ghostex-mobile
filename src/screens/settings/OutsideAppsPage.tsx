@@ -33,7 +33,7 @@ import {
   useOutsideAppsComputer,
   type OutsideAppsReading,
 } from '../../settings/outsideApps';
-import type { MachineConnectionTarget } from '../../machines/credentials';
+import type { MachineRecord } from '../../machines/store';
 import {
   elsewhereParams,
   type OtherComputer,
@@ -369,7 +369,7 @@ function AppView({
   onChange,
   onBack,
 }: {
-  machine: MachineConnectionTarget;
+  machine: MachineRecord;
   app: OutsideApp;
   state: OutsideAppsState;
   busy: boolean;

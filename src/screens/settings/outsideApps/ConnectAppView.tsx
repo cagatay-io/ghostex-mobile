@@ -112,11 +112,15 @@ export function ConnectAppView({
   const turn = useRef(0);
   useHoldAutoReload(stage !== 'pick' && stage !== 'done', 'connect-an-app');
 
+  // A computer's record is a new one each time it answers, also while the user is at the app's page: what ends the
+  // sign-in depends on which computer it is.
+  const computer = useRef(machine);
+  computer.current = machine;
   const endWindow = useCallback(() => {
     const id = windowId.current;
     windowId.current = null;
-    if (id !== null) void callOutsideApps(machine, { op: 'closeWindow', windowId: id });
-  }, [machine]);
+    if (id !== null) void callOutsideApps(computer.current, { op: 'closeWindow', windowId: id });
+  }, []);
 
   // Left, or another computer picked: the sign-in ends on the computer too.
   useEffect(
@@ -124,7 +128,7 @@ export function ConnectAppView({
       turn.current += 1;
       endWindow();
     },
-    [endWindow],
+    [machine.id, endWindow],
   );
 
   useEffect(() => {
@@ -153,12 +157,13 @@ export function ConnectAppView({
     const mine = ++turn.current;
     endWindow();
     setBusy(true);
+    setChecking(false);
     setError(null);
     setOffer(null);
     setCode('');
     setAsked(null);
     setStage('opening');
-    const answer = await changeOutsideApps(machine, { ...params, op: 'openWindow' });
+    const answer = await changeOutsideApps(machine, { ...params, op: 'openWindow' }, confirmReason());
     if (turn.current !== mine) {
       // Closed before the computer said which sign-in it opened: nobody else would end that one.
       const id = answer.ok ? answer.value.windowId : null;
