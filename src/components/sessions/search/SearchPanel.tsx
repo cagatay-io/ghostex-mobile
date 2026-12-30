@@ -113,6 +113,7 @@ export default function SearchPanel({
   );
   const empty = query.trim().length === 0;
   const chats = useClosedChats({
+    visible,
     machines: reporting,
     query: history ? query : '',
     projectId: projectHistory?.projectId ?? null,

@@ -614,9 +614,8 @@ export type SessionSearchSource = {
   open: readonly { session: GhostexSession; projectLabel: string }[];
   /** Closed sessions the computer reported for this query, newest closed first. */
   closed: readonly ClosedSession[];
-  /** The actual previous-sessions request, which may predate the current text. */
-  asked?: string;
-  listed?: (projectId: string, sessionId: string) => boolean;
+  /** A closed session confirmed by this computer's ordinary search names. */
+  byId?: (projectId: string, sessionId: string) => ClosedSession | undefined;
   active?: readonly GhostexSession[];
   /** The chats whose words matched this query, open sessions' included. */
   chatMatches?: readonly ChatMatch[];
@@ -906,13 +905,13 @@ export function searchSessions(
     const matches = [...titleMatched, ...chatMatched];
     if (parts.some(sessionIdWord)) {
       const seen = new Set(matches.map((item) => item.sessionId));
-      for (const closed of closedPool) {
-        const { sessionId, projectId } = closed;
-        const rest = parts.filter((word) => sessionIdWord(word) !== sessionId);
-        if (rest.length === parts.length) continue;
-        // Only a verbatim ID request can bypass the server's ordinary worker filter.
-        if ((source.asked === undefined || source.asked === sessionId) && !source.listed?.(projectId, sessionId))
+      for (const sessionId of new Set(parts.map(sessionIdWord))) {
+        if (!sessionId) continue;
+        const named = source.byId?.(projectId, sessionId);
+        if (!named || named.projectId !== projectId || named.sessionId !== sessionId || named.agentIcon === 'browser')
           continue;
+        const closed = closedPool.find((row) => row.sessionId === sessionId) ?? named;
+        const rest = parts.filter((word) => sessionIdWord(word) !== sessionId);
         if (source.active?.some((session) => session.projectId === projectId && session.sessionId === sessionId))
           continue;
         const text = searchText(closedFields(closed), catalog);

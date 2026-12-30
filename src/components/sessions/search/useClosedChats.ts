@@ -8,9 +8,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isLeftOutOfSearch, visibleSessions } from '../../../contract/mobileSummary';
 import { useInventoryStore } from '../../../inventory/store';
 import { machineDisplayLabel, type MachineRecord } from '../../../machines/store';
-import { chatId, useSearchNames } from '../../../search/names';
+import { chatId, historyNames, type ComputerNames } from '../../../search/names';
 import { useSettingsStore } from '../../../settings/store';
 import { searchClosedSessions } from '../../../sessions/closedSessions';
+import { sessionIdWord } from '../../../sessions/shortSessionId';
 import {
   searchSessions,
   type ChatMatch,
@@ -23,10 +24,12 @@ import {
 const CLOSED_QUERY_DEBOUNCE_MS = 300;
 
 export function useClosedChats({
+  visible,
   machines,
   query,
   projectId,
 }: {
+  visible: boolean;
   /** The computers that answered; none while the search is closed. */
   machines: readonly MachineRecord[];
   query: string;
@@ -35,11 +38,9 @@ export function useClosedChats({
 }): { groups: SessionSearchGroup[]; loading: boolean; failures: readonly string[]; retry: () => void } {
   const inventoriesByMachineId = useInventoryStore((state) => state.inventoriesByMachineId);
   const showShortIds = useSettingsStore((state) => state.settings.sessionsShowShortIds);
-  const names = useSearchNames((state) => state.byMachine);
-  const [answer, setAnswer] = useState<{ asked: string; closed: Record<string, ClosedSession[]> }>({
-    asked: '',
-    closed: {},
-  });
+  const lookup = projectId && showShortIds && query.trim().split(/\s+/).some(sessionIdWord) ? visible : null;
+  const [closedByMachine, setClosedByMachine] = useState<Record<string, ClosedSession[]>>({});
+  const [idChats, setIdChats] = useState<Record<string, ComputerNames>>({});
   const [chatMatchesByMachine, setChatMatchesByMachine] = useState<Record<string, ChatMatch[]>>({});
   const [loading, setLoading] = useState(true);
   const [failures, setFailures] = useState<string[]>([]);
@@ -49,6 +50,11 @@ export function useClosedChats({
   const ids = machines.map((machine) => machine.id).join('\n');
 
   useEffect(() => {
+    if (!visible) setIdChats((held) => (Object.keys(held).length ? {} : held));
+  }, [visible]);
+
+  useEffect(() => {
+    if (lookup === false) return;
     const asked = ++generation.current;
     setLoading(true);
     const timer = setTimeout(
@@ -57,7 +63,12 @@ export function useClosedChats({
         void Promise.all(
           machines.map(async (machine) => {
             try {
-              return { machine, found: await searchClosedSessions(machine, query, nowMs, projectId ?? undefined) };
+              const ordinary = searchClosedSessions(machine, query, nowMs, projectId ?? undefined);
+              if (!lookup) return { machine, found: await ordinary };
+              const names = historyNames(machine, idChats[machine.id]);
+              const [main, read] = await Promise.allSettled([ordinary, names]);
+              const found = main.status === 'fulfilled' ? main.value : null;
+              return { machine, found, names: read.status === 'fulfilled' ? read.value : undefined };
             } catch {
               return { machine, found: null };
             }
@@ -67,7 +78,10 @@ export function useClosedChats({
           const next: Record<string, ClosedSession[]> = {};
           const chats: Record<string, ChatMatch[]> = {};
           const failed: string[] = [];
-          for (const { machine, found } of answers) {
+          const byId: Record<string, ComputerNames> = {};
+          for (const { machine, found, names } of answers) {
+            if (names) byId[machine.id] = names;
+            if (lookup && !names && found !== null) failed.push(machineDisplayLabel(machine));
             if (found === null) {
               failed.push(machineDisplayLabel(machine));
             } else {
@@ -75,7 +89,8 @@ export function useClosedChats({
               chats[machine.id] = found.chatMatches;
             }
           }
-          setAnswer({ asked: query.trim(), closed: next });
+          setClosedByMachine(next);
+          if (lookup) setIdChats((held) => ({ ...held, ...byId }));
           setChatMatchesByMachine(chats);
           setFailures(failed);
           setLoading(false);
@@ -89,7 +104,7 @@ export function useClosedChats({
     };
     // `machines` changes on every inventory poll; refetch only when the computers, scope or query change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, ids, projectId, attempt]);
+  }, [query, ids, projectId, attempt, lookup]);
 
   const sources = useMemo((): SessionSearchSource[] => {
     // The phone lists one computer at a time, so a result names its computer once there are several.
@@ -106,15 +121,14 @@ export function useClosedChats({
           open: visibleSessions(summary.sessions)
             .filter((session) => !isLeftOutOfSearch(session))
             .map((session) => ({ session, projectLabel: session.projectName.trim() })),
-          closed: answer.closed[machine.id] ?? [],
-          asked: answer.asked,
-          listed: (project: string, id: string) => names[machine.id]?.byId.has(chatId(project, id)) === true,
+          closed: closedByMachine[machine.id] ?? [],
+          byId: (project: string, id: string) => idChats[machine.id]?.byId.get(chatId(project, id))?.closed,
           active: summary.sessions,
           chatMatches: chatMatchesByMachine[machine.id] ?? [],
         },
       ];
     });
-  }, [machines, inventoriesByMachineId, answer, names, chatMatchesByMachine]);
+  }, [machines, inventoriesByMachineId, closedByMachine, idChats, chatMatchesByMachine]);
 
   const groups = useMemo(
     () =>

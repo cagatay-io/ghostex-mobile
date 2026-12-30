@@ -267,10 +267,9 @@ function chatGroups(input: SearchInput, matcher: Matcher): SearchGroup[] {
         const key = chatId(projectId, sessionId);
         // Even a reopened worker that the ordinary open list filters out supersedes a cached closed chat.
         if (computer.summary.sessions.some((s) => s.sessionId === sessionId && s.projectId === projectId)) continue;
-        // A previous-sessions lookup by the original spelling may have returned a worker for restore.
+        // Previous Sessions may include workers. Only the names list confirms eligibility.
         const answer = computer.messages;
-        if (answer?.value?.closed != null && answer.query.trim() === sessionId && !computer.names?.byId.has(key))
-          continue;
+        if (answer?.value?.closed != null && !computer.names?.byId.has(key)) continue;
         consider({ computer, closed }, sessionId);
       }
     }

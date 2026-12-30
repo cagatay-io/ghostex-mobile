@@ -17,6 +17,19 @@ const closed = parseClosedSessionsPage({
   results: [chat('G1aaa', 'Report'), chat(id, 'Report'), { ...chat('G1bbb', id), projectId: 'P2def' }],
 }).sessions;
 
+function namesOf(chats: ReturnType<typeof closedChats>) {
+  return {
+    chats,
+    byId: new Map(chats.map((c) => [chatId(projectId, c.closed.sessionId), c])),
+    revisions: {},
+    pages: [],
+    automations: [],
+    work: [],
+    answered: [],
+    visualBase: '',
+  };
+}
+
 function computer(machineId: string, sessions: Record<string, unknown>[]): SearchComputer {
   const summary = parseMobileSummary(JSON.stringify({ projects: [{ projectId, name: 'Docs' }], sessions }));
   if (!summary) throw new Error('Missing summary');
@@ -98,6 +111,7 @@ test('exact IDs retain name rank before additional chats and ordinary title matc
     }).sessions,
   );
   c.messages = { query: 'g4k2p', value: { closed: chats, hits: [], building: null } };
+  c.names = namesOf(chats);
   const names = computer('N', [{ ...chat('G1aaa', id), lastInteractionAt: '2025-01-02T13:00:00Z' }]);
   const computers = [b, c, names, a];
   for (const kind of ['all', 'chats'] as const) {
@@ -167,6 +181,10 @@ test('closed chats need ordinary eligibility; a real message still opens at its 
   a.messages = { query: id, value: { closed: chats, hits: [], building: null } };
   expect(keys(search([a], 'g4k2p'))).toEqual([]);
   a.messages = { query: 'g4k2p', value: { closed: chats, hits: [hit], building: null } };
+  for (const kind of ['all', 'chats'] as const) {
+    expect(keys(search([a], 'g4k2p', true, kind))).toEqual(['message:closed:A:P1abc:G4k2p']);
+  }
+  a.names = namesOf(chats);
   const groups = search([a], 'g4k2p');
   expect(keys(groups)).toEqual(['closed:A:P1abc:G4k2p', 'message:closed:A:P1abc:G4k2p']);
   expect(
@@ -176,16 +194,6 @@ test('closed chats need ordinary eligibility; a real message still opens at its 
     }),
   ).toEqual([null, { query: 'g4k2p', messageId: 'M6' }]);
   a.messages = undefined;
-  a.names = {
-    chats,
-    byId: new Map(chats.map((c) => [chatId(projectId, c.closed.sessionId), c])),
-    revisions: {},
-    pages: [],
-    automations: [],
-    work: [],
-    answered: [],
-    visualBase: '',
-  };
   expect(keys(search([a], 'G4k2p.M12'))).toEqual(['closed:A:P1abc:G4k2p']);
   expect(keys(search([a], 'G4k2p.M12', false))).toEqual([]);
   const worker = computer('A', [{ ...chat(id, 'Task'), coordinatorSessionId: 'G1aaa' }]);
@@ -263,18 +271,22 @@ test('a late ID waits for every finger, the drag and the glide, but new words en
   expect([first([a], 'free'), first(late, 'free')]).toEqual(['open:A:G1aaa', 'open:B:G4k2p']);
 });
 
-test('project history checks the actual request before adding a duplicate title by ID', () => {
-  const history = (asked: string, query: string, showShortIds = true) => {
-    const source = { machineId: 'A', machineLabel: '', customSessionTags: undefined, open: [], closed, asked };
+test('history adds only a confirmed closed chat in the selected project', () => {
+  const history = (query: string, listed = true, showShortIds = true) => {
+    const byId = (project: string, key: string) =>
+      listed ? closed.find((row) => row.projectId === project && row.sessionId === key) : undefined;
+    const sessions = query.toLowerCase() === 'g4k2p' ? closed.filter((row) => row.sessionId === id) : [];
+    const source = { machineId: 'A', machineLabel: '', customSessionTags: undefined, open: [], closed: sessions, byId };
     return searchSessions([source], query, 0, { projectId, closedOnly: true, showShortIds }).flatMap((group) =>
       group.rows.map((row) => rowOfSession(row, query, false).key),
     );
   };
-  expect(history(id, 'g4k2p')).toEqual([]);
-  expect(history('g4k2p', id)).toEqual(['closed:A:P1abc:G4k2p']);
-  expect(history('G4k2p.M12', 'G4k2p.M12 Report')).toEqual(['closed:A:P1abc:G4k2p']);
-  expect(history('', 'g4k2p other')).toEqual([]);
-  expect(history('', id, false)).toEqual([]);
+  for (const query of [id, 'g4k2p', 'G4k2p.M12', 'G4k2p Report', 'Report G4k2p', 'G4k2p.M12 Report']) {
+    expect(history(query)).toEqual(['closed:A:P1abc:G4k2p']);
+    expect(history(query, false)).toEqual([]);
+  }
+  expect(history('g4k2p other')).toEqual([]);
+  expect(history(id, true, false)).toEqual([]);
 });
 
 test('an accented word matches titles but never promotes a similar ID', () => {
