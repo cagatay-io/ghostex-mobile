@@ -288,7 +288,7 @@ export function gbotsSpace(input: {
   return { bots, pinned, loose, departments };
 }
 
-/** Whether a chat was opened by Chief of Staff (its row's small "Chief" tag). */
+/** Whether Ghostex AI opened a GBot's chat (its row wears Ghostex AI's flower). */
 export function openedByChief(chat: Pick<GbotChatItem, 'openedBy'>): boolean {
   return chat.openedBy === 'chief';
 }
