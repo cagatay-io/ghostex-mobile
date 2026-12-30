@@ -97,7 +97,7 @@ type View_ = {
   log: LogEntry[];
   watching: { covered: number };
   /** The supervisor (`supervisor_view`, server/src/server/autopilot_judge.rs); its session once one exists. */
-  supervisor?: { projectId?: string; sessionId?: string; standIn?: string } | null;
+  supervisor?: { projectId?: string; sessionId?: string; standIn?: string | null } | null;
   /** The two supervisor rows' picks; absent on a computer whose Ghostex predates any-model picks (#765). */
   supervisorLabels?: SupervisorLabels;
   /**

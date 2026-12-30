@@ -77,8 +77,11 @@ export function AutopilotSupervisorRows({
 }: {
   machine: MachineRecord;
   labels: SupervisorLabels;
-  /** What it runs on instead of the pick, and why, only while it does (`stand_in_line` on the computer). */
-  standIn: string | undefined;
+  /**
+   * What it runs on instead of the pick, and why; null while it runs on the pick (`stand_in_line` on the
+   * computer). Absent on an older computer, which gets no line and no room for one.
+   */
+  standIn: string | null | undefined;
   /** Log lines the page asked for, which a pick's answer carries. */
   limit: number;
   /** A pick's answer: the page's new state. */
@@ -218,9 +221,11 @@ export function AutopilotSupervisorRows({
         onPress={() => void open('supervisor')}
       />
       {/* Keeps its height while it is empty, so nothing moves when the line comes or goes. */}
-      <Text style={[local.standIn, { color: P.ink(0.64) }]} numberOfLines={2}>
-        {standIn ?? ''}
-      </Text>
+      {standIn === undefined ? null : (
+        <Text style={[local.standIn, { color: P.ink(0.64) }]} numberOfLines={2}>
+          {standIn ?? ''}
+        </Text>
+      )}
       <PickRow
         title="When it's at its limit"
         help={
