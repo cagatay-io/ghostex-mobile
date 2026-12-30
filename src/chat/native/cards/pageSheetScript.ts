@@ -270,8 +270,10 @@ export type PageMessage =
    * answers changed since; `answers` is what goes along with the request.
    */
   | { type: 'askChanges' | 'askChangesAnswers'; path: string; title: string; toggle: boolean; answers: unknown }
-  /** Whether the page has Ask for changes beside its Submit (`askMenuScript`, PageSheet.tsx). */
+  /** Whether the page has Ask for changes in its bottom bar (its ⋯ menu beside Send, `askMenuScript`, PageSheet.tsx). */
   | { type: 'askPlace'; inBar: boolean }
+  /** Whether the page's floating "Write notes" box above the Send bar is open (`kit/setup.js`). */
+  | { type: 'notesBox'; open: boolean }
   /** The page started sending its answers (`body` is what it posts to `/answers`). */
   | { type: 'sending'; body: string }
   /** gxserver refused the answers (anything but stored, already stored, or a 5xx). */
@@ -356,6 +358,11 @@ true;`;
  */
 export function changeBoxScript(state: 'open' | 'cancelled' | 'asked' | 'unavailable'): string {
   return `window.__ghostexKit&&window.__ghostexKit.changeBox&&window.__ghostexKit.changeBox('${state}');true;`;
+}
+
+/** Closes the page's floating "Write notes" box above the Send bar (kit/setup.js), keeping its text in Anything else. */
+export function closeNotesBoxScript(): string {
+  return `window.__ghostexKit&&window.__ghostexKit.notesBox&&window.__ghostexKit.notesBox('close');true;`;
 }
 
 /** Sets the page's theme from the sheet's ⋯ menu (`window.__ghostexTheme`, server/src/visual_pages/kit.rs). */
@@ -451,6 +458,7 @@ export function readPageMessage(payload: string): PageMessage | null {
     };
   }
   if (message.type === 'askPlace') return { type: 'askPlace', inBar: message.inBar === true };
+  if (message.type === 'notesBox') return { type: 'notesBox', open: message.open === true };
   if (message.type === 'dictate') {
     return message.action === 'toggle' || message.action === 'cancel' || message.action === 'restore'
       ? { type: 'dictate', action: message.action }
