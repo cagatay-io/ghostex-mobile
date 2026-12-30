@@ -5199,5 +5199,11 @@
  "Enable leads for this project": "Activar líderes para este proyecto",
  "Normal": "Normal",
  "Show this screen on my other devices": "Mostrar esta pantalla en mis otros dispositivos",
- "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "Resumen pliega cada respuesta anterior en una línea. Normal muestra todas las respuestas. Detallado muestra también todo el trabajo entre respuestas. Más acciones > Vista en un chat elige la vista de ese chat."
+ "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "Resumen pliega cada respuesta anterior en una línea. Normal muestra todas las respuestas. Detallado muestra también todo el trabajo entre respuestas. Más acciones > Vista en un chat elige la vista de ese chat.",
+ "Update {name}?": "¿Actualizar {name}?",
+ "1 terminal or agent is running there. The update ends it. Your chats, projects and settings stay.": "Allí hay 1 terminal o agente en ejecución. La actualización lo cierra. Tus chats, proyectos y ajustes se conservan.",
+ "{count} terminals and agents are running there. The update ends them. Your chats, projects and settings stay.": "Allí hay {count} terminales y agentes en ejecución. La actualización los cierra. Tus chats, proyectos y ajustes se conservan.",
+ "Terminals and agents that are running there end with the update. Your chats, projects and settings stay.": "Los terminales y agentes en ejecución allí se cierran con la actualización. Tus chats, proyectos y ajustes se conservan.",
+ "Restart and update": "Reiniciar y actualizar",
+ "Installs Ghostex updates on that computer by itself while you're away, nothing is working, and no terminal is open there. Idle agents end, their chats stay.": "Instala actualizaciones de Ghostex en ese equipo por sí solo mientras estás ausente, no hay nada trabajando y ningún terminal está abierto allí. Los agentes inactivos se cierran, sus chats se conservan."
 }
