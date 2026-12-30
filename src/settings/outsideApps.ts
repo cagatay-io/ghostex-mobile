@@ -57,7 +57,7 @@ async function call(machine: MachineConnectionTarget, params: Params): Promise<A
     const timeout = params.op === 'read' ? READ_TIMEOUT_MS : TIMEOUT_MS;
     const answer = await chatMachineLink(machine).rpc('outsideApps', params, timeout);
     if (answer.error !== null) {
-      return { ok: false, refusal: { code: answer.error.code, message: answer.error.message } };
+      return { ok: false, refusal: { code: answer.error.code ?? '', message: answer.error.message } };
     }
     return { ok: true, value: answer.result };
   } catch (error) {

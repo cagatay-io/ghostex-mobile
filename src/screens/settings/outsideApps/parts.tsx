@@ -35,11 +35,11 @@ const LOGOS: Readonly<Record<string, ImageSourcePropType>> = {
   poke: require('../../../../assets/outside-apps/poke.webp'),
 };
 
-/** The app's logo; a plug for one the phone has none for. */
+/** The app's logo; a link for one the phone has none for. */
 export function AppLogo({ kind }: { kind: string | null }) {
   const appearance = useAppearance();
   const logo = kind === null ? undefined : LOGOS[kind];
-  if (logo === undefined) return <Glyph name="plug-connected" size={24} color={appearance.mutedGlyph} />;
+  if (logo === undefined) return <Glyph name="link" size={24} color={appearance.mutedGlyph} />;
   return <Image source={logo} style={{ width: 24, height: 24, borderRadius: 6 }} accessibilityIgnoresInvertColors />;
 }
 
