@@ -19,6 +19,7 @@ export const OTHER_GROUP = 'other';
 export const PROJECTS_GROUP = 'projects';
 
 export type AirGroup = {
+  /** What its fold is kept under. */
   key: string;
   /** A Space's; the other groups have names of their own. */
   name: string | null;
@@ -71,9 +72,18 @@ export function airGroups(sources: readonly AirSource[], list: AirList): AirGrou
     };
   };
   const other = group(OTHER_GROUP, null, '');
+  // By its name, as the computers' Spaces are joined: each computer can have an id of its own for the same Space, and
+  // the first computer's is the one in `spaces`, so a fold kept by id came undone when another computer was picked.
+  const taken = new Set<string>();
+  const keyOf = (space: (typeof spaces)[number]): string => {
+    const named = `space:${space.name.trim().toLowerCase()}`;
+    const key = taken.has(named) ? `${named}:${space.spaceId}` : named;
+    taken.add(key);
+    return key;
+  };
   return [
     // A hidden Space's projects stay its own, as in the Spaces row (../spaces/spaceFilter.ts `spaceRowItems`).
-    ...spaces.filter((space) => space.hidden !== true).map((space) => group(`space:${space.spaceId}`, space.name, space.spaceId)),
+    ...spaces.filter((space) => space.hidden !== true).map((space) => group(keyOf(space), space.name, space.spaceId)),
     ...(other.projects.length > 0 ? [other] : []),
   ];
 }
