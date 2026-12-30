@@ -65,6 +65,18 @@ function draftKey(scope: ReplyDraftScope, row: string): string {
  */
 export const SESSION_REPLY_ROW = 'reply';
 
+/**
+ * What the draft rows of a suggestion's own words end in: the comment that goes with it into the queue, and why it is
+ * dismissed. They stay with their suggestion and never become the session's one Reply draft (main repo,
+ * packages/gx-protocol/src/suggestion_types.rs `is_own_draft`).
+ */
+const OWN_DRAFTS = [':comment', ':why'];
+
+export const isOwnDraft = (row: string): boolean => OWN_DRAFTS.some((end) => row.endsWith(end));
+
+/** The row the comment on the Inbox item `id` is kept under, in its chat and in the Inbox of every project. */
+export const commentDraftRow = (id: string): string => `${id}:comment`;
+
 /** The row a Reply belongs to: the session's one draft for any `reply` object that names something. */
 export function replyDraftRow(reply: {
   item?: string;
@@ -139,6 +151,11 @@ function persistSoon(): void {
 
 /** Chats whose drafts were asked of gxserver this run. */
 const listed = new Set<string>();
+/**
+ * Chats whose gxserver keeps a suggestion's own drafts apart (`ownDrafts`). An older one would hand them to every app
+ * as the session's Reply, so it gets none and they stay on the phone.
+ */
+const keepsOwn = new Set<string>();
 /** Calls waiting per chat, sent one at a time so a late save cannot bring back a sent draft. */
 const queues = new Map<string, { calls: Record<string, unknown>[]; sending: boolean }>();
 /** Rows edited since their last save, per chat. */
@@ -193,11 +210,13 @@ export function loadReplyDrafts(scope: ReplyDraftScope): void {
     const answer = await call(scope, { op: 'list' });
     const remote = answer?.drafts;
     if (typeof remote !== 'object' || remote === null) return;
+    const own = answer?.ownDrafts;
+    const ownRows = typeof own === 'object' && own !== null ? (own as Record<string, unknown>) : null;
     const now = Date.now();
     useDrafts.setState((state) => {
       const drafts = { ...state.drafts };
       let changed = false;
-      for (const [row, text] of Object.entries(remote as Record<string, unknown>)) {
+      for (const [row, text] of Object.entries({ ...remote, ...ownRows } as Record<string, unknown>)) {
         if (typeof text !== 'string' || text.trim().length === 0 || drafts[`${prefix}${row}`] !== undefined) continue;
         drafts[`${prefix}${row}`] = { text, at: now };
         changed = true;
@@ -206,6 +225,13 @@ export function loadReplyDrafts(scope: ReplyDraftScope): void {
     });
     persistSoon();
     adoptLegacyDrafts(scope);
+    if (ownRows === null) return;
+    keepsOwn.add(prefix);
+    // Typed before the computer said that it keeps these.
+    for (const [key, { text }] of Object.entries(useDrafts.getState().drafts)) {
+      const row = key.slice(prefix.length);
+      if (key.startsWith(prefix) && isOwnDraft(row) && ownRows[row] !== text) saveSoon(scope, row);
+    }
   });
 }
 
@@ -218,7 +244,7 @@ function adoptLegacyDrafts(scope: ReplyDraftScope): void {
   const shared = `${prefix}${SESSION_REPLY_ROW}`;
   const drafts = useDrafts.getState().drafts;
   const legacy = Object.entries(drafts)
-    .filter(([key]) => key.startsWith(prefix) && key !== shared)
+    .filter(([key]) => key.startsWith(prefix) && key !== shared && !isOwnDraft(key))
     .sort((left, right) => right[1].at - left[1].at);
   if (legacy.length === 0) return;
   const newest = legacy[0];
@@ -252,6 +278,11 @@ export function keepReplyDraft(scope: ReplyDraftScope, row: string, text: string
     return { drafts };
   });
   persistSoon();
+  if (!isOwnDraft(row) || keepsOwn.has(scopePrefix(scope))) saveSoon(scope, row);
+}
+
+/** Saves `row` on the computer, as it stands after a pause. */
+function saveSoon(scope: ReplyDraftScope, row: string): void {
   const prefix = scopePrefix(scope);
   const rows = unsaved.get(prefix) ?? new Set<string>();
   unsaved.set(prefix, rows);

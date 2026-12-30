@@ -38,6 +38,7 @@ import { Animated, PanResponder, Platform, Pressable, Text, useWindowDimensions,
 import type { ChatDocument } from '../../rust/document';
 import type { RustChat } from '../../rust/useRustChat';
 import { InboxCopy } from '../../../copy';
+import { coreText } from '../../../i18n/coreText';
 import { ClearButton } from './InboxPings';
 import { runSnoozeChoice } from '../../../components/common/dialog/pickSnoozeEnd';
 import { Sheet } from '../composer/Sheet';
@@ -348,7 +349,11 @@ function CatchUpBody({
           </View>
         ) : null}
       </View>
-      <Answers of={phase === 'ask' ? obj(value.ask) : phase === 'end' ? obj(value.end) : obj(value.card)} dispatch={dispatch} />
+      <Answers
+        of={phase === 'ask' ? obj(value.ask) : phase === 'end' ? obj(value.end) : obj(value.card)}
+        dispatch={dispatch}
+        onReply={onReply}
+      />
       <Bar value={value} dispatch={dispatch} onReply={onReply} />
     </View>
   );
@@ -406,14 +411,27 @@ function useItemGuard(item: JsonRecord | null, phase = '', inSight = true): Answ
 
 /** The answers of an ask, Approve on what is for review, and on the last card what finished: one under another right above the bar (side by side in a low window), each with what picking it means
  * (desktop inbox_catch_up/answers.rs, which numbers them for its keys). */
-function Answers({ of: ask, dispatch }: { of: JsonRecord | null; dispatch: Dispatch }) {
+function Answers({
+  of: ask,
+  dispatch,
+  onReply,
+}: {
+  of: JsonRecord | null;
+  dispatch: Dispatch;
+  onReply: (reply: JsonRecord) => void;
+}) {
   const P = useTranscriptTheme();
   const styles = useStyles();
   const { height, fontScale } = useWindowDimensions();
   const low = useLowWindow();
   const seq = str(ask, 'seq') || str(ask, 'key');
   const guard = useItemGuard(ask);
-  const answers = arr(ask?.answers)
+  const comment = obj(ask?.comment);
+  const answers = [
+    ...arr(ask?.answers),
+    // A suggestion's Comment + queue comes after its Queue it: its box, where the others have a `command`.
+    ...(comment !== null ? [{ label: coreText(str(comment, 'label')), comment, busy: isTrue(obj(ask?.row), 'busy') }] : []),
+  ]
     .map(obj)
     .filter((answer): answer is JsonRecord => answer !== null);
   if (answers.length === 0) return null;
@@ -431,6 +449,8 @@ function Answers({ of: ask, dispatch }: { of: JsonRecord | null; dispatch: Dispa
     const command = obj(answer.command);
     // Always an icon, and many can be tapped in a row (desktop inbox_catch_up/answers.rs).
     const queues = isTrue(answer, 'queues');
+    const box = obj(answer.comment);
+    const icon = box !== null ? 'message-plus' : queues ? 'playlist-add' : null;
     const press = queues ? guard.tapThrough : guard.press;
     return (
       <Pressable
@@ -439,16 +459,16 @@ function Answers({ of: ask, dispatch }: { of: JsonRecord | null; dispatch: Dispa
         accessibilityRole="button"
         accessibilityLabel={spokenAnswer(label, recommended)}
         disabled={busy}
-        onPress={press(() => command !== null && dispatch(command as never))}
+        onPress={press(() => (box !== null ? onReply(box) : command !== null && dispatch(command as never)))}
         style={({ pressed }) => [
           styles.answer,
           beside && styles.beside,
-          queues && styles.queueAnswer,
+          icon !== null && styles.queueAnswer,
           { backgroundColor: pressed ? P.neutralFillPressed : P.neutralFill, opacity: busy ? 0.5 : 1 },
         ]}
       >
-        {queues ? (
-          <Glyph name="playlist-add" size={20} color={P.foreground} />
+        {icon !== null ? (
+          <Glyph name={icon} size={20} color={P.foreground} />
         ) : (
           <View style={[styles.answerWords, recommended && styles.starred]}>
             <Text style={styles.answerLabel}>{label}</Text>

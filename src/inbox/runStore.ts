@@ -78,7 +78,9 @@ export function startInboxRun(kind: InboxRunKind = 'main', within: string | null
 }
 
 /** What a row's menu writes to the agent with, once its item is on screen. */
-export type InboxWrite = 'reply' | 'askForChanges';
+export type InboxWrite = 'reply' | 'comment' | 'askForChanges';
+/** The box the words of `written` go back in. */
+const boxOf = ({ comment }: InboxWritten): InboxWrite => (comment === true ? 'comment' : 'reply');
 let write: { on: InboxStepId; with: InboxWrite; words?: string } | null = null;
 
 /** The box the item that just came on screen was opened for, and the words of a reply that was just taken back. */
@@ -162,8 +164,8 @@ function undoAwayFromRun(last: Held): void {
       void takeBackInboxAnswer(machineId, item, answerId, written);
   if (only === undefined || reply === undefined) return;
   const on = { item: inboxItemKey(only.machineId, only.item) };
-  if (!openInInboxRun(on, 'reply')) return;
-  write = { on, with: 'reply', words: reply };
+  if (!openInInboxRun(on, boxOf(only.written))) return;
+  write = { on, with: boxOf(only.written), words: reply };
   const { navigateWhenReady, navigationRef } = require('../app/deepLinks') as typeof DeepLinksModule;
   // Back to the one under the chat: a second one on top leaves the words to that one.
   navigateWhenReady(() => navigationRef.navigate('InboxCatchUp', undefined, { pop: true }));
@@ -234,8 +236,12 @@ function answerEach(
   const name = randomUuid();
   const wait = atOnce ? 0 : Math.min(...taken.map(({ project, command }) => undoMsOf(project.machineId, command)));
   const writtenOf = (command: object): InboxWritten => {
-    const { text, picks } = command as { text?: unknown; picks?: string[] };
-    return { reply: typeof text === 'string' ? text : undefined, picks };
+    const { text, picks, comment } = command as { text?: unknown; picks?: string[]; comment?: unknown };
+    return {
+      reply: typeof text === 'string' ? text : undefined,
+      picks,
+      ...(comment === true ? { comment } : {}),
+    };
   };
   const answers = taken.map(({ project: { machineId, projectId }, item, command, answerId }) => ({
     machineId,
@@ -290,8 +296,8 @@ export function undoInInboxRun(): void {
   held = held.filter((one) => one !== last);
   const waits = last.until > Date.now();
   const on = inboxRun()?.current ?? null;
-  const reply = last.answers.length === 1 ? last.answers[0]?.written.reply : undefined;
-  if (waits && on !== null && reply !== undefined) write = { on, with: 'reply', words: reply };
+  const written = last.answers.length === 1 ? last.answers[0]?.written : undefined;
+  if (waits && on !== null && written?.reply !== undefined) write = { on, with: boxOf(written), words: written.reply };
   void Promise.all(
     last.answers.map(({ machineId, projectId, item, answerId, written }) =>
       waits

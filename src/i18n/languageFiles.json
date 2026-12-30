@@ -1,42 +1,42 @@
 {
   "id": {
-    "sha256": "8cc195fa36cd3ff97ebba58f2520f930272088607fe52f758885938d6465c303",
-    "size": 311941
+    "sha256": "e0ace1263a90d7cb2098fb8901e2f741bd72ecdba07bb7255c936788001a5f53",
+    "size": 312076
   },
   "ru": {
-    "sha256": "3ed37f807ba30e6ba3fb9e22b012170c644c8aa9e35181b1092982708ae415d1",
-    "size": 518151
+    "sha256": "b8f87b8248391e622e4caaec946a56677f82dfcbece871b0369a187352303fbf",
+    "size": 518381
   },
   "zh-CN": {
-    "sha256": "ab0a57c7bf7fef836dbd2242bff33372bdbfc42681e563b3d4bf55571f8a1f6c",
-    "size": 296191
+    "sha256": "0292510018475ceabd9920c9affac695cc7245b6393cdc446a34a48892d8e55e",
+    "size": 296332
   },
   "ja": {
-    "sha256": "cfe826b60ac7f083c3b47a53eac75ec1888547500a42ec30869541bd0f15d69a",
-    "size": 428905
+    "sha256": "7dee138608af1884c9240bf4eae1974b8a6ef70ef9e7a30db198d6b54374489e",
+    "size": 429094
   },
   "fr": {
-    "sha256": "fa052d34600333849b8ee310417f642d9bbb2825d3add49e652120b968428e8c",
-    "size": 348368
+    "sha256": "13fdaf7ab62a8e09d255bf888e52d65c2c54e6a9e489b0fe1195d80163ae3925",
+    "size": 348530
   },
   "de": {
-    "sha256": "eed5ebbd4fc22836f32b465c9ca4474400ad5469a8aa9c6213fa8b2b081eb8df",
-    "size": 345448
+    "sha256": "4c130200aab97cb77d8876c10ca692a4594c4fdd5710e7a443682fa87394c616",
+    "size": 345594
   },
   "pt-BR": {
-    "sha256": "a5adfbed1ee758caf8cc6b5fb2ae276d22a3bea81f53178a9c3b4a26c309c051",
-    "size": 329961
+    "sha256": "144a4d5376f5a9943eda9fc80762fe57c1a98da84b3bd007ca9323384c14581e",
+    "size": 330107
   },
   "es": {
-    "sha256": "adae0fbe261dbb93a5289e991e1f8f5a06614214f5cabb62d7644aecf3b36c81",
-    "size": 334514
+    "sha256": "498c1ca7c5d4bb9cc5317770fdd1170e7b8705e7325d7216717e4fd7265c5c81",
+    "size": 334653
   },
   "pl": {
-    "sha256": "f90348d45201269b3fbb66873c31aa720292eacac63a2c310b1ce8def6d315dc",
-    "size": 330143
+    "sha256": "75eb80086bac40b9bcf58e0a376fb13f5c6ebbadbe48a727ae6165f90f1ea9fb",
+    "size": 330295
   },
   "tr": {
-    "sha256": "9b9c9bcbd348cae7fe21426a92a57a405468a9988f06859d5f5f72acf34944e0",
-    "size": 334078
+    "sha256": "99b263bceb3908a25bb7072de7041ac5771f1bc44b0ccd0a654bd0eb4c0a2f7f",
+    "size": 334210
   }
 }
