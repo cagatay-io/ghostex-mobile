@@ -56,8 +56,8 @@ import { ComputerIconGlyph } from '../../../components/sessions/ComputerIconGlyp
 import { ComputerNameText } from '../../../broadcast/ComputerName';
 import { ComputerIcon } from '../../../components/common/computerSearch';
 import { GhostexAiDot } from '../../../components/sessions/StatusDotStack';
-import { computerStatusSentence, GHOSTEX_AI_ACTIVITY_LABELS } from '../../../contract/ghostexAiElsewhere';
 import { CopyPathCopy } from '../../../copy/copyPath';
+import { GhostexAiCopy } from '../../../copy/ghostexAi';
 import { computerLook, useComputerIconsStore } from '../../../machines/computerIcons';
 import { machineNameById } from '../../../machines/store';
 import type { UnifiedChoiceMachine } from '../../../contract/unified/choices';
@@ -166,7 +166,7 @@ export function WherePill({
   const label =
     elsewhere === null
       ? pill.ariaLabel
-      : `${pill.ariaLabel}, ${computerStatusSentence(elsewhereComputerName(machineId, elsewhere), elsewhere)}`;
+      : `${pill.ariaLabel}, ${GhostexAiCopy.elsewhere[elsewhere](elsewhereComputerName(machineId, elsewhere))}`;
   const menu = pill.branchMenu ?? null;
   const place = (
     <>
@@ -331,9 +331,9 @@ function GhostexAiRow({ computer, on, onPress }: { computer: GhostexAiComputer; 
   const words = on
     ? null
     : computer.offline
-      ? 'Offline'
+      ? GhostexAiCopy.offline
       : activity !== null
-        ? GHOSTEX_AI_ACTIVITY_LABELS[activity]
+        ? GhostexAiCopy.activity[activity]
         : null;
   // The open one stays pickable: from an earlier chat it leads back to the one of now.
   const opens = on || !computer.offline;

@@ -29,29 +29,6 @@ export const GHOSTEX_AI_STATUS_WORDS: Record<GhostexAiStatus, string> = {
   attention: 'finished',
 };
 
-/** What the pill's list says beside a computer's Ghostex AI (desktop status.rs `tile_status_words`). */
-export const GHOSTEX_AI_ACTIVITY_LABELS: Record<GhostexAiActivity, string> = {
-  approval: 'Needs approval',
-  failed: 'Blocked or failed',
-  question: 'Has a question',
-  attention: 'Finished',
-  working: 'Working',
-};
-
-/** Which computer's Ghostex AI wants the user, and why (desktop status.rs `computer_status_sentence`). */
-export function computerStatusSentence(computer: string, status: GhostexAiStatus): string {
-  switch (status) {
-    case 'approval':
-      return `${computer} needs your approval`;
-    case 'failed':
-      return `${computer} is blocked or failed`;
-    case 'question':
-      return `${computer} has a question`;
-    case 'attention':
-      return `${computer} finished`;
-  }
-}
-
 function statusOf(session: GhostexSession, capabilities: GhostexSummaryCapabilities): Status | null {
   // No working crews: a working Ghostex AI shows no dot here, and working ranks below everything this dot says.
   const counts = countTileStatus([session], capabilities, new Set());

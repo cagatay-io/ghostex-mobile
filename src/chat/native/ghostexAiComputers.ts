@@ -16,6 +16,7 @@ import {
   type GhostexAiActivity,
   type GhostexAiStatus,
 } from '../../contract/ghostexAiElsewhere';
+import { GhostexAiCopy } from '../../copy/ghostexAi';
 import { useInventoryStore } from '../../inventory/store';
 import { mainHubMachineChoice } from './composer/draftProjectChoices';
 import { machineTargetFor } from '../../screens/terminal-screen/session-lookups';
@@ -44,7 +45,7 @@ export function elsewhereComputerName(machineId: string, status: GhostexAiStatus
   const computer = ghostexAiComputers().find(
     (other) => other.machineId !== machineId && ghostexAiStatus(inventories[other.machineId]) === status,
   );
-  return computer?.label ?? 'Another computer';
+  return computer?.label ?? GhostexAiCopy.anotherComputer;
 }
 
 /** The most urgent of what the Ghostex AIs on the computers other than `machineId` want; `null` without `machineId`. */
