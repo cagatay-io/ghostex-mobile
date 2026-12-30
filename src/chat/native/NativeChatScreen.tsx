@@ -1055,7 +1055,7 @@ export default function NativeChatScreen({
                     <NativeTranscript chat={chat} active={visible} sessionKey={attachSessionKey(machine.id, sessionId)} />
                     {/* Scroll-to-bottom, floating over the transcript's bottom edge. */}
                     {document === null ? null : <LoneScrollBottom />}
-                    {/* "Updating", in the middle at the same height; an interrupt toast takes its place. */}
+                    {/* "Loading", in the middle at the same height; an interrupt toast takes its place. */}
                     {composerShown && !composerExpanded && document?.savedCopy && !document.interruptToast ? (
                       <SavedCopyLine notice={document.savedCopy} dispatch={chat.dispatch} />
                     ) : null}
