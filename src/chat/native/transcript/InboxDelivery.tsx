@@ -1,7 +1,7 @@
 /**
  * What a thread sent to the Inbox, in its coordinator's chat: the line "From <thread>" with the time,
- * and under it a small card. A thread's Live page has the same line over its window card, and takes
- * the small card once it is answered (`PageCard.tsx`).
+ * and under it a row without a box, which shows while it is pressed. A thread's Live page has the same
+ * line over its window card, and takes the row once it is answered (`PageCard.tsx`).
  *
  * CDXC:Coordinators 2026-12-30 SEE-ALSO: packages/gx-chat-core/src/transcript/inbox_deliveries.rs
  * (the user's decisions, the words and the icons) and
@@ -47,7 +47,7 @@ export function Delivered({ message, children }: { message: ProjectedMessage; ch
   );
 }
 
-/** The small card: its icon and word with the check mark on the top row, the title under them. */
+/** The row: its icon, word and check mark on the top line, the title under them. */
 export function InboxCard({
   id,
   icon,
@@ -86,10 +86,7 @@ export function InboxCard({
       {...steadyHold(onHold)}
       nativeID={OWNS_HOLD}
       onLayout={onLayout}
-      style={({ pressed }) => [
-        styles.card,
-        { backgroundColor: theme.cardRow, borderColor: pressed ? theme.muted : theme.border },
-      ]}
+      style={({ pressed }) => [styles.card, pressed && { backgroundColor: theme.cardRow }]}
     >
       <View style={styles.top}>
         <Glyph name={hasGlyph(icon) ? icon : 'checkbox'} size={15} color={theme.cardMuted} />
@@ -170,16 +167,21 @@ export function InboxDelivery({ message, card }: { message: ProjectedMessage; ca
   );
 }
 
+const ROW_PADDING = 8;
+
 const styles = chatTextSheet({
   column: { minWidth: 0 },
   card: {
     minWidth: 0,
     gap: 3,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderWidth: 1,
+    // The box of a pressed row reaches past its words, which stand at the column's edge.
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    marginHorizontal: -ROW_PADDING,
+    paddingHorizontal: ROW_PADDING,
+    paddingVertical: 4,
     borderRadius: SINGLE_LINE_CARD.radius,
   },
   top: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 18 },
-  word: { flex: 1, minWidth: 0, fontSize: 12, lineHeight: 16, fontWeight: '500' },
+  word: { flexShrink: 1, minWidth: 0, fontSize: 12, lineHeight: 16, fontWeight: '500' },
 });
