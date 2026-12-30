@@ -730,7 +730,11 @@ function CoordinatorBoardList({ chat, document, onDone, afterSheet, focus = null
   // The groups the user has no part in sit under one fold at the end (gx-chat-core `work_panel::AGENT_FOLD`, with
   // the user's decision); a chat core from before it lists them by themselves.
   const agentFold = obj(obj(document?.coordinatorBoard)?.agentFold);
-  const boardGroups = [...arr(obj(document?.coordinatorBoard)?.groups), ...(agentFold === null ? [] : [agentFold])];
+  const coreGroups = obj(document?.coordinatorBoard)?.groups;
+  const boardGroups = useMemo(
+    () => [...arr(coreGroups), ...(agentFold === null ? [] : [agentFold])],
+    [coreGroups, agentFold],
+  );
   const focusSeq = focus?.seq ?? null;
   const focusGroup = focus?.group ?? null;
   useEffect(() => {
