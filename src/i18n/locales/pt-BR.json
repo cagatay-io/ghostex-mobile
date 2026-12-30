@@ -2602,6 +2602,10 @@
  "Pause phone push notifications while you are typing, clicking or focusing Ghostex on this or any connected computer. Phone pushes resume after 2 minutes away. Approval requests, alerts to check an action was you, and the Lock Screen Live Activity still go through.": "Pausa as notificações push do celular enquanto você digita, clica ou está com o Ghostex em foco neste ou em qualquer computador conectado. Os pushes do celular voltam após 2 minutos de ausência. Pedidos de aprovação, alertas para confirmar que uma ação foi sua e a Live Activity da Tela de Bloqueio ainda passam.",
  "Pause phone push notifications while you are typing, clicking or focusing Ghostex on this or any connected computer. Phone pushes resume after 2 minutes away. Security alerts and the Lock Screen Live Activity still go through.": "Pausar as notificações push do celular enquanto você digita, clica ou está com o Ghostex em foco neste ou em outro computador conectado. Os pushes voltam 2 minutos depois que você sai. Alertas de segurança e a Live Activity na Tela de Bloqueio continuam chegando.",
  "Paused": "Pausado",
+ "Queued message": "Mensagem na fila",
+ "{count} queued": "{count} na fila",
+ "{count} paused": "{count} em pausa",
+ "{count} not sent": "{count} não enviadas",
  "Pauses alerts from your computers while you are typing, clicking or focusing Ghostex on a connected computer. They resume after 2 minutes away. Approval requests and alerts to check an action was you still go through.": "Pausa os alertas dos seus computadores enquanto você digita, clica ou usa o Ghostex em um computador conectado. Eles voltam depois de 2 minutos longe. Pedidos de aprovação e alertas para conferir se uma ação foi sua continuam chegando.",
  "Pauses phone push notifications while you are typing, clicking or focusing Ghostex on a connected computer. Pushes resume after 2 minutes away. Approval requests, alerts to check an action was you, and the Lock Screen Live Activity still go through.": "Pausa as notificações push do celular enquanto você digita, clica ou está com o Ghostex em foco em um computador conectado. Os pushes voltam após 2 minutos de ausência. Pedidos de aprovação, alertas para confirmar que uma ação foi sua e a Live Activity da Tela de Bloqueio ainda passam.",
  "Pauses phone push notifications while you are typing, clicking or focusing Ghostex on a connected computer. Pushes resume after 2 minutes away. Security alerts and the Lock Screen Live Activity still go through.": "Pausa as notificações push do celular enquanto você digita, clica ou está com o Ghostex em foco em um computador conectado. Os pushes voltam 2 minutos depois que você sai. Alertas de segurança e a Live Activity na Tela de Bloqueio continuam chegando.",
@@ -5199,9 +5203,5 @@
  "Enable leads for this project": "Ativar líderes neste projeto",
  "Normal": "Normal",
  "Show this screen on my other devices": "Mostrar esta tela nos meus outros dispositivos",
- "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "Resumo recolhe cada resposta antiga em uma linha. Normal mostra todas as respostas. Detalhado mostra também todo o trabalho entre as respostas. Mais ações > Visualizar em um chat escolhe a visualização desse chat.",
- "Queued message": "Mensagem na fila",
- "{count} queued": "{count} na fila",
- "{count} paused": "{count} em pausa",
- "{count} not sent": "{count} não enviadas"
+ "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "Resumo recolhe cada resposta antiga em uma linha. Normal mostra todas as respostas. Detalhado mostra também todo o trabalho entre as respostas. Mais ações > Visualizar em um chat escolhe a visualização desse chat."
 }

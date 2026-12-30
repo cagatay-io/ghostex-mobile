@@ -2603,6 +2603,10 @@
  "Pause phone push notifications while you are typing, clicking or focusing Ghostex on this or any connected computer. Phone pushes resume after 2 minutes away. Approval requests, alerts to check an action was you, and the Lock Screen Live Activity still go through.": "当你在这台电脑或任何已连接的电脑上输入、点击或聚焦 Ghostex 时，暂停手机推送通知。离开 2 分钟后恢复手机推送。审批请求、确认操作是否为你本人的提醒，以及锁定屏幕上的实时活动仍会送达。",
  "Pause phone push notifications while you are typing, clicking or focusing Ghostex on this or any connected computer. Phone pushes resume after 2 minutes away. Security alerts and the Lock Screen Live Activity still go through.": "当你在此电脑或任何已连接的电脑上于 Ghostex 中输入、点击或聚焦时，暂停手机推送通知。离开 2 分钟后恢复推送。安全警报和锁定屏幕的实时活动仍会送达。",
  "Paused": "已暂停",
+ "Queued message": "排队中的消息",
+ "{count} queued": "{count} 条排队中",
+ "{count} paused": "{count} 条已暂停",
+ "{count} not sent": "{count} 条未发送",
  "Pauses alerts from your computers while you are typing, clicking or focusing Ghostex on a connected computer. They resume after 2 minutes away. Approval requests and alerts to check an action was you still go through.": "当你在已连接的电脑上输入、点击或正在使用 Ghostex 时，暂停来自你电脑的提醒。离开 2 分钟后恢复。审批请求和确认操作是否由你本人进行的提醒仍会送达。",
  "Pauses phone push notifications while you are typing, clicking or focusing Ghostex on a connected computer. Pushes resume after 2 minutes away. Approval requests, alerts to check an action was you, and the Lock Screen Live Activity still go through.": "当你在已连接的电脑上输入、点击或聚焦 Ghostex 时，暂停手机推送通知。离开 2 分钟后恢复推送。审批请求、确认操作是否为你本人的提醒，以及锁定屏幕上的实时活动仍会送达。",
  "Pauses phone push notifications while you are typing, clicking or focusing Ghostex on a connected computer. Pushes resume after 2 minutes away. Security alerts and the Lock Screen Live Activity still go through.": "当你在已连接的电脑上于 Ghostex 中输入、点击或聚焦时，暂停手机推送通知。离开 2 分钟后恢复推送。安全警报和锁定屏幕的实时活动仍会送达。",
@@ -5200,9 +5204,5 @@
  "Enable leads for this project": "为此项目启用主导者",
  "Normal": "常规",
  "Show this screen on my other devices": "在我的其他设备上显示这个屏幕",
- "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "摘要将每条较早的回复折叠成一行。常规显示所有回复。详细还会显示回复之间的全部工作。聊天中的 更多操作 > 视图 可为该聊天选择视图。",
- "Queued message": "排队中的消息",
- "{count} queued": "{count} 条排队中",
- "{count} paused": "{count} 条已暂停",
- "{count} not sent": "{count} 条未发送"
+ "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "摘要将每条较早的回复折叠成一行。常规显示所有回复。详细还会显示回复之间的全部工作。聊天中的 更多操作 > 视图 可为该聊天选择视图。"
 }

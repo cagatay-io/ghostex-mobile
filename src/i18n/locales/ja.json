@@ -2603,6 +2603,10 @@
  "Pause phone push notifications while you are typing, clicking or focusing Ghostex on this or any connected computer. Phone pushes resume after 2 minutes away. Approval requests, alerts to check an action was you, and the Lock Screen Live Activity still go through.": "このコンピューターまたは接続済みのコンピューターで、入力、クリック、Ghostex へのフォーカスをしている間、スマートフォンのプッシュ通知を一時停止します。離れて2分経つと再開します。承認リクエスト、操作があなた自身によるものかを確認する通知、ロック画面のライブアクティビティは、引き続き届きます。",
  "Pause phone push notifications while you are typing, clicking or focusing Ghostex on this or any connected computer. Phone pushes resume after 2 minutes away. Security alerts and the Lock Screen Live Activity still go through.": "このコンピューターまたは接続中のコンピューターで Ghostex に入力、クリック、またはフォーカスしている間、スマートフォンのプッシュ通知を一時停止します。離れてから2分後にプッシュが再開されます。セキュリティ通知とロック画面のライブアクティビティは引き続き届きます。",
  "Paused": "一時停止中",
+ "Queued message": "待機中のメッセージ",
+ "{count} queued": "待機中 {count} 件",
+ "{count} paused": "一時停止 {count} 件",
+ "{count} not sent": "未送信 {count} 件",
  "Pauses alerts from your computers while you are typing, clicking or focusing Ghostex on a connected computer. They resume after 2 minutes away. Approval requests and alerts to check an action was you still go through.": "接続中のコンピューターで入力、クリック、または Ghostex を前面で使用している間、コンピューターからの通知を一時停止します。2分間離れると再開します。承認の依頼と、操作が本人によるものかを確認する通知は届きます。",
  "Pauses phone push notifications while you are typing, clicking or focusing Ghostex on a connected computer. Pushes resume after 2 minutes away. Approval requests, alerts to check an action was you, and the Lock Screen Live Activity still go through.": "接続中のコンピューターで Ghostex に入力、クリック、またはフォーカスしている間、スマートフォンのプッシュ通知を一時停止します。離れてから2分後にプッシュが再開されます。承認リクエスト、操作が本人によるものかを確認する通知、ロック画面のライブアクティビティは引き続き届きます。",
  "Pauses phone push notifications while you are typing, clicking or focusing Ghostex on a connected computer. Pushes resume after 2 minutes away. Security alerts and the Lock Screen Live Activity still go through.": "接続中のコンピューターで Ghostex に入力、クリック、またはフォーカスしている間、スマートフォンのプッシュ通知を一時停止します。離れてから2分後にプッシュが再開されます。セキュリティ通知とロック画面のライブアクティビティは引き続き届きます。",
@@ -5200,9 +5204,5 @@
  "Enable leads for this project": "このプロジェクトでリードを有効にする",
  "Normal": "通常",
  "Show this screen on my other devices": "ほかのデバイスにこの画面を表示",
- "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "「要約」は古い返信をそれぞれ1行に折りたたみます。「通常」はすべての返信を表示します。「詳細」は返信の間のすべての作業も表示します。チャットの「その他の操作 > 表示」で、そのチャットの表示を選べます。",
- "Queued message": "待機中のメッセージ",
- "{count} queued": "待機中 {count} 件",
- "{count} paused": "一時停止 {count} 件",
- "{count} not sent": "未送信 {count} 件"
+ "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "「要約」は古い返信をそれぞれ1行に折りたたみます。「通常」はすべての返信を表示します。「詳細」は返信の間のすべての作業も表示します。チャットの「その他の操作 > 表示」で、そのチャットの表示を選べます。"
 }

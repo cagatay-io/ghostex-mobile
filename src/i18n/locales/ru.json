@@ -2603,6 +2603,10 @@
  "Pause phone push notifications while you are typing, clicking or focusing Ghostex on this or any connected computer. Phone pushes resume after 2 minutes away. Approval requests, alerts to check an action was you, and the Lock Screen Live Activity still go through.": "Приостанавливать push-уведомления на телефон, пока вы печатаете, щёлкаете или держите Ghostex в фокусе на этом или любом подключённом компьютере. Они возобновятся через 2 минуты вашего отсутствия. Запросы на подтверждение, оповещения с просьбой проверить, что действие было вашим, и Live Activity на экране блокировки приходят всё равно.",
  "Pause phone push notifications while you are typing, clicking or focusing Ghostex on this or any connected computer. Phone pushes resume after 2 minutes away. Security alerts and the Lock Screen Live Activity still go through.": "Приостанавливать push-уведомления на телефоне, пока вы печатаете, кликаете или держите Ghostex в фокусе на этом или любом подключённом компьютере. Уведомления возобновятся через 2 минуты после того, как вы отойдёте. Оповещения безопасности и Live Activity на экране блокировки по-прежнему приходят.",
  "Paused": "Приостановлено",
+ "Queued message": "Сообщение в очереди",
+ "{count} queued": "В очереди: {count}",
+ "{count} paused": "На паузе: {count}",
+ "{count} not sent": "Не отправлено: {count}",
  "Pauses alerts from your computers while you are typing, clicking or focusing Ghostex on a connected computer. They resume after 2 minutes away. Approval requests and alerts to check an action was you still go through.": "Приостанавливает оповещения с ваших компьютеров, пока вы печатаете, щёлкаете мышью или работаете в Ghostex на подключённом компьютере. Они возобновляются через 2 минуты вашего отсутствия. Запросы на подтверждение и оповещения с проверкой, что действие совершили вы, приходят всегда.",
  "Pauses phone push notifications while you are typing, clicking or focusing Ghostex on a connected computer. Pushes resume after 2 minutes away. Approval requests, alerts to check an action was you, and the Lock Screen Live Activity still go through.": "Приостанавливает push-уведомления на телефоне, пока вы печатаете, щёлкаете или держите Ghostex в фокусе на подключённом компьютере. Уведомления возобновятся через 2 минуты после того, как вы отойдёте. Запросы на подтверждение, оповещения с просьбой проверить, что действие было вашим, и Live Activity на экране блокировки по-прежнему приходят.",
  "Pauses phone push notifications while you are typing, clicking or focusing Ghostex on a connected computer. Pushes resume after 2 minutes away. Security alerts and the Lock Screen Live Activity still go through.": "Приостанавливает push-уведомления на телефоне, пока вы печатаете, кликаете или держите Ghostex в фокусе на подключённом компьютере. Уведомления возобновятся через 2 минуты после того, как вы отойдёте. Оповещения безопасности и Live Activity на экране блокировки по-прежнему приходят.",
@@ -5200,9 +5204,5 @@
  "Enable leads for this project": "Включить лидов для этого проекта",
  "Normal": "Обычный",
  "Show this screen on my other devices": "Показывать этот экран на других моих устройствах",
- "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "«Сводка» сворачивает каждый старый ответ в одну строку. «Обычный» показывает все ответы. «Подробный» показывает ещё и всю работу между ответами. «Ещё действия» > «Вид» в чате выбирает вид этого чата.",
- "Queued message": "Сообщение в очереди",
- "{count} queued": "В очереди: {count}",
- "{count} paused": "На паузе: {count}",
- "{count} not sent": "Не отправлено: {count}"
+ "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "«Сводка» сворачивает каждый старый ответ в одну строку. «Обычный» показывает все ответы. «Подробный» показывает ещё и всю работу между ответами. «Ещё действия» > «Вид» в чате выбирает вид этого чата."
 }

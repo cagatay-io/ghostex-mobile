@@ -2603,6 +2603,10 @@
  "Pause phone push notifications while you are typing, clicking or focusing Ghostex on this or any connected computer. Phone pushes resume after 2 minutes away. Approval requests, alerts to check an action was you, and the Lock Screen Live Activity still go through.": "Bu veya bağlı herhangi bir bilgisayarda Ghostex'te yazarken, tıklarken veya ona odaklanmışken telefondaki push bildirimlerini duraklatın. Telefon bildirimleri 2 dakika uzak kaldıktan sonra devam eder. Onay istekleri, bir eylemi sizin yaptığınızı doğrulama uyarıları ve Kilit Ekranı Canlı Etkinliği yine iletilir.",
  "Pause phone push notifications while you are typing, clicking or focusing Ghostex on this or any connected computer. Phone pushes resume after 2 minutes away. Security alerts and the Lock Screen Live Activity still go through.": "Bu veya bağlı herhangi bir bilgisayarda Ghostex'te yazarken, tıklarken veya ona odaklanmışken telefondaki push bildirimlerini duraklat. Ayrıldıktan 2 dakika sonra bildirimler yeniden başlar. Güvenlik uyarıları ve Kilit Ekranı Canlı Etkinliği yine gelir.",
  "Paused": "Duraklatıldı",
+ "Queued message": "Sıradaki mesaj",
+ "{count} queued": "{count} sırada",
+ "{count} paused": "{count} duraklatıldı",
+ "{count} not sent": "{count} gönderilmedi",
  "Pauses alerts from your computers while you are typing, clicking or focusing Ghostex on a connected computer. They resume after 2 minutes away. Approval requests and alerts to check an action was you still go through.": "Bağlı bir bilgisayarda yazarken, tıklarken veya Ghostex'i kullanırken bilgisayarlarınızdan gelen uyarıları duraklatır. 2 dakika uzak kaldığınızda devam ederler. Onay istekleri ve bir işlemi sizin yapıp yapmadığınızı soran uyarılar yine gelir.",
  "Pauses phone push notifications while you are typing, clicking or focusing Ghostex on a connected computer. Pushes resume after 2 minutes away. Approval requests, alerts to check an action was you, and the Lock Screen Live Activity still go through.": "Bağlı bir bilgisayarda Ghostex'te yazarken, tıklarken veya ona odaklanmışken telefondaki push bildirimlerini duraklatır. Ayrıldıktan 2 dakika sonra bildirimler yeniden başlar. Onay istekleri, bir işlemi sizin yapıp yapmadığınızı kontrol etmenizi isteyen uyarılar ve Kilit Ekranı Canlı Etkinliği yine gelir.",
  "Pauses phone push notifications while you are typing, clicking or focusing Ghostex on a connected computer. Pushes resume after 2 minutes away. Security alerts and the Lock Screen Live Activity still go through.": "Bağlı bir bilgisayarda Ghostex'te yazarken, tıklarken veya ona odaklanmışken telefondaki push bildirimlerini duraklatır. Ayrıldıktan 2 dakika sonra bildirimler yeniden başlar. Güvenlik uyarıları ve Kilit Ekranı Canlı Etkinliği yine gelir.",
@@ -5200,9 +5204,5 @@
  "Enable leads for this project": "Bu proje için liderleri etkinleştir",
  "Normal": "Normal",
  "Show this screen on my other devices": "Bu ekranı diğer cihazlarımda göster",
- "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "Özet, eski yanıtların her birini tek satıra katlar. Normal tüm yanıtları gösterir. Ayrıntılı, yanıtlar arasındaki tüm işi de gösterir. Bir sohbette Diğer eylemler > Görünüm, o sohbetin görünümünü seçer.",
- "Queued message": "Sıradaki mesaj",
- "{count} queued": "{count} sırada",
- "{count} paused": "{count} duraklatıldı",
- "{count} not sent": "{count} gönderilmedi"
+ "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "Özet, eski yanıtların her birini tek satıra katlar. Normal tüm yanıtları gösterir. Ayrıntılı, yanıtlar arasındaki tüm işi de gösterir. Bir sohbette Diğer eylemler > Görünüm, o sohbetin görünümünü seçer."
 }
