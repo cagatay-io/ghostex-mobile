@@ -1086,6 +1086,8 @@ export type DrawerBuildInput = {
    * Autopilot section.
    */
   autopilotRows?: 'apart' | 'only';
+  /** Draw a worker's folder although no chat is listed in it (`leaveOutWorkerFolders`): a lookup of its own header. */
+  keepWorkerFolders?: boolean;
 };
 
 /**
@@ -1466,7 +1468,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
   const worktreeOf = foldWorktreeBuckets(summary, projectById, sessionsByProjectKey);
   const copiesOf = mergeRepositoryCopyBuckets(summary, projectById, sessionsByProjectKey);
   const movedThreads = foldCrossProjectThreads(summary, sessionsByProjectKey);
-  leaveOutWorkerFolders(summary, sessionsByProjectKey, worktreeOf, copiesOf);
+  if (input.keepWorkerFolders !== true) leaveOutWorkerFolders(summary, sessionsByProjectKey, worktreeOf, copiesOf);
 
   // Desktop display layout: the wire order (server sortOrder) is the stable
   // manual base; browser-first/pinned-first/autopilot/draft-first/activity sorting is applied on top
@@ -1980,7 +1982,8 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
  * is open, as the Project list draws it; `throughCollections` opens the project's collections for the lookup, so the
  * header does not depend on how the collection is folded (Actions… and the agent pickers use it). The project's own
  * folder is looked up with copies of a repository unmerged, since the Project list folds every copy but the first into
- * one entry and a picked copy (New session, the agent menu's project row, a Unified group) would have no header.
+ * one entry and a picked copy (New session, the agent menu's project row, a Unified group) would have no header. A
+ * folder only a worker made a project has one too, though the list leaves it out: the worker's menus act in it.
  */
 export function projectHeaderOf(
   machineId: string,
@@ -1993,6 +1996,7 @@ export function projectHeaderOf(
     // A worktree's own header, which the Project list may fold into its parent's (grouping.ts), and a repository
     // copy's own, which Merge copies of the same repository folds into the first copy's.
     summary: { ...summary, worktreeSessionsInProject: false, mergeRepositoryCopies: false },
+    keepWorkerFolders: true,
     nowMs: Date.now(),
     expandedProjectKeys: new Set([`id:${projectId}`]),
     expandedCollectionIds: new Set(

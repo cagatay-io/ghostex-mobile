@@ -6,6 +6,7 @@ import type { MachineInventory } from '../inventory/store';
 import type { MachineRecord } from '../machines/store';
 
 const { parseMobileSummary } = await import('./mobileSummary/parseSummary');
+const { projectHeaderOf } = await import('./grouping');
 const { buildDrawerList } = await import('../components/sessions/drawerModel');
 
 const chat = (sessionId: string, projectId: string, more: object = {}) => ({
@@ -87,4 +88,10 @@ test("the user's own copy or worktree keeps the entry", () => {
   expect(Object.keys(listed({ sessions: [], projects: [marked] }, { sessions: [], projects: [both] }))).toEqual([]);
   const tree = { projectId: 'tree', name: 'tree', path: '/tree', worktree: { parentProjectId: 'clock', name: 'tree' } };
   expect(Object.keys(listed({ sessions: [], projects: [clock, tree] }))).toEqual(['clock']);
+});
+
+test("a worker's menus still find the folder it works in", () => {
+  const sessions = [lead, chat('build', 'clock', worker)];
+  const summary = parseMobileSummary(JSON.stringify({ sessions, projects: [shop, clock] }))!;
+  expect(projectHeaderOf('m0', summary, 'clock', { throughCollections: true })?.projectPath).toEqual('/clock');
 });
