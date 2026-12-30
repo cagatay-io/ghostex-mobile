@@ -351,6 +351,7 @@
  "Already answered",
  "Already being worked on",
  "Already sent",
+ "Also asks before trusting a new folder. To change that, use the Ghostex app on {computer} or connect this phone with that computer's code.",
  "Also notify right away when a coordinator’s worker asks its built-in question tool, before the 1-minute handoff to your coordinator’s Inbox.",
  "Also open the Ghostex app",
  "Also use expiring Claude resets at a limit",
