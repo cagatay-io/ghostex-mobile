@@ -742,6 +742,7 @@ export async function answerInboxItem(
           durationMs: wait,
           action: {
             label: InboxCopy.undo,
+            countsDown: true,
             onPress: () => {
               clearToast(toast);
               void takeBackInboxAnswer(machineId, item, answerId);

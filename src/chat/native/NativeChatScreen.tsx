@@ -1465,7 +1465,7 @@ function useChatViewRequests(
       ...(detail.length > 0 ? { title: message, message: detail } : { message }),
       error: false,
       durationMs,
-      action: { label: 'Undo', onPress: undo },
+      action: { label: 'Undo', countsDown: true, onPress: undo },
       key,
     });
   }, []);
