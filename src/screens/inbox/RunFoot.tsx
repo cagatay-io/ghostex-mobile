@@ -11,9 +11,11 @@ import { RECOMMENDED_STAR_ROOM, RecommendedStar, spokenAnswer } from '../../chat
 import { CatchUpSeats, type CatchUpSeat, type SeatColors } from '../../chat/native/cards/CatchUpSeats';
 import { Glyph, type GlyphName } from '../../chat/native/cards/icons';
 import { answerLines, answersPerLine, ReadOn, shortAnswersPerLine, useLowWindow } from '../../chat/native/cards/ReadOn';
+import { inCardOrder, queueAnswersPerLine } from '../../chat/native/cards/queueAnswers';
 import { MenuSheet } from '../../chat/native/composer/MenuSheet';
 import { UndoNotice } from '../../components/common/UndoNotice';
 import { InboxCopy } from '../../copy';
+import { coreText } from '../../i18n/coreText';
 import { suggestionDismiss, type InboxAnswer, type InboxItem } from '../../inbox/list';
 import type { InboxMark, InboxRun, InboxRunStep } from '../../inbox/run';
 import { changeInboxRun, restoreInInboxRun, inboxRunUndoTime, undoInInboxRun, whyNotRestored } from '../../inbox/runStore';
@@ -61,7 +63,7 @@ export default function RunFoot({
   onOpenChat: (item: InboxItem) => void;
 }) {
   const appearance = useAppearance();
-  const { height, fontScale } = useWindowDimensions();
+  const { height, width, fontScale } = useWindowDimensions();
   const low = useLowWindow();
   const { foreground, muted, border } = appearance;
   /** The answers ticked where several go together. */
@@ -192,9 +194,15 @@ export default function RunFoot({
     });
   };
   const short = choices.map(({ label, description }) => ({ label, more: description ?? '' }));
-  // Queue it and Comment + queue with nothing else: two icons side by side, as in the chat's Catch up.
-  const icons = !inChat && choices.length === 1 && choices[0]?.queues === true && only !== null && only.comment !== null;
-  const perLine = icons ? 2 : low ? answersPerLine(short) : shortAnswersPerLine(short, fontScale);
+  const comment = !inChat && only !== null && only.comment !== null;
+  // Queue it and Comment + queue with nothing else.
+  const queue = comment && choices.length === 1 && choices[0]?.queues === true ? choices[0] : null;
+  const perLine =
+    queue !== null
+      ? queueAnswersPerLine([InboxCopy.commentAndQueue, coreText(queue.label)], Math.min(width, RUN_COLUMN), fontScale)
+      : low
+        ? answersPerLine(short)
+        : shortAnswersPerLine(short, fontScale);
   const beside = perLine > 1;
   const answerRow = (
     key: string,
@@ -203,7 +211,7 @@ export default function RunFoot({
     press: () => void,
     ticked?: boolean,
     best?: boolean,
-    // Queue it and Comment + queue are always icons (desktop native_inbox/run/item.rs `run_queue_line`).
+    // Queue it and Comment + queue have their icon beside their words, in the middle (desktop native_inbox/run/item.rs `run_queue_line`).
     icon?: GlyphName,
   ) => (
     <Pressable
@@ -223,7 +231,10 @@ export default function RunFoot({
         <Glyph name={ticked ? 'circle-check-filled' : 'circle'} size={19} color={ticked ? foreground : muted} />
       )}
       {icon !== undefined ? (
-        <Glyph name={icon} size={20} color={foreground} />
+        <>
+          <Glyph name={icon} size={20} color={foreground} />
+          <Text style={[styles.answerLabel, styles.queueLabel, { color: foreground }]}>{label}</Text>
+        </>
       ) : (
         <View style={[styles.answerWords, best === true && styles.starred]}>
           <Text style={[styles.answerLabel, { color: foreground }]}>{label}</Text>
@@ -235,20 +246,25 @@ export default function RunFoot({
   );
   const answers = inChat
     ? [answerRow('chat', InboxCopy.openChat, InboxCopy.answerInChat, () => onOpenChat(only))]
-    : choices.map((answer, place) =>
-        answerRow(
+    : inCardOrder<InboxAnswer | 'comment'>(
+        choices,
+        comment ? 'comment' : null,
+        (answer) => answer !== 'comment' && answer.queues === true,
+      ).map((answer) => {
+        if (answer === 'comment') {
+          return answerRow('comment', InboxCopy.commentAndQueue, '', onComment, undefined, false, 'message-plus');
+        }
+        const place = choices.indexOf(answer);
+        return answerRow(
           String(place),
-          masked(answer.label),
+          answer.queues === true ? coreText(answer.label) : masked(answer.label),
           masked(answer.description ?? ''),
           () => pick(answer, place),
           several ? ticks.has(place) : undefined,
           answer.recommended === true && choices.length > 1,
           answer.queues === true ? 'playlist-add' : undefined,
-        ),
-      );
-  if (!inChat && only !== null && only.comment !== null) {
-    answers.push(answerRow('comment', InboxCopy.commentAndQueue, '', onComment, undefined, false, 'message-plus'));
-  }
+        );
+      });
 
   const approve = only === null ? null : (only.review?.approve ?? null);
   if (approve !== null) {
@@ -439,7 +455,8 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     borderRadius: GhostexRadii.card,
   },
-  queueAnswer: { justifyContent: 'center' },
+  queueAnswer: { justifyContent: 'center', gap: 6, paddingHorizontal: 8 },
+  queueLabel: { flexShrink: 1 },
   answerWords: { flex: 1, minWidth: 0 },
   starred: { paddingRight: RECOMMENDED_STAR_ROOM },
   answerLabel: { fontSize: 15, lineHeight: 20, fontWeight: '500' },

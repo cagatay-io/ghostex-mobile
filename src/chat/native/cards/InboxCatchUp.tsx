@@ -40,6 +40,7 @@ import type { RustChat } from '../../rust/useRustChat';
 import { InboxCopy } from '../../../copy';
 import { coreText } from '../../../i18n/coreText';
 import { ClearButton } from './InboxPings';
+import { inCardOrder, queueAnswersPerLine } from './queueAnswers';
 import { runSnoozeChoice } from '../../../components/common/dialog/pickSnoozeEnd';
 import { Sheet } from '../composer/Sheet';
 import { PROSE_LINE, PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
@@ -423,32 +424,44 @@ function Answers({
 }) {
   const P = useTranscriptTheme();
   const styles = useStyles();
-  const { height, fontScale } = useWindowDimensions();
+  const { height, width, fontScale } = useWindowDimensions();
   const low = useLowWindow();
   const seq = str(ask, 'seq') || str(ask, 'key');
   const guard = useItemGuard(ask);
   const comment = obj(ask?.comment);
-  const answers = [
-    ...arr(ask?.answers),
-    // A suggestion's Comment + queue comes after its Queue it: its box, where the others have a `command`.
-    ...(comment !== null ? [{ label: coreText(str(comment, 'label')), comment, busy: isTrue(obj(ask?.row), 'busy') }] : []),
-  ]
+  const own = arr(ask?.answers)
     .map(obj)
     .filter((answer): answer is JsonRecord => answer !== null);
+  // Comment + queue has its box, where the others have a `command`.
+  const answers = inCardOrder(
+    own,
+    comment !== null ? { label: str(comment, 'label'), comment, busy: isTrue(obj(ask?.row), 'busy') } : null,
+    (answer) => isTrue(answer, 'queues'),
+  );
   if (answers.length === 0) return null;
   const words = answers.map((answer) => {
-    const label = str(answer, 'label');
+    const said = str(answer, 'label');
+    const label = isTrue(answer, 'queues') || obj(answer.comment) !== null ? coreText(said) : said;
     const tooltip = str(answer, 'tooltip');
     return { label, more: str(answer, 'description') || (tooltip !== label ? tooltip : '') };
   });
-  const perLine = low ? answersPerLine(words) : shortAnswersPerLine(words, fontScale);
+  const perLine =
+    comment !== null && answers.length === 2
+      ? queueAnswersPerLine(
+          words.map(({ label }) => label),
+          width,
+          fontScale,
+        )
+      : low
+        ? answersPerLine(words)
+        : shortAnswersPerLine(words, fontScale);
   const beside = perLine > 1;
   const rows = answers.map((answer, index) => {
     const { label, more: description } = words[index]!;
     const recommended = isTrue(answer, 'recommended');
     const busy = isTrue(answer, 'busy');
     const command = obj(answer.command);
-    // Always an icon, and many can be tapped in a row (desktop inbox_catch_up/answers.rs).
+    // Its icon beside its words, and many can be tapped in a row (desktop inbox_catch_up/answers.rs).
     const queues = isTrue(answer, 'queues');
     const box = obj(answer.comment);
     const icon = box !== null ? 'message-plus' : queues ? 'playlist-add' : null;
@@ -469,7 +482,10 @@ function Answers({
         ]}
       >
         {icon !== null ? (
-          <Glyph name={icon} size={20} color={P.foreground} />
+          <>
+            <Glyph name={icon} size={20} color={P.foreground} />
+            <Text style={[styles.answerLabel, styles.queueLabel]}>{label}</Text>
+          </>
         ) : (
           <View style={[styles.answerWords, recommended && styles.starred]}>
             <Text style={styles.answerLabel}>{label}</Text>
@@ -1028,7 +1044,8 @@ const useStyles = themedStyles((P) => ({
     paddingVertical: 10,
     borderRadius: 10,
   },
-  queueAnswer: { justifyContent: 'center' },
+  queueAnswer: { justifyContent: 'center', gap: 6, paddingHorizontal: 8 },
+  queueLabel: { flexShrink: 1 },
   answerWords: { flex: 1, minWidth: 0 },
   starred: { paddingRight: RECOMMENDED_STAR_ROOM },
   answerLabel: { fontSize: PROSE_SIZE, fontWeight: '500', color: P.foreground },
