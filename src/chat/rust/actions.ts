@@ -216,6 +216,8 @@ export type ActionFields = {
   restoreReturned: { text?: string };
   /** The host's answer to a `returnedPrompt` request: the prompt plus the current field text. */
   applyReturned: { text: string; current: string };
+  /** The host's answer to `swapComposerText`: whether the field was changed, and the text it holds now. */
+  boxAnswersPlaced: { placed: boolean; text: string };
   /** A failed send's text back into the field, merged with what was typed since. */
   restoreSubmission: { text: string; current: string };
 

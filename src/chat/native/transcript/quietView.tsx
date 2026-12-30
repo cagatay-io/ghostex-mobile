@@ -33,6 +33,7 @@ import { QuietLine, QuietStatusMark, quietDim, type QuietSegment } from './quiet
 import { SINGLE_LINE_CARD } from './singleLineCard';
 import { RAIL_ROW_GAP, useRowGap } from './messageSpacing';
 import { AnswersUnderQuietLine } from './PageAnswersCard';
+import { AnswersUnsend } from './UnsendControls';
 import { FoldInside, useDisclosure } from './state';
 import { BoxedToolCards, InWorkingLine } from './ToolCard';
 import { TranscriptItemView } from './TranscriptItemRow';
@@ -335,6 +336,7 @@ function AnswersLine({ card, children }: { card: QuietAnswers; children: ReactNo
         }
       />
       {open ? <AnswersUnderQuietLine.Provider value>{children}</AnswersUnderQuietLine.Provider> : null}
+      <AnswersUnsend messageId={card.id} />
     </View>
   );
 }

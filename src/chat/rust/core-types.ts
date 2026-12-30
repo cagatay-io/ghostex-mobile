@@ -237,6 +237,8 @@ export type ChatCoreEffect =
   /** `caret` is a UTF-16 offset (a JS string index). */
   | { type: 'setComposerText'; content: string; caret: number | null; fromHistory: boolean }
   | { type: 'clearComposerIfUnchanged'; text: string }
+  /** Replace the field only if it holds exactly `expected`; answered with the action `boxAnswersPlaced`. */
+  | { type: 'swapComposerText'; expected: string; content: string }
   | {
       type: 'open';
       target: { kind: 'url'; url: string } | { kind: 'file'; path: string; line?: number; column?: number };

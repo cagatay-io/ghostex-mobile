@@ -38,13 +38,15 @@ import { ratingWords } from '../../../inbox/rating';
 import { SidebarPalette } from '../../../theme/palette';
 import { runSnoozeChoice } from '../../../components/common/dialog/pickSnoozeEnd';
 import { ANSWER_TOUCH, useAnswerGuard, type AnswerGuard } from './AnswerGuard';
+import { coreText } from '../../../i18n/coreText';
 import { AgentMark } from './agentMark';
 import { Glyph, type GlyphName } from './icons';
 import { arr, isTrue, obj, realStr, str, type JsonRecord } from './json';
 import { Sheet } from '../composer/Sheet';
 import { RecommendedStar, spokenAnswer } from './askCard';
 import { PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
-import { useChatInView } from '../transcript/context';
+import { useChatInView, useTranscriptFlags } from '../transcript/context';
+import { IN_CHAT_BOX, inBoxChoice } from '../transcript/inChatBox';
 import {
   openQuestionReply,
   useDropWaitingReply,
@@ -425,6 +427,7 @@ export function WorkButton({
   iconOnly,
   hitSlop,
   hasDot,
+  chosen,
 }: {
   label: string;
   icon?: GlyphName;
@@ -441,6 +444,8 @@ export function WorkButton({
   keep?: boolean;
   /** Small top-right dot when the inline Reply button has an unsent draft. */
   hasDot?: boolean;
+  /** The answer that waits in the chat box: filled, as the chosen answer under a question is. */
+  chosen?: boolean;
 }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
@@ -457,13 +462,21 @@ export function WorkButton({
         styles.button,
         keep === true && styles.kept,
         iconOnly === true && styles.iconButton,
-        { backgroundColor: pressed ? P.neutralFillPressed : P.neutralFill },
+        { backgroundColor: chosen === true ? P.foreground : pressed ? P.neutralFillPressed : P.neutralFill },
         disabled === true && styles.disabled,
       ]}
     >
       {icon !== undefined ? <Glyph name={icon} size={iconOnly === true ? 16 : 14} color={P.foreground} /> : null}
       {iconOnly === true ? null : (
-        <Text style={[styles.buttonLabel, keep === true && styles.kept, { color: P.foreground }]}>{label}</Text>
+        <Text
+          style={[
+            styles.buttonLabel,
+            keep === true && styles.kept,
+            { color: chosen !== true ? P.foreground : P.light ? '#fafafa' : '#111113' },
+          ]}
+        >
+          {label}
+        </Text>
       )}
       {iconOnly === true ? null : trailing}
       {hasDot === true ? (
@@ -592,6 +605,7 @@ export function InlineChoices({
 function PickChoices({
   answers,
   ticked,
+  intoChat,
   disabled,
   onToggle,
   onSend,
@@ -599,6 +613,8 @@ function PickChoices({
   answers: JsonRecord[];
   /** By their real words, which are what Send sends (`realStr`). */
   ticked: readonly string[];
+  /** Send puts them in the chat box (`answersGoInChat`). */
+  intoChat: boolean;
   disabled: boolean;
   onToggle: (realLabel: string) => void;
   onSend: () => void;
@@ -606,7 +622,7 @@ function PickChoices({
   const styles = useStyles();
   const P = useTranscriptTheme();
   const count = answers.filter((answer) => ticked.includes(realStr(answer, 'label'))).length;
-  const sendLabel = count > 0 ? `Send ${count}` : 'Send';
+  const sendLabel = intoChat ? coreText('Put in chat') : count > 0 ? `Send ${count}` : 'Send';
   return (
     <View>
       {answers.map((answer, index) => {
@@ -790,6 +806,13 @@ export function WorkAnswerLine({
   const words = answers.map((choice) => realStr(choice, 'label'));
   const guard = useAnswerGuard(card, words);
   const inView = useChatInView();
+  // The answer that waits in the chat box, not sent yet (gx-chat-core `questions/box_answers.rs`).
+  const { answersInBox, answersGoInChat } = useTranscriptFlags();
+  const boxTag = answers
+    .map((choice) => obj(choice.command))
+    .find((command) => command !== null && str(command, 'ask').length > 0);
+  const boxWords = boxTag != null ? answersInBox[str(boxTag, 'ask').toUpperCase()] : undefined;
+  const inBox = boxWords === undefined ? null : inBoxChoice(words, boxWords);
   // A Reply opens in the chat this line is drawn in.
   const owner = useQuestionReplyOwner();
   // A pick-several ask's boxes ticked so far (`PickChoices`), sent together by its Send.
@@ -1006,8 +1029,15 @@ export function WorkAnswerLine({
         key={answersNothing(command) ? `opens:${index}` : `answer:${index}`}
         keep={keep}
         label={label}
-        trailing={trailing}
-        accessibilityLabel={recommended ? spokenAnswer(str(choice, 'label'), true) : undefined}
+        chosen={inBox === index}
+        trailing={inBox === index ? undefined : trailing}
+        accessibilityLabel={
+          inBox === index
+            ? `${label}, ${coreText(IN_CHAT_BOX)}`
+            : recommended
+              ? spokenAnswer(str(choice, 'label'), true)
+              : undefined
+        }
         disabled={(busy || locked) && !picked}
         onPress={() => (command !== null ? answer(command) : undefined)}
       />
@@ -1084,6 +1114,7 @@ export function WorkAnswerLine({
           <PickChoices
             answers={answers.filter((choice) => isTrue(choice, 'multiple'))}
             ticked={ticked}
+            intoChat={answersGoInChat}
             disabled={busy || locked}
             onToggle={(label) => togglePick(label, by)}
             onSend={() => sendPicks(by)}
