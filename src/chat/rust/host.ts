@@ -109,6 +109,7 @@ import {
 import { forgetRecording, requestEnded, wordsAsked, wordsAwaited } from '../../voice/dictation';
 import { readAloudSetAuto, readAloudSpeak, readAloudStopSpeaking, registerReadAloudChat } from '../../voice/readAloud';
 import { chatStatusLineOnFor, subscribeChatStatusLine } from '../statusLineSwitch';
+import { subscribeToolCallLines, toolCallLinesOnFor } from '../toolLinesSwitch';
 import { subscribeAgentsInTerminal } from '../../sessions/agentsInTerminalSwitch';
 import { chatHostsBlockReason, flushAllStrictly, noteAutoReloadEdit } from '../../updates/autoApplyGuard';
 
@@ -385,7 +386,8 @@ export class RustChatHost {
   private unsubscribeProjectOrigin: (() => void) | null = null;
   private unsubscribeChatExtensions: (() => void) | null = null;
   private unsubscribeModelCatalog: (() => void) | null = null;
-  private unsubscribeToolCards: (() => void) | null = null;
+  private unsubscribeViewSettings: (() => void) | null = null;
+  private unsubscribeToolLines: (() => void) | null = null;
   private unsubscribeQueuePreference: (() => void) | null = null;
   private unsubscribeStatusLine: (() => void) | null = null;
   private unsubscribeAgentsInTerminal: (() => void) | null = null;
@@ -561,30 +563,24 @@ export class RustChatHost {
       if (this.coreHidden) this.directoryMissed = true;
       else this.sendDirectory();
     });
-    // Tool call lines is a phone setting: the boot read carries it in (`boot.ts`), and a change
-    // while the chat is open goes in here (gx-chat-core `tool_card.rs`). Default to Detailed view
-    // rides along: the level a chat with no level of its own opens in.
+    // Default to Detailed view is a phone setting, the level a chat with no level of its own opens
+    // in: the boot read carries it in (`boot.ts`), and a change while the chat is open goes in here.
     // The chat box row's switches and this phone's own Quiet View go in the same way
     // (`composerRowSettings.ts`, gx-chat-core `composer/row.rs` and `quiet_view.rs`).
-    const wantsCards = (settings: { chatToolCallLines: boolean }) => settings.chatToolCallLines;
-    let toolCards = wantsCards(useSettingsStore.getState().settings);
     let detailedDefault = useSettingsStore.getState().settings.sessionChatDetailedView;
     let composerRow = JSON.stringify(composerRowSettings(useSettingsStore.getState().settings, machineId));
     let quietView = useSettingsStore.getState().settings.chatQuietView;
-    this.unsubscribeToolCards = useSettingsStore.subscribe((store) => {
-      const next = wantsCards(store.settings);
+    this.unsubscribeViewSettings = useSettingsStore.subscribe((store) => {
       const nextDetailed = store.settings.sessionChatDetailedView;
       const nextRow = JSON.stringify(composerRowSettings(store.settings, machineId));
       const nextQuiet = store.settings.chatQuietView;
       if (
-        next === toolCards &&
         nextDetailed === detailedDefault &&
         nextRow === composerRow &&
         nextQuiet === quietView
       ) {
         return;
       }
-      toolCards = next;
       detailedDefault = nextDetailed;
       composerRow = nextRow;
       quietView = nextQuiet;
@@ -595,7 +591,6 @@ export class RustChatHost {
           hideAccountEmails: broadcastMode,
           screenshotMode: broadcastMode,
           title: this.title,
-          toolCards: next,
           detailedDefault: nextDetailed,
           composerRow: composerRowSettings(store.settings, machineId),
           ...(nextQuiet === null ? {} : { quietView: nextQuiet }),
@@ -623,6 +618,14 @@ export class RustChatHost {
       this.enqueue({
         type: 'settingsChanged',
         settings: { hideAccountEmails: broadcastMode, screenshotMode: broadcastMode, title: this.title, statusLine },
+      });
+    });
+    // The computer's Tool call lines (`toolLinesSwitch.ts`, gx-chat-core `tool_card.rs`), in the same way.
+    this.unsubscribeToolLines = subscribeToolCallLines(machineId, (toolCards) => {
+      const broadcastMode = isBroadcastModeOn();
+      this.enqueue({
+        type: 'settingsChanged',
+        settings: { hideAccountEmails: broadcastMode, screenshotMode: broadcastMode, title: this.title, toolCards },
       });
     });
     // The computer's answer about agents in the terminal (`sessions/agentsInTerminalSwitch.ts`), in the same way.
@@ -752,8 +755,10 @@ export class RustChatHost {
     this.unsubscribeChatExtensions = null;
     this.unsubscribeModelCatalog?.();
     this.unsubscribeModelCatalog = null;
-    this.unsubscribeToolCards?.();
-    this.unsubscribeToolCards = null;
+    this.unsubscribeViewSettings?.();
+    this.unsubscribeViewSettings = null;
+    this.unsubscribeToolLines?.();
+    this.unsubscribeToolLines = null;
     this.unsubscribeQueuePreference?.();
     this.unsubscribeQueuePreference = null;
     this.unsubscribeStatusLine?.();
@@ -1755,6 +1760,7 @@ export class RustChatHost {
         // Whether this computer has its Chat Status Line on: the boot read is this phone's storage,
         // so the computer's answer joins it here (`statusLineSwitch.ts`).
         read.chatSettings.statusLine = chatStatusLineOnFor(this.target.machine.id);
+        read.chatSettings.toolCards = toolCallLinesOnFor(this.target.machine.id);
         read.chatSettings.composerRow = composerRowSettings(
           useSettingsStore.getState().settings,
           this.target.machine.id,

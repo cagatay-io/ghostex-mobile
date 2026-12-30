@@ -39,6 +39,7 @@ import { NO_BAR_INSETS } from '../../../components/common/verticalBar/layout';
 import { useScrollToBarEdges } from '../../../components/common/verticalBar/VerticalBarArea';
 import { subscribeToasts, toastCovers } from '../../../components/common/toastStore';
 import { useSettingsStore } from '../../../settings/store';
+import { useToolCallLinesOn } from '../../toolLinesSwitch';
 import { useHasScreenArtBackdrop } from '../../../theme/ScreenArtBackdrop';
 import { columnPercentStyle, useTranscriptColumnPercent } from './rowWidth';
 import { transcriptItemKey, type ChatDocument, type TranscriptItem } from '../../rust/document';
@@ -152,7 +153,7 @@ export function TranscriptScope({ chat, main, children }: { chat: RustChat; main
   const theme = useTranscriptTheme();
   const filePreviews = useSettingsStore((store) => store.settings.sessionChatFileEditPreviews);
   const mutedThinking = useSettingsStore((store) => store.settings.sessionChatMutedThinking);
-  const toolLines = useSettingsStore((store) => store.settings.chatToolCallLines);
+  const toolLines = useToolCallLinesOn(chat.machine?.id);
   const state = chat.state;
   const document = (main ? chat.painted?.document : null) ?? state?.document ?? null;
   // A subagent's transcript uses the normal display, whatever the main chat's mode (desktop DECISION).

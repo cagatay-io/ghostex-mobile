@@ -558,7 +558,7 @@ const ToolRow = memo(function ToolRow({
       {duration.length > 0 ? <Text style={[styles.duration, { color: theme.mutedInk(0.75) }]}>{duration}</Text> : null}
       {status === 'done' ? <Glyph name="check" size={13} color={successTone(theme.light)} /> : null}
       {status === 'failed' ? <Glyph name="x" size={13} color={theme.error} /> : null}
-      {status === 'stopped' ? <Glyph name="x" size={13} color={theme.muted} /> : null}
+      {status === 'stopped' ? <Glyph name="circle-dashed" size={13} color={theme.muted} /> : null}
     </Pressable>
   );
   return (
@@ -888,10 +888,10 @@ const styles = chatTextSheet({
   glyphSlot: { width: 16, marginLeft: 2, height: PROSE_LINE, alignItems: 'center', justifyContent: 'center' },
   tile: { width: TILE, height: TILE, borderRadius: 6, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   fill: { flex: 1 },
-  name: { fontSize: 13.5, lineHeight: 20, fontWeight: '500', flexShrink: 0 },
+  name: { fontSize: PROSE_SIZE, lineHeight: 20, fontWeight: '500', flexShrink: 0 },
   described: { fontSize: PROSE_SIZE, fontWeight: '400' },
-  preview: { fontFamily: MONO_FONT, fontSize: 12.3, fontWeight: '400', flexShrink: 1, minWidth: 0 },
-  nameLine: { fontSize: 13.5, lineHeight: 20, flexShrink: 1, minWidth: 0 },
+  preview: { fontFamily: MONO_FONT, fontSize: PROSE_SIZE, fontWeight: '400', flexShrink: 1, minWidth: 0 },
+  nameLine: { fontSize: PROSE_SIZE, lineHeight: 20, flexShrink: 1, minWidth: 0 },
   duration: { fontSize: 11.5, flexShrink: 0, fontVariant: ['tabular-nums'] },
   detailInset: { paddingLeft: ROW_PAD_X + TILE / 2 - 10 },
   subagentLine: { flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0 },
@@ -917,5 +917,5 @@ const styles = chatTextSheet({
   // Alone in the card it is the card's whole height inside its border.
   foldToggleAlone: { minHeight: SINGLE_LINE_CARD.height - 2 },
   foldSlot: { width: TILE, height: PROSE_LINE, alignItems: 'center', justifyContent: 'center' },
-  foldLabel: { fontSize: 13.5, lineHeight: PROSE_LINE },
+  foldLabel: { fontSize: PROSE_SIZE, lineHeight: PROSE_LINE },
 });

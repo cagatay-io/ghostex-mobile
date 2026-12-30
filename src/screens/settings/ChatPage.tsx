@@ -132,14 +132,6 @@ export default function ChatPage() {
             value={quietView?.calm === true}
             onValueChange={(calm) => setSetting('chatQuietView', { ...(quietView ?? DEFAULT_QUIET_VIEW), calm })}
           />
-          <SettingToggle
-            settingKey="chatToolCallLines"
-            label="Tool call lines (experimental)"
-            help={[
-              'Draws each run of tool calls as one quiet line that says what the agent did. Tap the line to see the calls.',
-              "If the computer's Agent work is Reduced or Quiet, that look is used here instead.",
-            ]}
-          />
           <LinkRow
             title="Marked handovers"
             value={MARKED_HANDOVERS_STYLES.find(({ value }) => value === markedHandoversStyle)?.label}
