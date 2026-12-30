@@ -468,8 +468,8 @@ export type TranscriptFlags = {
   rewindEnabled: boolean;
   /** The agent's conversation can be cut at a message (Fork from here; core `agent_supports_fork_from_message`). */
   forkFromMessageAvailable: boolean;
-  /** The host can stash (Save prompt on a user row). */
-  canSavePrompt: boolean;
+  /** Boosts are enabled on this chat (Save as Boost on a user row, Q3936). */
+  canSaveAsBoost: boolean;
   /** The queue's Edit and Delete, which a user row still waiting for the agent offers too. */
   canEditQueued: boolean;
   canRemoveQueued: boolean;
@@ -593,7 +593,7 @@ const EMPTY_FLAGS: TranscriptFlags = {
   rewindAvailable: false,
   rewindEnabled: false,
   forkFromMessageAvailable: false,
-  canSavePrompt: false,
+  canSaveAsBoost: false,
   canEditQueued: false,
   canRemoveQueued: false,
   sendFailureCardPromptId: null,
@@ -667,7 +667,7 @@ export function transcriptFlags(document: ChatDocument | null): TranscriptFlags 
     rewindAvailable: document.rewindAvailable === true,
     rewindEnabled: document.rewindEnabled === true,
     forkFromMessageAvailable: document.forkFromMessageAvailable === true,
-    canSavePrompt: obj(document.composerActions)?.stash === true,
+    canSaveAsBoost: (document.boosts ?? null) !== null,
     canEditQueued: obj(obj(document.queue)?.capabilities)?.canEdit === true,
     canRemoveQueued: obj(obj(document.queue)?.capabilities)?.canRemove === true,
     sendFailureCardPromptId:
