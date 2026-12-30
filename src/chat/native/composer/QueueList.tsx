@@ -8,7 +8,16 @@
 
 import { coreText } from '../../../i18n/coreText';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, PanResponder, Pressable, ScrollView, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Animated,
+  PanResponder,
+  Pressable,
+  ScrollView,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { create } from 'zustand';
 
 import type { UserAction } from '../../rust/actions';
@@ -29,6 +38,8 @@ const ROW_HEIGHT = 34;
 const LINE_HEIGHT = ROW_HEIGHT - 2;
 const ROW_GAP = 4;
 const LIST_FOOT = 6;
+/** The least the words get beside the row's status and buttons, which go under them otherwise. */
+const WORDS_ROOM = 150;
 /** What the chat box puts under the list (`NativeComposer.tsx` `cardBody`). */
 export const LIST_GAP = 6;
 const LIST_MOST = 5 * (ROW_HEIGHT + ROW_GAP);
@@ -332,6 +343,8 @@ function QueueRow({
   // gxserver has not answered for it yet: its buttons work, only its place is not known.
   const arriving = prompt.arriving === true;
   const movable = canDrag && !busy && !arriving;
+  const { width: windowWidth, fontScale } = useWindowDimensions();
+  const wordsRoom = Math.min(WORDS_ROOM * fontScale, windowWidth / 2);
   const latest = useRef({ index, dropAt, onMove, onDragging });
   latest.current = { index, dropAt, onMove, onDragging };
   const key = rowKey(prompt);
@@ -436,7 +449,7 @@ function QueueRow({
           accessibilityLabel={`${prompt.preview}. Show the whole message`}
           disabled={opens === false}
           onPress={onOpen}
-          style={({ pressed }) => [styles.body, pressed ? styles.bodyPressed : null]}
+          style={({ pressed }) => [styles.body, { minWidth: wordsRoom }, pressed ? styles.bodyPressed : null]}
         >
           <Text
             style={[
@@ -449,55 +462,61 @@ function QueueRow({
           >
             {prompt.preview}
           </Text>
-          {moreLines.length > 0 && fullText.length > 0 ? (
-            // CDXC:SessionChat 2026-11-29 DECISION: supersedes Q4866's tap on "+N lines" showing the message under
-            // the list: User (Q5373) wants a tap anywhere on the row to open the message, so the count is plain words
-            // in the row and the whole message is in the sheet (desktop keeps the hover tooltip).
-            <Text style={styles.moreLinesText} numberOfLines={1}>
-              {moreLines}
-            </Text>
-          ) : null}
-          {pictures > 0 ? (
-            <View style={styles.pictureChip} accessibilityLabel={prompt.picturesLabel}>
-              <Glyph name="photo" size={11} color={P.muted} />
-              <Text style={styles.waitChipText}>{pictures}</Text>
-            </View>
-          ) : null}
         </Pressable>
-        {reason.length > 0 && label.length > 0 ? (
-          // CDXC:SessionChat 2026-11-25 DECISION: User (Q4865, "chip"): the status is a short chip on
-          // the row's right, worded by gxserver (`waitLabel`, wait_reason.rs) as on the desktop, and
-          // "the full text on hovering on that status pill": a phone has no hover, so a tap or a hold
-          // on the chip shows the sentence, as the (i) of a background task does (WorkingStrip.tsx).
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={reason}
-            accessibilityState={{ expanded: shownPart === 'wait' }}
-            hitSlop={6}
-            onPress={() => onDetailPress('wait', false)}
-            onLongPress={() => onDetailPress('wait', true)}
-            style={({ pressed }) => [styles.waitChip, pressed ? styles.actionPressed : null]}
-          >
-            <Glyph name={paused ? 'mode-pause' : 'clock'} size={11} color={P.muted} />
-            <Text style={styles.waitChipText} numberOfLines={1}>
-              {label}
-            </Text>
-          </Pressable>
-        ) : null}
-        {actions
-          .filter((entry) => entry.show && !busy)
-          .map((entry) => (
-            <Pressable
-              key={entry.label}
-              accessibilityRole="button"
-              accessibilityLabel={entry.label}
-              hitSlop={4}
-              onPress={() => dispatch(entry.action)}
-              style={({ pressed }) => [styles.action, pressed ? styles.actionPressed : null]}
-            >
-              <Glyph name={entry.glyph} size={15} color={P.muted} />
-            </Pressable>
-          ))}
+        <Pressable accessible={false} disabled={opens === false} onPress={onOpen} style={styles.side}>
+          <View style={styles.facts}>
+            {moreLines.length > 0 && fullText.length > 0 ? (
+              // CDXC:SessionChat 2026-11-29 DECISION: supersedes Q4866's tap on "+N lines" showing the message under
+              // the list: User (Q5373) wants a tap anywhere on the row to open the message, so the count is plain words
+              // in the row and the whole message is in the sheet (desktop keeps the hover tooltip).
+              <Text style={styles.moreLinesText} numberOfLines={1}>
+                {moreLines}
+              </Text>
+            ) : null}
+            {pictures > 0 ? (
+              <View style={styles.pictureChip} accessibilityLabel={prompt.picturesLabel}>
+                <Glyph name="photo" size={11} color={P.muted} />
+                <Text style={styles.waitChipText}>{pictures}</Text>
+              </View>
+            ) : null}
+            {reason.length > 0 && label.length > 0 ? (
+              // CDXC:SessionChat 2026-11-25 DECISION: User (Q4865, "chip"): the status is a short chip on
+              // the row's right, worded by gxserver (`waitLabel`, wait_reason.rs) as on the desktop, and
+              // "the full text on hovering on that status pill": a phone has no hover, so a tap or a hold
+              // on the chip shows the sentence, as the (i) of a background task does (WorkingStrip.tsx).
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={reason}
+                accessibilityState={{ expanded: shownPart === 'wait' }}
+                hitSlop={6}
+                onPress={() => onDetailPress('wait', false)}
+                onLongPress={() => onDetailPress('wait', true)}
+                style={({ pressed }) => [styles.waitChip, pressed ? styles.actionPressed : null]}
+              >
+                <Glyph name={paused ? 'mode-pause' : 'clock'} size={11} color={P.muted} />
+                <Text style={styles.waitChipText} numberOfLines={1}>
+                  {label}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+          <View style={styles.actions}>
+            {actions
+              .filter((entry) => entry.show && !busy)
+              .map((entry) => (
+                <Pressable
+                  key={entry.label}
+                  accessibilityRole="button"
+                  accessibilityLabel={entry.label}
+                  hitSlop={4}
+                  onPress={() => dispatch(entry.action)}
+                  style={({ pressed }) => [styles.action, pressed ? styles.actionPressed : null]}
+                >
+                  <Glyph name={entry.glyph} size={15} color={P.muted} />
+                </Pressable>
+              ))}
+          </View>
+        </Pressable>
       </View>
       {failed ? (
         <View style={styles.error}>
@@ -524,15 +543,27 @@ const useStyles = themedStyles((P) => ({
     paddingRight: 2,
     backgroundColor: P.panel,
   },
-  /** The words with their controls; everything beside them stays on their first line. */
-  line: { flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
+  /**
+   * The words with their status and buttons, which go under them where both don't fit. Nothing in here may keep a
+   * width of its own beside the words: "+1 line" did, and lay under the "Paused" chip on a phone (30 Dec 2026).
+   */
+  line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: 4 },
+  side: {
+    maxWidth: '100%',
+    marginLeft: 'auto',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    columnGap: 4,
+  },
+  facts: { maxWidth: '100%', flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
+  actions: { flexDirection: 'row', gap: 4 },
   rowPaused: { opacity: 0.55, borderStyle: 'dashed', borderColor: P.border },
   rowDragging: { backgroundColor: P.cardPanel, opacity: 0.9 },
   grip: { width: 26, height: LINE_HEIGHT, alignItems: 'center', justifyContent: 'center' },
   gripInert: { opacity: 0.35 },
   body: {
     flex: 1,
-    minWidth: 0,
     minHeight: LINE_HEIGHT,
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -542,7 +573,7 @@ const useStyles = themedStyles((P) => ({
   bodyPressed: { backgroundColor: P.controlPressed },
   text: {
     flex: 1,
-    minWidth: 64,
+    minWidth: 0,
     paddingVertical: (LINE_HEIGHT - 18) / 2,
     color: P.muted,
     fontSize: 13,
@@ -586,14 +617,15 @@ const useStyles = themedStyles((P) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    flexShrink: 0,
+    flexShrink: 1,
+    minWidth: 0,
     height: 22,
     paddingHorizontal: 8,
     marginLeft: 2,
     borderRadius: 11,
     backgroundColor: colorWithOpacity(P.foreground, 6),
   },
-  waitChipText: { color: P.muted, fontSize: 11.5 },
+  waitChipText: { flexShrink: 1, color: P.muted, fontSize: 11.5 },
   moreLinesText: {
     flexShrink: 0,
     paddingHorizontal: 4,
