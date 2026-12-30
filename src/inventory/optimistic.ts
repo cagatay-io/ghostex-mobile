@@ -149,6 +149,7 @@ function applySessionClose(
       if (parent.coordinatorRole !== 'coordinator') continue;
       for (const candidate of summary.sessions) {
         if (
+          candidate.coordinatorStandsIn === true || // gxserver leaves another coordinator's worker open
           candidate.coordinatorProjectId !== parent.projectId ||
           candidate.coordinatorSessionId !== parent.sessionId
         ) {
@@ -180,7 +181,9 @@ function applySessionClose(
   // immediately so they stay nested instead of popping out until the server summary arrives.
   const coordProjectId = target.coordinatorProjectId ?? '';
   const coordSessionId = target.coordinatorSessionId ?? '';
+  // One that only stands in doesn't count: the worker's own coordinator is closed.
   const openCoordinator =
+    target.coordinatorStandsIn !== true &&
     coordProjectId.length > 0 &&
     coordSessionId.length > 0 &&
     summary.sessions.some(

@@ -49,7 +49,7 @@ import { sessionNotesOnIn } from '../../sessions/sessionNotesSwitch';
 import { closeAfterDoneOnIn, delayedSendOnIn } from '../../sessions/delayedActionsSwitch';
 import { sessionTagsOnIn } from '../../sessions/sessionTagsSwitch';
 import { beadsOnIn } from '../../beads/featureSwitch';
-import { hasBusyThreads } from './inactive-sessions';
+import { hasBusyThreads, isThreadOf } from './inactive-sessions';
 import type { PinnedMove } from './pinned-move';
 import {
   assembleSessionMenu,
@@ -588,10 +588,7 @@ export function sessionMenuInputFromSummary(
     customTags: summary?.customSessionTags ?? EMPTY_CUSTOM_SESSION_TAGS,
     below: [],
     threads: session.isCoordinator
-      ? (summary?.sessions ?? []).filter(
-          (thread) =>
-            thread.coordinatorProjectId === session.projectId && thread.coordinatorSessionId === session.sessionId,
-        )
+      ? (summary?.sessions ?? []).filter((thread) => isThreadOf(thread, session))
       : [],
     project: summary?.projects.find((project) => project.projectId === session.projectId) ?? null,
     sessionNotes: sessionNotesOnIn(summary),

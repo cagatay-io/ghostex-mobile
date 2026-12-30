@@ -203,3 +203,35 @@ test('orderSessionIdsChildrenFirst orders lead workers before their lead', () =>
     'lead',
   ]);
 });
+
+test('closing a coordinator leaves the workers it only stands in for, and they close like ones that stand alone', () => {
+  const row = (sessionId: string, extra: object = {}) => ({
+    sessionId,
+    projectId: 'P1',
+    status: 'running',
+    isSleeping: false,
+    ...extra,
+  });
+  const under = { coordinatorRole: 'thread', coordinatorProjectId: 'P1', coordinatorSessionId: 'coord' };
+  const summary = {
+    projects: [{ projectId: 'P1', name: 'Site' }],
+    sessions: [
+      row('coord', { coordinatorRole: 'coordinator' }),
+      row('own', under),
+      row('left', { ...under, coordinatorStandsIn: true }),
+      row('subworker', {
+        isSubworker: true,
+        leadProjectId: 'P1',
+        leadSessionId: 'left',
+        coordinatorThreadState: 'finished',
+      }),
+    ],
+  } as unknown as GhostexMobileSummary;
+  const shownAfterClosing = (sessionId: string) =>
+    applyOptimisticMutations(summary, [
+      pending({ kind: 'sessionClose', sessionId, projectId: 'P1' }, 'inFlight'),
+    ]).sessions.map((session) => session.sessionId);
+
+  expect(shownAfterClosing('coord')).toEqual(['left', 'subworker']);
+  expect(shownAfterClosing('left')).toEqual(['coord', 'own']);
+});
