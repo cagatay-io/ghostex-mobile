@@ -86,7 +86,7 @@ type LogEntry = {
   saw: string;
   did: string;
   rule: string;
-  outcome: 'done' | 'failed' | 'parked';
+  outcome: 'done' | 'fine' | 'failed' | 'parked' | 'stale' | 'waited';
 };
 
 type View_ = {
@@ -97,7 +97,7 @@ type View_ = {
   log: LogEntry[];
   watching: { covered: number };
   /** The supervisor (`supervisor_view`, server/src/server/autopilot_judge.rs); its session once one exists. */
-  supervisor?: { projectId?: string; sessionId?: string } | null;
+  supervisor?: { projectId?: string; sessionId?: string; standIn?: string | null } | null;
   /** The two supervisor rows' picks; absent on a computer whose Ghostex predates any-model picks (#765). */
   supervisorLabels?: SupervisorLabels;
   /**
@@ -879,6 +879,7 @@ function AutopilotBody({
                     <AutopilotSupervisorRows
                       machine={machine}
                       labels={view.supervisorLabels}
+                      standIn={view.supervisor?.standIn}
                       limit={logLimit}
                       onView={onView}
                       onError={onError}
@@ -996,7 +997,7 @@ function LogRow({ entry }: { entry: LogEntry }) {
               width: 7,
               height: 7,
               borderRadius: 4,
-              backgroundColor: entry.outcome === 'done' ? '#22c55e' : '#f59e0b',
+              backgroundColor: entry.outcome === 'done' || entry.outcome === 'fine' ? '#22c55e' : '#f59e0b',
             }}
           />
           <Text style={styles.linkTitle}>{entry.title.length > 0 ? <Masked text={entry.title} /> : 'A session'}</Text>
