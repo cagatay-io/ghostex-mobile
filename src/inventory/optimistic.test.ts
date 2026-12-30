@@ -4,6 +4,7 @@ import { homeChatsOf } from '../contract/homeChats';
 import type { GhostexMobileSummary } from '../contract/mobileSummary';
 import {
   applyOptimisticMutations,
+  orderSessionIdsChildrenFirst,
   reconcileOptimisticMutations,
   type OptimisticInventoryChange,
   type PendingInventoryMutation,
@@ -86,4 +87,119 @@ test('an unsnooze shows on the tap', () => {
   const wake: OptimisticInventoryChange = { kind: 'sessionPatch', sessionId: 'G1', patch, confirmPatch: patch };
   const shown = applyOptimisticMutations(list({ snoozedUntil: WAKE }), [pending(wake, 'inFlight')]);
   expect(shown.sessions[0].snoozedUntil).toBe(undefined);
+});
+
+test('closing a coordinator hides its threads, nested sub-coordinator, and subworkers atomically', () => {
+  const summary = {
+    projects: [{ projectId: 'P1', name: 'Site' }],
+    sessions: [
+      { sessionId: 'coord', projectId: 'P1', coordinatorRole: 'coordinator', status: 'running', isSleeping: false },
+      {
+        sessionId: 'worker-1',
+        projectId: 'P1',
+        coordinatorRole: 'thread',
+        coordinatorProjectId: 'P1',
+        coordinatorSessionId: 'coord',
+        coordinatorThreadState: 'working',
+        status: 'running',
+        isSleeping: false,
+      },
+      {
+        sessionId: 'subworker-1',
+        projectId: 'P1',
+        isSubworker: true,
+        leadProjectId: 'P1',
+        leadSessionId: 'worker-1',
+        coordinatorThreadState: 'working',
+        status: 'running',
+        isSleeping: false,
+      },
+      {
+        sessionId: 'subcoord',
+        projectId: 'P1',
+        coordinatorRole: 'coordinator',
+        coordinatorProjectId: 'P1',
+        coordinatorSessionId: 'coord',
+        status: 'running',
+        isSleeping: false,
+      },
+      {
+        sessionId: 'grandchild',
+        projectId: 'P1',
+        coordinatorRole: 'thread',
+        coordinatorProjectId: 'P1',
+        coordinatorSessionId: 'subcoord',
+        status: 'running',
+        isSleeping: false,
+      },
+      {
+        sessionId: 'cloud-worker',
+        projectId: 'P1',
+        coordinatorRole: 'thread',
+        coordinatorProjectId: 'P1',
+        coordinatorSessionId: 'coord',
+        claudeCloud: { state: 'running', url: '', branch: '', statusText: '', accountName: '', limitNotice: '' },
+        status: 'running',
+        isSleeping: false,
+      },
+      { sessionId: 'unrelated', projectId: 'P1', status: 'running', isSleeping: false },
+    ],
+  } as unknown as GhostexMobileSummary;
+
+  const close: OptimisticInventoryChange = { kind: 'sessionClose', sessionId: 'coord', projectId: 'P1' };
+  const after = applyOptimisticMutations(summary, [pending(close, 'inFlight')]);
+  // All regular nested descendants vanish with the coordinator; awake Claude cloud child stays listed,
+  // and unrelated sessions stay untouched.
+  expect(after.sessions.map((s) => s.sessionId)).toEqual(['cloud-worker', 'unrelated']);
+  // Rollback restores everything cleanly.
+  expect(applyOptimisticMutations(summary, []).sessions.length).toBe(7);
+});
+
+test('closing a worker under an open coordinator reparents its subworker to the coordinator', () => {
+  const summary = {
+    projects: [{ projectId: 'P1', name: 'Site' }],
+    sessions: [
+      { sessionId: 'coord', projectId: 'P1', coordinatorRole: 'coordinator', status: 'running', isSleeping: false },
+      {
+        sessionId: 'worker-1',
+        projectId: 'P1',
+        coordinatorRole: 'thread',
+        coordinatorProjectId: 'P1',
+        coordinatorSessionId: 'coord',
+        status: 'running',
+        isSleeping: false,
+      },
+      {
+        sessionId: 'subworker-1',
+        projectId: 'P1',
+        isSubworker: true,
+        leadProjectId: 'P1',
+        leadSessionId: 'worker-1',
+        status: 'running',
+        isSleeping: false,
+      },
+    ],
+  } as unknown as GhostexMobileSummary;
+
+  const close: OptimisticInventoryChange = { kind: 'sessionClose', sessionId: 'worker-1', projectId: 'P1' };
+  const after = applyOptimisticMutations(summary, [pending(close, 'inFlight')]);
+  expect(after.sessions.map((s) => s.sessionId)).toEqual(['coord', 'subworker-1']);
+  expect(after.sessions[1].leadSessionId).toBe('coord');
+});
+
+test('orderSessionIdsChildrenFirst orders lead workers before their lead', () => {
+  const summary = {
+    projects: [{ projectId: 'P1', name: 'Site' }],
+    sessions: [
+      { sessionId: 'lead', projectId: 'P1', isLead: true },
+      { sessionId: 'sublead', projectId: 'P1', isLead: true, leadProjectId: 'P1', leadSessionId: 'lead' },
+      { sessionId: 'worker', projectId: 'P1', leadProjectId: 'P1', leadSessionId: 'sublead' },
+    ],
+  } as unknown as GhostexMobileSummary;
+
+  expect(orderSessionIdsChildrenFirst(summary, ['lead', 'sublead', 'worker'])).toEqual([
+    'worker',
+    'sublead',
+    'lead',
+  ]);
 });

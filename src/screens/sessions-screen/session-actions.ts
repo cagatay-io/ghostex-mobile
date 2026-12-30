@@ -126,8 +126,10 @@ export type BulkSessionAction = {
   optimisticChange?: OptimisticInventoryChange;
 };
 
-export function closeMutation(sessionId: string): OptimisticInventoryChange {
-  return { kind: 'sessionClose', sessionId };
+export function closeMutation(sessionId: string, projectId?: string): OptimisticInventoryChange {
+  return projectId !== undefined && projectId.length > 0
+    ? { kind: 'sessionClose', sessionId, projectId }
+    : { kind: 'sessionClose', sessionId };
 }
 
 export function lifecycleSessionAction(session: GhostexSession, sleeping: boolean): BulkSessionAction {
@@ -172,7 +174,7 @@ export function killSessionAction(session: GhostexSession, closeSource: string):
       closeSource,
     ),
     closeWarmSession: true,
-    optimisticChange: closeMutation(session.sessionId),
+    optimisticChange: closeMutation(session.sessionId, session.projectId),
   };
 }
 

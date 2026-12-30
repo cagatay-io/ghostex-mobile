@@ -41,7 +41,10 @@ import {
   StartingChatCopy,
 } from '../../copy';
 import { isDemoMachine } from '../../demo/identity';
-import type { OptimisticInventoryChange } from '../../inventory/optimistic';
+import {
+  orderSessionIdsChildrenFirst,
+  type OptimisticInventoryChange,
+} from '../../inventory/optimistic';
 import { useInventoryStore } from '../../inventory/store';
 import { machineDisplayLabel, type MachineRecord } from '../../machines/store';
 import type { RootStackParamList } from '../../navigation/types';
@@ -377,12 +380,27 @@ export function useSessionsScreenActions({
   const runBulkSessionActions = useCallback(
     async (target: MachineRecord, actions: readonly BulkSessionAction[]): Promise<void> => {
       setOverlay(NONE);
-      const changes = actions.flatMap((action) =>
+      // Order bulk closes children-first so nested workers/threads/subworkers always close before
+      // their parent coordinator or lead even when talking to an older computer sequentially.
+      const allCloses =
+        actions.length > 1 && actions.every((action) => action.optimisticChange?.kind === 'sessionClose');
+      let orderedActions = actions;
+      if (allCloses) {
+        const currentSummary = useInventoryStore.getState().inventoriesByMachineId[target.id]?.summary;
+        const orderedIds = orderSessionIdsChildrenFirst(
+          currentSummary,
+          actions.map((action) => action.sessionId),
+        );
+        const byId = new Map<string, BulkSessionAction>();
+        for (const action of actions) byId.set(action.sessionId, action);
+        orderedActions = orderedIds.map((id) => byId.get(id)!).filter(Boolean);
+      }
+      const changes = orderedActions.flatMap((action) =>
         action.optimisticChange === undefined ? [] : [action.optimisticChange],
       );
       const mutationIds = useInventoryStore.getState().beginOptimisticMutations(target.id, changes);
       let mutationIndex = 0;
-      const prepared = actions.map((action) => {
+      const prepared = orderedActions.map((action) => {
         const mutationId = action.optimisticChange === undefined ? null : mutationIds[mutationIndex++];
         return { action, mutationId };
       });
