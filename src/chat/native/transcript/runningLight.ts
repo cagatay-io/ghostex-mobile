@@ -47,16 +47,21 @@ export function lightTones(theme: { muted: string; background: string; foregroun
   };
 }
 
-/** The slices' places for words `width` wide, in whole pixels of a screen with `ratio` pixels to the point. */
+/**
+ * The slices' places for words `width` wide, in whole pixels of a screen with `ratio` pixels to the point. `widest` is
+ * the widest words these slices have had: when shorter words follow, the UI thread moves the row by the old offset for a
+ * frame or two, and side slices that kept their width still cover the words then.
+ */
 export function sweepLayout(
   width: number,
   slices: number,
   ratio: number,
+  widest: number = width,
 ): { side: number; slice: number; band: number } {
   const half = Math.max(LEAST_HALF_BAND, width * 0.25);
   const slice = Math.max(1, Math.round((half * 2 * ratio) / slices)) / ratio;
   // A side slice covers all the words while the band is off them.
-  return { side: (Math.ceil(width * ratio) + 1) / ratio, slice, band: slice * slices };
+  return { side: (Math.ceil(Math.max(width, widest) * ratio) + 1) / ratio, slice, band: slice * slices };
 }
 
 /** Where the row of slices stands `elapsed` ms after the call started, in whole pixels. */

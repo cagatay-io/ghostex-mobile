@@ -536,9 +536,20 @@ const ToolRow = memo(function ToolRow({
       </View>
       {status === 'running' && working === true ? (
         // A call still running sweeps the Tool call cards' shimmer across its words, in every look
-        // (gx-chat-core `tool_card.rs`, CDXC:SessionChat 2026-11-09).
+        // (gx-chat-core `tool_card.rs`, CDXC:SessionChat 2026-11-09). The call's argument stays beside its name, in the
+        // light too; the desktop leaves it out until the call is done.
         <RunningText running boxStyle={subagent.length === 0 ? styles.fill : null} style={[nameStyle, { color: heading }]}>
-          {nameText}
+          {(lit) =>
+            preview.length > 0 && subagent.length === 0 ? (
+              <>
+                {nameText}
+                {' '}
+                <Text style={[styles.preview, lit ? null : { color: theme.muted }]}>{preview}</Text>
+              </>
+            ) : (
+              nameText
+            )
+          }
         </RunningText>
       ) : preview.length > 0 && subagent.length === 0 ? (
         // One line with two runs (desktop `name_and_preview`): side by side, the mono preview sat
