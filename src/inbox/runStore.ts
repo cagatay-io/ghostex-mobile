@@ -193,7 +193,7 @@ export function skipInboxProject(project: string): void {
 
 /**
  * Marks what is on screen and sends what `commandOf` gives for each of its items. `on` is what the reader saw: a tap
- * that lands after something else came up does nothing.
+ * that lands after something else came up does nothing. Whether anything was taken.
  */
 export function answerInInboxRun(
   on: InboxStepId,
@@ -202,10 +202,10 @@ export function answerInInboxRun(
   commandOf: (item: InboxItem) => unknown,
   /** An answer that goes on in its chat, which opens now: there is no Undo to wait out. */
   inChat = false,
-): void {
+): boolean {
   const run = inboxRun();
-  if (run === null || !sameStep(run.current, on)) return;
-  answerEach(run, run.taken(), commandOf, label, inChat, (next, name) => next.take(mark, label, name));
+  if (run === null || !sameStep(run.current, on)) return false;
+  return answerEach(run, run.taken(), commandOf, label, inChat, (next, name) => next.take(mark, label, name));
 }
 
 /** Clear all of the Catch up through what is finished: all of it is seen, behind one Undo. */
@@ -223,7 +223,7 @@ function answerEach(
   label: string,
   inChat: boolean,
   take: (next: InboxRun, name: string) => void,
-): void {
+): boolean {
   const taken = entries.flatMap((entry) => {
     const project = run.project(entry.project);
     const command = commandOf(entry.item);
@@ -231,7 +231,7 @@ function answerEach(
       ? []
       : [{ project, item: entry.item, command, answerId: randomUuid() }];
   });
-  if (taken.length === 0) return;
+  if (taken.length === 0) return false;
   const atOnce = inChat || taken.some(({ command }) => ownerAnswer(command) !== null);
   const name = randomUuid();
   const wait = atOnce ? 0 : Math.min(...taken.map(({ project, command }) => undoMsOf(project.machineId, command)));
@@ -272,6 +272,7 @@ function answerEach(
   }
   sending = false;
   follow();
+  return true;
 }
 
 /** The run after its computers brought items back. */

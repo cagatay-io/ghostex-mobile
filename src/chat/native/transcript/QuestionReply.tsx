@@ -181,19 +181,26 @@ export function openQuestionReply(target: QuestionReplyTarget, owner: ReplyOwner
   useQuestionReply.setState({ opened: { target, owner, row, initial } });
 }
 
-/** The last Reply that went out from an Inbox row, while its Undo can bring it back. */
-let lastSent: { target: QuestionReplyTarget; owner: ReplyOwner } | null = null;
+/**
+ * What went out from an Inbox row and its Undo can bring back, by chat and by the row (a Reply) or the draft (a
+ * suggestion's own words).
+ */
+const sentFrom = new Map<string, { target: QuestionReplyTarget; owner: ReplyOwner; scope: ReplyDraftScope | null }>();
+const sentKey = ({ machineId, projectId, sessionId }: ReplyOwner, name: string): string =>
+  [machineId, projectId, sessionId, name].join('\n');
 
 /**
  * After `command`, an Undo of gx-chat-core's: the words of a Reply that still waited (`typed`) are the draft again, and
  * the Reply they were written in opens with them (desktop `reopen_undone_reply`).
  */
-export function reopenReply({ typed, row }: Record<string, unknown>): void {
-  const sent = lastSent;
-  if (typeof typed !== 'string' || sent === null || sent.target.undoable !== row) return;
-  lastSent = null;
-  const { target, owner } = sent;
-  const scope = target.scope ?? null;
+export function reopenReply({ typed, row, draft }: Record<string, unknown>, from: ReplyOwner | null): void {
+  const name = typeof draft === 'string' ? draft : row;
+  if (typeof typed !== 'string' || typeof name !== 'string' || from === null) return;
+  const key = sentKey(from, name);
+  const sent = sentFrom.get(key);
+  if (sent === undefined) return;
+  sentFrom.delete(key);
+  const { target, owner, scope } = sent;
   const draftRow = draftRowOf(target);
   if (scope !== null) keepReplyDraft(scope, draftRow, typed);
   useQuestionReply.setState({ opened: { target, owner, row: draftRow, initial: typed } });
@@ -343,7 +350,8 @@ export function QuestionReplyHost({ chat }: { chat: RustChat }) {
         if (scope !== null && row !== null) dropReplyDrafts(scope, [row]);
         // On an Inbox row the words wait behind its Undo.
         const undo = target.undoable !== undefined ? { undoable: target.undoable } : {};
-        if (target.undoable !== undefined && self !== null) lastSent = { target, owner: self };
+        const name = isOwnDraft(target.key ?? '') ? target.key : target.undoable;
+        if (name !== undefined && self !== null) sentFrom.set(sentKey(self, name), { target, owner: self, scope });
         // Its own command (a suggestion's Reply): the words as its `text`.
         if (target.send !== undefined) {
           dispatch({ ...target.send, ...undo, text } as never);

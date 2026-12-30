@@ -255,8 +255,8 @@ function Run({
       const project = entry === undefined ? undefined : run?.project(entry.project);
       if (step?.entries.length === 1 && entry !== undefined && project !== undefined)
         if (inboxAnswerSignsIn(project, entry.item, command(entry.item))) return;
-      answerInInboxRun(id, mark, label, command, opensChat);
-      if (comments) commentDraft?.drop();
+      const taken = answerInInboxRun(id, mark, label, command, opensChat);
+      if (taken && comments) commentDraft?.drop();
       if (opensChat === true && entry !== undefined) openChat(run, entry, false);
     }, mark === 'read');
   };

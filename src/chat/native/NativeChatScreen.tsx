@@ -93,7 +93,7 @@ import { readExportedPage, shareExportedPage } from './cards/pageExport';
 import { openNamedSession, showNamedProject, usePageLinks } from './cards/pageLinks';
 import { undoPage } from './cards/pageAnswers';
 import { onPageReopened } from './cards/pageReopen';
-import { keepReplyDraft, SESSION_REPLY_ROW } from './cards/replyDrafts';
+import { isOwnDraft, keepReplyDraft, SESSION_REPLY_ROW } from './cards/replyDrafts';
 import { PageAnswersWaiting } from './cards/PageAnswersWaiting';
 import { ConnectionLostNotice, SpinnerNotice, useConnectionLostNoticeShown } from './cards/ConnectionLostNotice';
 import type { BoardFocus } from './cards/CoordinatorBoard';
@@ -1567,10 +1567,10 @@ function useChatViewRequests(
             return;
           case 'hostAction': {
             if (request.action === 'workReplyFailed') {
-              const failedText = (request.params as { text?: unknown } | null)?.text;
-              if (typeof failedText === 'string' && failedText.length > 0) {
-                keepReplyDraft({ machine, projectId, sessionId }, SESSION_REPLY_ROW, failedText);
-              }
+              const { key, text } = (request.params ?? {}) as { key?: unknown; text?: unknown };
+              // A suggestion's comment that was not queued goes back to its own box, not over a Reply begun meanwhile.
+              const row = typeof key === 'string' && isOwnDraft(key) ? key : SESSION_REPLY_ROW;
+              if (typeof text === 'string' && text.length > 0) keepReplyDraft({ machine, projectId, sessionId }, row, text);
               return;
             }
             // Undo on a page sent from Catch up (gx-chat-core `extras/inbox_catch_up/pages.rs`).

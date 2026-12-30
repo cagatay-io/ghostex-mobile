@@ -39,7 +39,8 @@ const MAX_TEXT_CHARS = 20_000;
 const STALE_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_DRAFTS = 400;
 
-type Kept = { text: string; at: number };
+/** `unsent` marks a suggestion's own words (`isOwnDraft`) that their computer has not got yet. */
+type Kept = { text: string; at: number; unsent?: true };
 
 const useDrafts = create<{ drafts: Record<string, Kept> }>(() => ({ drafts: {} }));
 
@@ -156,48 +157,61 @@ const listed = new Set<string>();
  * as the session's Reply, so it gets none and they stay on the phone.
  */
 const keepsOwn = new Set<string>();
+type Call = { params: Record<string, unknown>; onSaved?: () => void };
 /** Calls waiting per chat, sent one at a time so a late save cannot bring back a sent draft. */
-const queues = new Map<string, { calls: Record<string, unknown>[]; sending: boolean }>();
+const queues = new Map<string, { calls: Call[]; sending: boolean }>();
 /** Rows edited since their last save, per chat. */
 const unsaved = new Map<string, Set<string>>();
 const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
-async function call(scope: ReplyDraftScope, params: Record<string, unknown>): Promise<Record<string, unknown> | null> {
+/** The drafts typed, dropped or saved here, with when: a list read before that says nothing about them. */
+const changed = new Map<string, number>();
+
+/** The computer's answer, null from one that refuses the call, or `away` when it did not get through. */
+async function call(
+  scope: ReplyDraftScope,
+  params: Record<string, unknown>,
+): Promise<Record<string, unknown> | null | 'away'> {
   const sent = { ...params, projectId: scope.projectId, sessionId: scope.sessionId };
   try {
     const answer = isCloudBoxMachineId(scope.machine.id)
       ? await sessionChatRpc(scope.machine, 'sessionReplyDrafts', sent, CALL_TIMEOUT_MS)
       : await chatMachineLink(scope.machine).rpc('sessionReplyDrafts', sent, CALL_TIMEOUT_MS);
-    if (answer.error !== null) return null;
+    if (answer.error !== null) return answer.error.code === 'unreachable' ? 'away' : null;
     return typeof answer.result === 'object' && answer.result !== null
       ? (answer.result as Record<string, unknown>)
       : null;
   } catch {
-    return null;
+    return 'away';
   }
 }
 
-function enqueue(scope: ReplyDraftScope, params: Record<string, unknown>): void {
+function enqueue(scope: ReplyDraftScope, params: Record<string, unknown>, onSaved?: () => void): void {
   const prefix = scopePrefix(scope);
   const queue = queues.get(prefix) ?? { calls: [], sending: false };
   queues.set(prefix, queue);
-  queue.calls.push(params);
+  queue.calls.push({ params, onSaved });
   const pump = (): void => {
     if (queue.sending) return;
     const next = queue.calls.shift();
     if (next === undefined) return;
     queue.sending = true;
-    void call(scope, next).finally(() => {
-      queue.sending = false;
-      pump();
-    });
+    void call(scope, next.params)
+      .then((answer) => {
+        if (answer !== null && answer !== 'away') next.onSaved?.();
+      })
+      .finally(() => {
+        queue.sending = false;
+        pump();
+      });
   };
   pump();
 }
 
 /**
- * Reads the chat's drafts (the phone's copy, then the computer's) once per run; a draft the phone
- * does not hold joins from the computer.
+ * Reads the chat's drafts (the phone's copy, then the computer's) once per run, or again after the computer was away; a
+ * draft the phone does not hold joins from the computer. Of a suggestion's own ones the phone keeps only what the
+ * computer never got: its copy outlives the app, and the words may have been changed or sent on the computer since.
  */
 export function loadReplyDrafts(scope: ReplyDraftScope): void {
   if (scope.projectId.length === 0 || scope.sessionId.length === 0) return;
@@ -207,7 +221,12 @@ export function loadReplyDrafts(scope: ReplyDraftScope): void {
     listed.add(prefix);
     // The phone's own older drafts first, so an offline computer does not hold them back.
     adoptLegacyDrafts(scope);
+    const asked = performance.now();
     const answer = await call(scope, { op: 'list' });
+    if (answer === 'away') {
+      listed.delete(prefix);
+      return;
+    }
     const remote = answer?.drafts;
     if (typeof remote !== 'object' || remote === null) return;
     const own = answer?.ownDrafts;
@@ -215,22 +234,28 @@ export function loadReplyDrafts(scope: ReplyDraftScope): void {
     const now = Date.now();
     useDrafts.setState((state) => {
       const drafts = { ...state.drafts };
-      let changed = false;
-      for (const [row, text] of Object.entries({ ...remote, ...ownRows } as Record<string, unknown>)) {
-        if (typeof text !== 'string' || text.trim().length === 0 || drafts[`${prefix}${row}`] !== undefined) continue;
-        drafts[`${prefix}${row}`] = { text, at: now };
-        changed = true;
+      let joined = false;
+      const touched = (key: string): boolean => (changed.get(key) ?? -1) >= asked;
+      for (const [key, { unsent }] of Object.entries(drafts)) {
+        const own = key.startsWith(prefix) && isOwnDraft(key);
+        if (ownRows === null || !own || unsent === true || touched(key)) continue;
+        delete drafts[key];
+        joined = true;
       }
-      return changed ? { drafts } : state;
+      for (const [row, text] of Object.entries({ ...remote, ...ownRows } as Record<string, unknown>)) {
+        const key = `${prefix}${row}`;
+        if (typeof text !== 'string' || text.trim().length === 0 || drafts[key] !== undefined || touched(key)) continue;
+        drafts[key] = { text, at: now };
+        joined = true;
+      }
+      return joined ? { drafts } : state;
     });
     persistSoon();
     adoptLegacyDrafts(scope);
     if (ownRows === null) return;
     keepsOwn.add(prefix);
-    // Typed before the computer said that it keeps these.
-    for (const [key, { text }] of Object.entries(useDrafts.getState().drafts)) {
-      const row = key.slice(prefix.length);
-      if (key.startsWith(prefix) && isOwnDraft(row) && ownRows[row] !== text) saveSoon(scope, row);
+    for (const [key, { unsent }] of Object.entries(useDrafts.getState().drafts)) {
+      if (key.startsWith(prefix) && unsent === true) saveSoon(scope, key.slice(prefix.length));
     }
   });
 }
@@ -274,9 +299,10 @@ export function keepReplyDraft(scope: ReplyDraftScope, row: string, text: string
   useDrafts.setState((state) => {
     const drafts = { ...state.drafts };
     if (words.trim().length === 0) delete drafts[key];
-    else drafts[key] = { text: words, at: Date.now() };
+    else drafts[key] = { text: words, at: Date.now(), ...(isOwnDraft(row) ? { unsent: true } : {}) };
     return { drafts };
   });
+  changed.set(key, performance.now());
   persistSoon();
   if (!isOwnDraft(row) || keepsOwn.has(scopePrefix(scope))) saveSoon(scope, row);
 }
@@ -293,10 +319,22 @@ function saveSoon(scope: ReplyDraftScope, row: string): void {
     prefix,
     setTimeout(() => {
       saveTimers.delete(prefix);
-      for (const edited of rows) enqueue(scope, { op: 'set', row: edited, text: replyDraft(scope, edited) });
+      for (const edited of rows) {
+        const text = replyDraft(scope, edited);
+        enqueue(scope, { op: 'set', row: edited, text }, () => noteSaved(draftKey(scope, edited), text));
+      }
       rows.clear();
     }, SAVE_AFTER_MS),
   );
+}
+
+/** The computer has `text` of the draft `key`, which may have been typed on since. */
+function noteSaved(key: string, text: string): void {
+  const kept = useDrafts.getState().drafts[key];
+  if (kept?.unsent !== true || kept.text !== text) return;
+  changed.set(key, performance.now());
+  useDrafts.setState((state) => ({ drafts: { ...state.drafts, [key]: { text, at: kept.at } } }));
+  persistSoon();
 }
 
 /** Drops these rows' drafts, here and on the computer: sent, or their question is gone. */
@@ -307,6 +345,7 @@ export function dropReplyDrafts(scope: ReplyDraftScope, rows: readonly string[])
     for (const row of rows) delete drafts[draftKey(scope, row)];
     return { drafts };
   });
+  for (const row of rows) changed.set(draftKey(scope, row), performance.now());
   persistSoon();
   for (const row of rows) unsaved.get(scopePrefix(scope))?.delete(row);
   enqueue(scope, { op: 'drop', rows: [...rows] });
@@ -338,6 +377,8 @@ const seen = new Set<string>();
  * in the Work panel's Later group, so snoozing keeps its draft.
  */
 export function pruneReplyDrafts(scope: ReplyDraftScope, dock: unknown, board: unknown): void {
+  // Asks again once a computer that was away has something new.
+  loadReplyDrafts(scope);
   const prefix = scopePrefix(scope);
   const keys = Object.keys(useDrafts.getState().drafts).filter((key) => key.startsWith(prefix));
   if (keys.length === 0) return;

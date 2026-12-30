@@ -191,7 +191,7 @@ export function CatchUpSheet({ value, chat }: { value: JsonRecord | null; chat: 
   const undo = (command: JsonRecord) => {
     dispatch(command as never);
     if (typeof command.typed !== 'string') return;
-    const open = () => reopenReply(command);
+    const open = () => reopenReply(command, owner);
     if (close !== null) dispatch(close as never);
     if (Platform.OS === 'ios') replyAfter.current = open;
     else open();

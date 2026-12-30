@@ -432,6 +432,7 @@ export function WorkDock({
     if (!inView) replyAfterDismiss.current = null;
   }, [inView]);
   useDropWaitingReply(replyAfterDismiss);
+  const ownReplies = useQuestionReplyOwner();
   /**
    * CDXC:Coordinators 2026-12-04 DECISION: User, of the Needs you dock: "pls animate
    * expanding/collapsing things here". Every fold in the dock (Show more, Snoozed, Recent, a row's
@@ -649,7 +650,7 @@ export function WorkDock({
       remaining,
       () => {
         coreChat.dispatch(command as never);
-        reopenReply(command);
+        reopenReply(command, ownReplies);
       },
       str(undoToast, 'detail'),
       // After an Undo the one before it is offered again, whose toast can still be up.
