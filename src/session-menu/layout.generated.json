@@ -29,10 +29,6 @@
       "icon": "git-branch",
       "label": "Branches"
     },
-    "bringBackToParent": {
-      "icon": "arrow-back-up",
-      "label": "Bring Back to Parent"
-    },
     "catchUp": {
       "icon": "history",
       "label": "Catch Me Up"
@@ -450,9 +446,6 @@
             "row": "fork"
           },
           {
-            "row": "bringBackToParent"
-          },
-          {
             "row": "fullReload"
           },
           {
@@ -600,9 +593,6 @@
                 "row": "sleep"
               },
               {
-                "row": "bringBackToParent"
-              },
-              {
                 "row": "closeAfterDone"
               },
               {
@@ -671,9 +661,6 @@
           },
           {
             "row": "sleep"
-          },
-          {
-            "row": "bringBackToParent"
           },
           {
             "row": "closeAfterDone"
@@ -822,9 +809,6 @@
             "row": "fork"
           },
           {
-            "row": "bringBackToParent"
-          },
-          {
             "row": "fullReload"
           },
           {
@@ -937,9 +921,6 @@
           },
           {
             "row": "fork"
-          },
-          {
-            "row": "bringBackToParent"
           },
           {
             "row": "fullReload"
@@ -1159,9 +1140,6 @@
           },
           {
             "row": "fork"
-          },
-          {
-            "row": "bringBackToParent"
           },
           {
             "row": "fullReload"
