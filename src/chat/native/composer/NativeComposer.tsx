@@ -56,6 +56,7 @@ import {
   prefetchCoordinatorDetails,
   prefetchCoordinatorPlaybook,
 } from '../../../coordinators/coordinatorCache';
+import { useCoordinatorControlPanelOn } from '../../../coordinators/controlPanelSwitch';
 import { sessionMenuInputFromSummary, sessionMenuPlaces } from '../../../screens/sessions-screen/sidebar-menus';
 import { useOnlyChatView } from '../../../sessions/agentsInTerminalSwitch';
 import { delayedSendOnIn } from '../../../sessions/delayedActionsSwitch';
@@ -1498,8 +1499,11 @@ export function NativeComposer({
           onToggleCoordinator: toggleCoordinator,
         }
       : null;
+  const controlPanelOn = useCoordinatorControlPanelOn(controlMachine?.id);
   const controlPanel =
-    controlMachine && (document?.coordinatorControl || document?.firstMessageCard || draftCoordinatorMode) ? (
+    controlPanelOn &&
+    controlMachine &&
+    (document?.coordinatorControl || document?.firstMessageCard || draftCoordinatorMode) ? (
       <CoordinatorControl
         key={sessionId + controlMachine.id}
         machine={controlMachine}
