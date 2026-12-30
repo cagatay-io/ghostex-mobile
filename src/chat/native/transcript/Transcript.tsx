@@ -219,7 +219,8 @@ export function TranscriptScope({ chat, main, children }: { chat: RustChat; main
           document.savedPrompts,
           document.rewindAvailable,
           document.rewindEnabled,
-          obj(document.composerActions)?.stash,
+          // Boosts reach the chat a moment after it opens (Save as Boost in a sent message's menu).
+          (document.boosts ?? null) !== null,
           obj(document.queue)?.capabilities,
           document.deliveryCards,
           document.sendFailureCardPromptId,
