@@ -81,7 +81,6 @@ const useStyles = themedStyles((P) => ({
     borderWidth: 1,
     borderColor: P.ink(0.1),
     backgroundColor: P.cardPanel,
-    overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -89,7 +88,16 @@ const useStyles = themedStyles((P) => ({
   },
   /** Try now sits as far from the pill's end as from its top and bottom. */
   pillWithAction: { paddingRight: (HEIGHT - ACTION_HEIGHT) / 2 - 1 },
-  tint: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: P.ink(0.035) },
+  /** Rounded itself: with `overflow: 'hidden'` on the pill, Try now would take no touches outside it (`hitSlop`). */
+  tint: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: HEIGHT / 2,
+    backgroundColor: P.ink(0.035),
+  },
   spinner: { transform: [{ scale: 0.7 }] },
   title: { color: P.primary, fontSize: 12, lineHeight: 16, flexShrink: 1 },
   button: {
