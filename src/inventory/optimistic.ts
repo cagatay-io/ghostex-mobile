@@ -138,6 +138,31 @@ function isOwnThreadOf(session: GhostexSession, coordinator: GhostexSession): bo
 }
 
 /**
+ * The workers the `closed` coordinators only stood in for stay open, and which coordinator takes them next is the
+ * computer's to say. Until it does they would stand loose in the list, so the lists leave them out, with everything
+ * under them; the sessions themselves stay, for their open tabs (gx-core presentation_store/waiting_rows.rs).
+ */
+function awaitNextPlace(sessions: GhostexSession[], closed: ReadonlySet<string>): GhostexSession[] {
+  const isUnder = (session: GhostexSession, parents: ReadonlySet<string>): boolean => {
+    const { coordinatorProjectId, coordinatorSessionId, leadProjectId, leadSessionId } = session;
+    const [projectId, sessionId] = hasCoordinatorFields(session)
+      ? [coordinatorProjectId, coordinatorSessionId]
+      : [leadProjectId, leadSessionId];
+    return parents.has(sessionKey({ projectId: projectId ?? '', sessionId: sessionId ?? '' }));
+  };
+  const waiting = new Set<string>();
+  let found = sessions.filter((session) => session.coordinatorStandsIn === true && isUnder(session, closed));
+  while (found.length > 0) {
+    for (const session of found) waiting.add(sessionKey(session));
+    found = sessions.filter((session) => !waiting.has(sessionKey(session)) && isUnder(session, waiting));
+  }
+  if (waiting.size === 0) return sessions;
+  return sessions.map((session) =>
+    waiting.has(sessionKey(session)) ? { ...session, waitsForPlace: true as const } : session,
+  );
+}
+
+/**
  * Optimistically removes a closing session together with every descendant that closes atomically
  * with it on gxserver (coordinator threads transitively across sub-coordinators, subworkers inside
  * a closing coordinator tree, and quiet finished subworkers of a standalone worker), and reparents
@@ -176,7 +201,10 @@ function applySessionClose(summary: GhostexMobileSummary, sessionId: string, pro
     }
     return {
       ...summary,
-      sessions: summary.sessions.filter((session) => !removed.has(sessionKey(session))),
+      sessions: awaitNextPlace(
+        summary.sessions.filter((session) => !removed.has(sessionKey(session))),
+        removed,
+      ),
     };
   }
 

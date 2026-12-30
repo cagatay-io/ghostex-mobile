@@ -1,7 +1,7 @@
 /** Run with `bun test src/inventory/optimistic.test.ts`: what a tap shows, and what a refusal brings back. */
 
 import { homeChatsOf } from '../contract/homeChats';
-import { parseSession, type GhostexMobileSummary } from '../contract/mobileSummary';
+import { parseSession, visibleSessions, type GhostexMobileSummary } from '../contract/mobileSummary';
 import {
   applyOptimisticMutations,
   orderSessionIdsChildrenFirst,
@@ -228,13 +228,41 @@ test('closing a coordinator leaves the workers it only stands in for, and they c
       }),
     ],
   } as unknown as GhostexMobileSummary;
-  const shownAfterClosing = (sessionId: string) =>
-    applyOptimisticMutations(summary, [
-      pending({ kind: 'sessionClose', sessionId, projectId: 'P1' }, 'inFlight'),
-    ]).sessions.map((session) => session.sessionId);
+  const ids = (sessions: readonly { sessionId: string }[]) => sessions.map((session) => session.sessionId);
+  const closing = (sessionId: string) => [pending({ kind: 'sessionClose', sessionId, projectId: 'P1' }, 'inFlight')];
+  const shownAfterClosing = (sessionId: string) => applyOptimisticMutations(summary, closing(sessionId)).sessions;
 
-  expect(shownAfterClosing('coord')).toEqual(['left', 'subworker']);
-  expect(shownAfterClosing('left')).toEqual(['coord', 'own']);
+  expect(ids(shownAfterClosing('coord'))).toEqual(['left', 'subworker']);
+  expect(ids(shownAfterClosing('left'))).toEqual(['coord', 'own']);
+  expect(ids(visibleSessions(shownAfterClosing('left')))).toEqual(['coord', 'own']);
+
+  // They wait outside the lists for their next coordinator, and are back with it, or when the close is refused.
+  expect(ids(visibleSessions(shownAfterClosing('coord')))).toEqual([]);
+  const moved = {
+    ...summary,
+    sessions: [
+      row('next', { isCoordinator: true }),
+      row('left', { ...under, coordinatorSessionId: 'next', coordinatorStandsIn: true }),
+      summary.sessions[3],
+    ],
+  } as unknown as GhostexMobileSummary;
+  expect(ids(visibleSessions(applyOptimisticMutations(moved, closing('coord')).sessions))).toEqual([
+    'next',
+    'left',
+    'subworker',
+  ]);
+  // The coordinator's project was closed on the computer: its workers elsewhere still name it, and stay listed.
+  const projectClosed = {
+    ...summary,
+    sessions: [row('left', { ...under, projectId: 'P2', coordinatorStandsIn: true })],
+  } as unknown as GhostexMobileSummary;
+  expect(ids(visibleSessions(applyOptimisticMutations(projectClosed, closing('coord')).sessions))).toEqual(['left']);
+  expect(ids(visibleSessions(applyOptimisticMutations(summary, []).sessions))).toEqual([
+    'coord',
+    'own',
+    'left',
+    'subworker',
+  ]);
 });
 
 /** Rows as gxserver sends them, through the real parser: it moves a coordinated subworker's opener to other fields. */
