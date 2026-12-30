@@ -74,7 +74,7 @@ export type ChatCoreEvent =
       type: 'settingsChanged';
       /** `toolCards`: Settings > Chat > Tool call cards; left out, the core keeps what it has. */
       /** `defaultView`: New chats open in, the level a chat with no level of its own opens in. */
-      /** `composerRow`: the chat box's row (`chat/composerRowSettings.ts`). `quietView`: this phone's own Quiet View. */
+      /** `composerRow`: the chat box's row (`chat/composerRowSettings.ts`). */
       settings: {
         hideAccountEmails: boolean;
         /** Broadcast mode (`always/setting/screenshotMode`): masks prompts, tool output, diffs, visuals, and account marks in gx-chat-core. */
@@ -90,7 +90,6 @@ export type ChatCoreEvent =
           /** False while the computer hides agents in the terminal: a Native chat offers no way to its terminal. */
           switchToTerminalBased: boolean;
         };
-        quietView?: { coordinators: boolean; chats: boolean; expandLast: boolean; calm: boolean };
         /** The computer's Chat Status Line extension (`chat/statusLineSwitch.ts`); false hides the line. */
         statusLine?: boolean;
       };

@@ -565,30 +565,26 @@ export class RustChatHost {
     // Tool call lines is a phone setting: the boot read carries it in (`boot.ts`), and a change
     // while the chat is open goes in here (gx-chat-core `tool_card.rs`). New chats open in
     // rides along: the level a chat with no level of its own opens in.
-    // The chat box row's switches and this phone's own Quiet View go in the same way
-    // (`composerRowSettings.ts`, gx-chat-core `composer/row.rs` and `quiet_view.rs`).
+    // The chat box row's switches go in the same way
+    // (`composerRowSettings.ts`, gx-chat-core `composer/row.rs`).
     const wantsCards = (settings: { chatToolCallLines: boolean }) => settings.chatToolCallLines;
     let toolCards = wantsCards(useSettingsStore.getState().settings);
     let opensIn = useSettingsStore.getState().settings.sessionChatDetailedView;
     let composerRow = JSON.stringify(composerRowSettings(useSettingsStore.getState().settings, machineId));
-    let quietView = useSettingsStore.getState().settings.chatQuietView;
     this.unsubscribeToolCards = useSettingsStore.subscribe((store) => {
       const next = wantsCards(store.settings);
       const nextOpensIn = store.settings.sessionChatDetailedView;
       const nextRow = JSON.stringify(composerRowSettings(store.settings, machineId));
-      const nextQuiet = store.settings.chatQuietView;
       if (
         next === toolCards &&
         nextOpensIn === opensIn &&
-        nextRow === composerRow &&
-        nextQuiet === quietView
+        nextRow === composerRow
       ) {
         return;
       }
       toolCards = next;
       opensIn = nextOpensIn;
       composerRow = nextRow;
-      quietView = nextQuiet;
       const broadcastMode = isBroadcastModeOn();
       this.enqueue({
         type: 'settingsChanged',
@@ -599,7 +595,6 @@ export class RustChatHost {
           toolCards: next,
           defaultView: newChatsView(nextOpensIn),
           composerRow: composerRowSettings(store.settings, machineId),
-          ...(nextQuiet === null ? {} : { quietView: nextQuiet }),
         },
       });
     });

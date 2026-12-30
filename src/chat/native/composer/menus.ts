@@ -123,20 +123,6 @@ function viewModesRow(document: ChatDocument, summaryAvailable: boolean, opensIn
       command: { type: 'alwaysUseView', level, opensIn: always.opensIn },
     });
   }
-  // Quiet View, for any chat, under the three levels (desktop `actions.rs`; gx-chat-core
-  // `transcript/quiet_view.rs` has the user's words): the chat remembers its own choice. Absent on
-  // an older computer, which sends no Quiet View settings.
-  const quiet = document.quietView;
-  if (quiet !== undefined && quiet !== null) {
-    const on = quiet.on === true;
-    modes.push({ separator: true });
-    modes.push({
-      label: 'Quiet View',
-      iconPath: 'titlebar/eye-off.svg',
-      checked: on,
-      command: { type: 'setQuietView', on: !on },
-    });
-  }
   // Auto-read, under the view settings since layout A (2026-11-12, Q2723), which the one session menu keeps.
   const autoRead = autoReadRow(document);
   if (autoRead !== null) modes.push({ separator: true }, autoRead);

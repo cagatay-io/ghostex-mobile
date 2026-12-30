@@ -11,7 +11,6 @@ import {
   CHAT_TEXT_SCALE_STEP,
   normalizeChatComposerMinLines,
   normalizeChatTextScale,
-  DEFAULT_QUIET_VIEW,
   READ_ALOUD_RATES,
   useSettingsStore,
   type PreferredAgentInterface,
@@ -71,7 +70,6 @@ export default function ChatPage() {
   const markedHandoversStyle = useSettingsStore((state) => state.settings.markedHandoversStyle);
   const setSetting = useSettingsStore((state) => state.setSetting);
   const minLines = useSettingsStore((state) => state.settings.chatComposerMinLines);
-  const quietView = useSettingsStore((state) => state.settings.chatQuietView);
   const newChatsOpenIn = useSettingsStore((state) => state.settings.sessionChatDetailedView);
   const agentsInTerminal = useAgentsInTerminalShownAnywhere();
   const queues = useSyncedEntriesStore(queueWhileWorking);
@@ -126,12 +124,6 @@ export default function ChatPage() {
             help="Shows the first seven lines of code of each edit. Off, an edit shows only the file and how many lines changed."
           />
           <SettingToggle settingKey="sessionChatMutedThinking" label="Grey thinking" />
-          <ToggleRow
-            label="Calm Quiet View"
-            help="The running turn stays one line with its time, and lines name only reports."
-            value={quietView?.calm === true}
-            onValueChange={(calm) => setSetting('chatQuietView', { ...(quietView ?? DEFAULT_QUIET_VIEW), calm })}
-          />
           <SettingToggle
             settingKey="chatToolCallLines"
             label="Tool call lines (experimental)"

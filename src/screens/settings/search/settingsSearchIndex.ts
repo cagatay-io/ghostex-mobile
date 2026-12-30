@@ -569,13 +569,6 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   },
   {
     page: 'chat',
-    section: 'settings:chat:messages',
-    group: 'Messages',
-    title: 'Calm Quiet View',
-    catalog: 'chatQuietViewCalm',
-  },
-  {
-    page: 'chat',
     section: 'settings:chat:chat-box',
     group: 'Chat box',
     title: 'Lines in the chat box',

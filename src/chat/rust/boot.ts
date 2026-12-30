@@ -9,11 +9,11 @@
  */
 
 import { composerRowSettings } from '../composerRowSettings';
-import type { PhoneQuietView } from '../../settings/store';
 import type { ChatStorageKey } from './events';
 import { decodeStoredDraft, nextDraftVersion, type StoredDraft } from './host-records';
 import { onStorageStoreWritten, readRecords, scanMultipleStores, writeRecord } from './storage';
 import { isBroadcastModeOn } from '../../settingsSync/broadcastMode';
+import { QUIET_LINES } from '../quietLinesSettings';
 import { newChatsView, type ChatViewLevel } from '../../settings/newChatsOpenIn';
 import { useSettingsStore } from '../../settings/store';
 import { queueWhileWorking, useSyncedEntriesStore } from '../../settingsSync/syncedEntries';
@@ -39,7 +39,7 @@ export type ComposerBootRead = {
     statusLine?: boolean;
     /** The chat box's row; the host sets it, since it follows the computer too (`chat/composerRowSettings.ts`). */
     composerRow?: ReturnType<typeof composerRowSettings>;
-    quietView?: PhoneQuietView;
+    quietView: typeof QUIET_LINES;
   };
   contextPreferences: {
     claude: unknown;
@@ -53,8 +53,6 @@ export type ComposerBootRead = {
   summaryMode: boolean;
   verboseOverride: boolean | null;
   simpleOverride: boolean | null;
-  /** The chat's own Quiet View choice (gx-chat-core `transcript/quiet_view.rs`). */
-  quietView: boolean | null;
   /** When each view record was picked and whether the computer has it (`transcript/view_sync.rs`). */
   viewSync: unknown;
 };
@@ -209,7 +207,6 @@ export async function readComposerBoot(sessionKey: string, nowMs: number): Promi
     { store: 'summary', suffix: sessionKey },
     { store: 'verbose', suffix: sessionKey },
     { store: 'simple', suffix: sessionKey },
-    { store: 'quietView', suffix: sessionKey },
     { store: 'viewSync', suffix: sessionKey },
   ];
 
@@ -247,22 +244,22 @@ export async function readComposerBoot(sessionKey: string, nowMs: number): Promi
     loadScoped(),
   ]);
 
-  const [storedRaw, noticeRaw, summaryRaw, verboseRaw, simpleRaw, quietViewRaw, viewSyncRaw] = records;
+  const [storedRaw, noticeRaw, summaryRaw, verboseRaw, simpleRaw, viewSyncRaw] = records;
 
   let resolvedGlobal: GlobalBootCache;
   if (cachedGlobal !== null) {
     resolvedGlobal = cachedGlobal;
   } else {
-    const statusLineMarker = records[7] ?? null;
-    const storedClientId = records[8] ?? null;
-    const catalogRaw = records[9] ?? null;
+    const statusLineMarker = records[6] ?? null;
+    const storedClientId = records[7] ?? null;
+    const catalogRaw = records[8] ?? null;
     const contextRaws: (string | null)[] = [
+      records[9] ?? null,
       records[10] ?? null,
       records[11] ?? null,
       records[12] ?? null,
       records[13] ?? null,
       records[14] ?? null,
-      records[15] ?? null,
     ];
 
     // One-time migration for existing users (same rule as desktop `keep_status_line_for_existing_users`),
@@ -321,7 +318,6 @@ export async function readComposerBoot(sessionKey: string, nowMs: number): Promi
   // The chat's Normal or Detailed record (gx-chat-core `transcript/view_level.rs`), the same
   // encoding as `verbose`.
   const simpleOverride = decodeVerbose(simpleRaw);
-  const quietView = decodeVerbose(quietViewRaw);
   const viewSync = parse(viewSyncRaw);
   const settings = useSettingsStore.getState().settings;
 
@@ -348,15 +344,13 @@ export async function readComposerBoot(sessionKey: string, nowMs: number): Promi
       // carry; this phone's own pins stay for a computer that sends none (gx-chat-core
       // `menus/context/computer_pins.rs`, CDXC:SessionChat 2026-11-12).
       statusLineFromComputer: true,
-      // This phone's own Quiet View once it has one; without one each chat keeps its computer's.
-      ...(settings.chatQuietView === null ? {} : { quietView: settings.chatQuietView as PhoneQuietView }),
+      quietView: QUIET_LINES,
     },
     contextPreferences: resolvedGlobal.contextPreferences,
     dismissedNotice,
     summaryMode,
     verboseOverride,
     simpleOverride,
-    quietView,
     viewSync,
   };
 }

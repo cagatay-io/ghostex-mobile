@@ -63,25 +63,6 @@ import {
 
 const SETTINGS_STORAGE_KEY = 'settings.v1';
 
-/** This phone's own Quiet View (gx-chat-core `QuietViewSettings`), whose `calm` is Settings › Chat's Calm Quiet View. */
-export type PhoneQuietView = { coordinators: boolean; chats: boolean; expandLast: boolean; calm: boolean };
-
-export const DEFAULT_QUIET_VIEW: PhoneQuietView = { coordinators: true, chats: true, expandLast: false, calm: false };
-
-function sanitizePhoneQuietView(value: unknown): PhoneQuietView | null {
-  if (value === null || typeof value !== 'object') return null;
-  const record = value as Record<string, unknown>;
-  const flag = (key: string, fallback: boolean) =>
-    typeof record[key] === 'boolean' ? (record[key] as boolean) : fallback;
-  return {
-    coordinators: flag('coordinators', DEFAULT_QUIET_VIEW.coordinators),
-    chats: flag('chats', DEFAULT_QUIET_VIEW.chats),
-    // The phone has no switch for it: a saved `true` is the default it had until 2026-12-28.
-    expandLast: DEFAULT_QUIET_VIEW.expandLast,
-    calm: flag('calm', DEFAULT_QUIET_VIEW.calm),
-  };
-}
-
 export type BellBehavior = 'vibrate' | 'beep' | 'ignore';
 /** Terminal background (desktop `terminalBackgroundMode`): pure black/white, the theme's work area, or a custom colour. */
 export type TerminalBackgroundMode = 'pure' | 'theme' | 'custom';
@@ -298,11 +279,6 @@ export type GhostexSettings = ThemeColourSettings & {
   chatComposerMinLines: number;
   /** The language of the app's own words (src/i18n); English until one is picked in Settings › General. */
   language: LanguageCode;
-  /**
-   * This phone's own Quiet View; `null` draws each chat with its computer's (gx-chat-core `quiet_view.rs`), as a phone
-   * that saved settings before 2026-12-27 without setting one still does.
-   */
-  chatQuietView: PhoneQuietView | null;
   /**
    * What the Sessions list's rows show, on Settings › Sessions (desktop Card details: project icons, agent icon,
    * last active time). On by default.
@@ -522,9 +498,6 @@ export function defaultSettings(): GhostexSettings {
     chatComposerContextRing: true,
     chatComposerMinLines: CHAT_COMPOSER_MIN_LINES_MIN,
     language: 'en',
-    // CDXC:Experience 2026-12-27 DECISION: the levels Chill, Regular and Advanced are gone, and a new phone gets what Advanced
-    // gave: Quiet View with the last reply's steps open and not calm. `sanitizeSettings` leaves a saved phone's as it is.
-    chatQuietView: { ...DEFAULT_QUIET_VIEW },
     sessionsShowProjectIcons: true,
     sessionsShowAgentIcons: true,
     sessionsShowLastActive: true,
@@ -930,7 +903,6 @@ function sanitizeSettings(value: unknown): GhostexSettings {
     chatComposerContextRing: bool('chatComposerContextRing', defaults.chatComposerContextRing),
     chatComposerMinLines: normalizeChatComposerMinLines(record.chatComposerMinLines),
     language: sanitizeLanguage(record.language),
-    chatQuietView: sanitizePhoneQuietView(record.chatQuietView),
     sessionsShowProjectIcons: bool('sessionsShowProjectIcons', defaults.sessionsShowProjectIcons),
     sessionsShowAgentIcons: bool('sessionsShowAgentIcons', defaults.sessionsShowAgentIcons),
     sessionsShowLastActive: bool('sessionsShowLastActive', defaults.sessionsShowLastActive),
