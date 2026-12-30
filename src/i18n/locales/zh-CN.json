@@ -4988,6 +4988,7 @@
  "Let a worker open a subworker: coordinator, then worker, then subworker.": "让工作智能体打开一个子工作智能体：先协调器，再工作智能体，再子工作智能体。",
  "Split the screen and see two chats at once.": "拆分屏幕，同时查看两个聊天。",
  "Turn on Spaces and make one, to keep your projects apart.": "打开空间功能并新建一个，把项目分开。",
+ "Turned off on this phone": "已在这台手机上停用",
  "Swipe sideways in the sidebar to go to the next Space. With a mouse, drag its empty part.": "在侧边栏横向滑动，前往下一个空间。用鼠标时，拖动其空白处。",
  "Find an old chat with Search by something that was said in it.": "用搜索凭聊天里说过的话找到一个旧聊天。",
  "Ask something in a side chat with /btw while the agent keeps working.": "智能体继续工作时，用 /btw 在旁聊中提问。",

@@ -710,6 +710,8 @@ export const ConnectionsCopy = localized({
   roundTrip: (ms: number) => `${ms} ms`,
   /** Settings › Devices. */
   computers: 'Computers',
+  yourComputers: 'Your computers',
+  offOnThisPhone: 'Turned off on this phone',
   noComputers: 'No computers yet',
   noComputersDetail: 'Add a computer to see its connection here.',
   addComputer: 'Add a computer',
