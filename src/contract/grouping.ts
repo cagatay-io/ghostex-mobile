@@ -1232,6 +1232,36 @@ function mergeRepositoryCopyBuckets(
 }
 
 /**
+ * Drops the projects that are one only because an agent's worker started in their folder, while no chat is listed in
+ * them. Runs after the folds, so what counts is the chats left once each worker moved under the chat that started it.
+ *
+ * CDXC:Projects 2026-12-30 SEE-ALSO: the user's decision in packages/gx-core/src/sidebar_view/assemble.rs
+ * (`is_empty_worker_folder`).
+ */
+function leaveOutWorkerFolders(
+  summary: GhostexMobileSummary,
+  sessionsByProjectKey: Map<string, GhostexSession[]>,
+  worktreeOf: ReadonlyMap<string, { project: GhostexProject }>,
+  copiesOf: ReadonlyMap<string, GhostexProject[]>,
+): void {
+  if (!summary.projects.some((project) => project.addedByAgent === true)) return;
+  // A project the user added stands in this entry too: a folded worktree, or another copy of the repository.
+  const usersOwn = new Set(
+    [...worktreeOf.values()]
+      .filter(({ project }) => project.addedByAgent !== true)
+      .map(({ project }) => `id:${project.worktreeParentProjectId}`),
+  );
+  for (const [key, copies] of copiesOf) {
+    if (copies.some((copy) => copy.addedByAgent !== true || usersOwn.has(`id:${copy.projectId}`))) usersOwn.add(key);
+  }
+  for (const project of summary.projects) {
+    const key = `id:${project.projectId}`;
+    if (project.addedByAgent !== true || usersOwn.has(key)) continue;
+    if (sessionsByProjectKey.get(key)?.length === 0) sessionsByProjectKey.delete(key);
+  }
+}
+
+/**
  * CDXC:Coordinators 2026-11-16 SEE-ALSO: the WHY in packages/gx-core/src/sidebar_view/thread_fold.rs. In the Project list a coordinator's thread that lives in another project of this computer (linked with `ghostex coordinator link`, or started with `--project-id`/`--path`) moves into the bucket that holds its coordinator, so it is nested under it instead of listed as a plain row in its own project; the session still runs and acts in its own project. The Unified list nests across projects itself. Returns the moved threads' row keys.
  * CDXC:Coordinators 2026-12-28 DECISION: User (Q84, 2026-12-24; Q3448 B, 2026-12-28): agents Ghostex AI (`isChief`) started show in the project they work in, or in Chats, never under its row, which has no rows under it. Supersedes the 2026-12-01 decision for Ghostex AI's threads ("we need to show worker threads under their coordinator, not show this thread under No project"); every other coordinator still folds its threads.
  * CDXC:Coordinators 2026-11-25 SEE-ALSO: the user's decision in server/src/coordinators/thread_shelves.rs ("they always appear below it"): a thread in a worktree project listed on its own moves under its coordinator too (one in a worktree the worktree fold already put in its coordinator's bucket stays there), and `withMovedThreads` puts a thread in its coordinator's session group.
@@ -1436,6 +1466,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
   const worktreeOf = foldWorktreeBuckets(summary, projectById, sessionsByProjectKey);
   const copiesOf = mergeRepositoryCopyBuckets(summary, projectById, sessionsByProjectKey);
   const movedThreads = foldCrossProjectThreads(summary, sessionsByProjectKey);
+  leaveOutWorkerFolders(summary, sessionsByProjectKey, worktreeOf, copiesOf);
 
   // Desktop display layout: the wire order (server sortOrder) is the stable
   // manual base; browser-first/pinned-first/autopilot/draft-first/activity sorting is applied on top
