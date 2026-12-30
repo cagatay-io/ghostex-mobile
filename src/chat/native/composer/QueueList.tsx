@@ -30,6 +30,8 @@ import { GhostexUiScale, colorWithOpacity } from '../../../theme/palette';
 /** A message in the chat box, and what one counts as until it is drawn. */
 const ROW_HEIGHT = 62;
 const ROW_GAP = 4;
+/** The same in the keyboard's place. */
+const PANEL_GAP = 6;
 const LIST_FOOT = 6;
 /** What the chat box puts under the list (`NativeComposer.tsx` `cardBody`). */
 export const LIST_GAP = 6;
@@ -178,7 +180,7 @@ export function QueueList({
     let left = Math.abs(dy);
     let to = from;
     for (let next = prompts[to + way]; way !== 0 && next !== undefined; next = prompts[to + way]) {
-      const step = (heights[rowKey(next)] ?? ROW_HEIGHT) + ROW_GAP;
+      const step = (heights[rowKey(next)] ?? ROW_HEIGHT) + (inPanel ? PANEL_GAP : ROW_GAP);
       if (left < step / 2) break;
       left -= step;
       to += way;
@@ -421,14 +423,6 @@ function QueueRow({
   latest.current = { index, dropAt, onMove, onDragging };
   const key = rowKey(prompt);
   useEffect(() => () => setRowHeight(key, null), [key]);
-  // A row that goes out or gets busy under the finger never hears the finger lift, so it lets go here.
-  useEffect(() => {
-    if (!movable) return;
-    return () => {
-      offset.setValue(0);
-      latest.current.onDragging(false);
-    };
-  }, [movable, offset]);
   /** The finger rested on the message: the drag that follows moves it. */
   const held = useRef(false);
   const moving = useRef(false);
@@ -438,6 +432,13 @@ function QueueRow({
     offset.setValue(0);
     latest.current.onDragging(false);
   };
+  // A row that goes out or gets busy under the finger never hears the finger lift, so it lets go here.
+  const letGoNow = useRef(letGo);
+  letGoNow.current = letGo;
+  useEffect(() => {
+    if (!movable) return;
+    return () => letGoNow.current();
+  }, [movable]);
   const responder = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponderCapture: () => held.current,
@@ -445,8 +446,12 @@ function QueueRow({
       onPanResponderGrant: () => {
         moving.current = true;
       },
-      onPanResponderMove: (_, gesture) => offset.setValue(gesture.dy),
+      onPanResponderMove: (_, gesture) => {
+        if (moving.current) offset.setValue(gesture.dy);
+      },
       onPanResponderRelease: (_, gesture) => {
+        // Let go already: the row went out or got busy during the drag.
+        if (!moving.current) return;
         const { index: from, dropAt: placeFor, onMove: move } = latest.current;
         letGo();
         move(placeFor(from, gesture.dy));
@@ -518,7 +523,11 @@ function QueueRow({
           if (opens) onOpen();
         }}
         onLongPress={() => {
-          if (!movable) return;
+          if (!movable) {
+            // Nowhere to move it: a hold is a slow tap.
+            if (opens) onOpen();
+            return;
+          }
           held.current = true;
           onDragging(true);
         }}
@@ -624,7 +633,7 @@ const useStyles = themedStyles((P) => ({
   foldedFailed: { color: P.error },
   foldedChevron: { marginLeft: 'auto' },
   panel: { backgroundColor: P.cardPanel },
-  panelRows: { paddingTop: 10, paddingHorizontal: 12, gap: 6 },
+  panelRows: { paddingTop: 10, paddingHorizontal: 12, gap: PANEL_GAP },
   panelReason: { paddingHorizontal: 24, paddingTop: 4 },
   fill: { flex: 1 },
   list: { gap: ROW_GAP },

@@ -13,6 +13,7 @@ import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { BackHandler, Keyboard, useWindowDimensions } from 'react-native';
 
 import { useKeyboardTop } from '../../../components/common/keyboard/keyboardFrame';
+import { useChatViewSize } from '../chatPlacement';
 import { nextPhase, queuePanelHeight } from './queuePanelPhase';
 
 /** How long the room stays for a keyboard that was asked for. None comes with a hardware keyboard. */
@@ -45,6 +46,7 @@ export function useQueuePanel({
   const [phase, tell] = useReducer(nextPhase, 'closed');
   const wanted = messages > 0;
   const window = useWindowDimensions();
+  const chatHeight = useChatViewSize().height;
   const keyboardTop = useKeyboardTop();
   const up = keyboardTop !== null;
   const size = `${window.width}x${window.height}`;
@@ -90,7 +92,7 @@ export function useQueuePanel({
   const shows = wanted && phase !== 'closed' && !up;
   return {
     open: wanted && phase === 'open',
-    height: shows ? queuePanelHeight(seenHeights.get(size), window.height) : 0,
+    height: shows ? queuePanelHeight(seenHeights.get(size), window.height, chatHeight) : 0,
     toggle,
     focused,
   };

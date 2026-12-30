@@ -2092,8 +2092,10 @@ export function NativeComposer({
                 document={document}
                 dispatch={(action) => {
                   dispatch(action);
-                  // Its words go into the box, to be changed there.
-                  if (action.type === 'removeQueue' && action.edit === true) focusField();
+                  // Its words go into the box, to be changed there. One with pictures stays (core `PICTURES_NOT_EDITED`).
+                  if (action.type !== 'removeQueue' || action.edit !== true) return;
+                  const edited = queueRows(document).find((prompt) => prompt.id === action.promptId);
+                  if ((edited?.images?.length ?? 0) === 0) focusField();
                 }}
                 height={queuePanel.height}
                 bottomInset={insets.bottom}

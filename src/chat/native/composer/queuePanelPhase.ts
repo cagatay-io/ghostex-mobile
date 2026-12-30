@@ -8,12 +8,12 @@ export type QueuePanelPhase = 'closed' | 'open' | 'leaving';
 
 /** The list's height with no keyboard seen yet in this window. */
 const GUESS = 0.38;
-/** The most of the window it takes: a turned phone's keyboard would leave the chat box nothing. */
+/** The most of the chat it takes: a turned phone's keyboard would leave the chat box nothing. */
 const MOST = 0.5;
 
-/** The height the list takes: the keyboard's own, so opening and folding moves nothing. */
-export function queuePanelHeight(keyboard: number | undefined, windowHeight: number): number {
-  return Math.round(Math.min(keyboard ?? windowHeight * GUESS, windowHeight * MOST));
+/** The height the list takes: the keyboard's own, so opening and folding moves nothing. `chat` is the chat's height, less than the window's in a pane. */
+export function queuePanelHeight(keyboard: number | undefined, windowHeight: number, chat: number): number {
+  return Math.round(Math.min(keyboard ?? windowHeight * GUESS, Math.min(windowHeight, chat) * MOST));
 }
 
 export type QueuePanelEvent =

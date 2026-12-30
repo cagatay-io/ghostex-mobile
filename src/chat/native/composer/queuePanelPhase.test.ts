@@ -20,9 +20,11 @@ describe('the queue in the keyboard’s place', () => {
   test('a tap while the keyboard is on its way opens it again', () => {
     expect(after(tap(true), tap(true), tap(true))).toBe('open');
   });
-  test('it is as tall as the keyboard, and never more than half of the window', () => {
-    expect(queuePanelHeight(336, 914)).toBe(336);
-    expect(queuePanelHeight(undefined, 900)).toBe(342);
-    expect(queuePanelHeight(260, 411)).toBe(206);
+  test('it is as tall as the keyboard, and never more than half of the chat', () => {
+    expect(queuePanelHeight(336, 914, 914)).toBe(336);
+    expect(queuePanelHeight(undefined, 900, 900)).toBe(342);
+    expect(queuePanelHeight(260, 411, 411)).toBe(206);
+    // In a pane.
+    expect(queuePanelHeight(336, 914, 400)).toBe(200);
   });
 });
