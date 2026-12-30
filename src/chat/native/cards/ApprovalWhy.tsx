@@ -12,10 +12,13 @@ import type { RustChat } from '../../rust/useRustChat';
 import { useAnswerGuard } from './AnswerGuard';
 import { obj, str, type JsonRecord } from './json';
 import { ToneButton } from './ToneCard';
-import { themedStyles } from '../transcript/theme';
+import { ModeGlyph } from '../composer/icons';
+import { modeLook } from '../composer/OptionPills';
+import { themedStyles, useTranscriptTheme } from '../transcript/theme';
 
 export function ApprovalWhy({ why, dispatch }: { why: unknown; dispatch: RustChat['dispatch'] }) {
   const styles = useStyles();
+  const P = useTranscriptTheme();
   const shown = obj(why as never);
   const notice = obj(shown?.notice);
   const line = useWasmMaskedText(str(shown, 'text'));
@@ -42,9 +45,23 @@ export function ApprovalWhy({ why, dispatch }: { why: unknown; dispatch: RustCha
     );
   }
   const settings = str(shown, 'settingsLabel');
+  // The level's name in bold, unless Broadcast mode masked it away.
+  const name = str(shown, 'levelName');
+  const at = name.length > 0 ? line.indexOf(name) : -1;
   return (
     <View style={styles.column}>
-      {line.length > 0 ? <Text style={styles.line}>{line}</Text> : null}
+      {line.length > 0 ? (
+        <View style={styles.reason}>
+          <View style={styles.glyph}>
+            <ModeGlyph {...modeLook(str(shown, 'level'), P.light)} />
+          </View>
+          <Text style={[styles.line, styles.words]}>
+            {at < 0 ? line : line.slice(0, at)}
+            {at < 0 ? null : <Text style={styles.level}>{name}</Text>}
+            {at < 0 ? null : line.slice(at + name.length)}
+          </Text>
+        </View>
+      ) : null}
       {stopLabel.length > 0 ? (
         <View style={styles.buttons}>
           <ToneButton kind="secondary" label={stopLabel} onPress={run(shown, 'stopCommand')} />
@@ -62,5 +79,9 @@ const useStyles = themedStyles((P) => ({
   notice: { gap: 6, padding: 12, borderRadius: 8, borderWidth: 1, borderColor: P.border },
   title: { color: P.foreground, fontSize: 14, fontWeight: '600' },
   line: { color: P.cardMuted, fontSize: 13, lineHeight: 18 },
+  reason: { flexDirection: 'row', gap: 7 },
+  glyph: { marginTop: 2 },
+  words: { flex: 1 },
+  level: { color: P.foreground, fontWeight: '600' },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 }));
