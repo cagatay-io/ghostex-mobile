@@ -41,6 +41,14 @@ describe('why usage is old or missing, in the picked language', () => {
     expect(usageReason('Claude Swap did not finish reading your accounts. Try refreshing.')).toBe(own.replace('{tool}', 'Claude Swap'));
   });
 
+  test('a second sentence behind the first is said too', () => {
+    const first = 'A session on this account reported that its one-year sign-in no longer works. Approve it again on {computer}.';
+    const second = 'Ghostex found no copy of this login on this computer to restore.';
+    expect(usageReason(`${first.replace('{computer}', 'Studio')} ${second}`)).toBe(
+      `${words[first]!.replace('{computer}', 'Studio')} ${words[second]!}`,
+    );
+  });
+
   test('a sentence that is not listed stays as it came', () => {
     expect(usageReason('something else happened')).toBe('something else happened');
     expect(usageReason('')).toBe('');

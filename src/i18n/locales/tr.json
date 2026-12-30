@@ -5274,5 +5274,9 @@
   "Ghostex no longer reads Gemini usage, so it deleted your Gemini sign-in. Add Antigravity in Settings > Accounts to see its usage.": "Ghostex artık Gemini kullanımını okumadığı için Gemini girişinizi sildi. Kullanımını görmek için Ayarlar > Hesaplar bölümünde Antigravity'yi ekleyin.",
   "The Antigravity CLI on this computer is signed out. Sign in to Antigravity, then try again.": "Bu bilgisayardaki Antigravity CLI'nın oturumu kapalı. Antigravity'de oturum açın, sonra tekrar deneyin.",
   "Ghostex couldn't read Antigravity usage. Try again in a moment.": "Ghostex, Antigravity kullanımını okuyamadı. Biraz sonra tekrar deneyin.",
-  "The hub can't use this account. Sign it in again on the hub.": "Hub bu hesabı kullanamıyor. Hub'da tekrar oturum açın."
+  "The hub can't use this account. Sign it in again on the hub.": "Hub bu hesabı kullanamıyor. Hub'da tekrar oturum açın.",
+  "Ghostex found no copy of this login on this computer to restore.": "Ghostex bu bilgisayarda bu girişin geri yüklenecek bir kopyasını bulamadı.",
+  "Ghostex found only the saved copy of this login, and it is signed out too.": "Ghostex yalnızca bu girişin kayıtlı kopyasını buldu ve onun da oturumu kapalı.",
+  "Ghostex restored the newer copy of this login it found, and that one is signed out too.": "Ghostex bu girişin bulduğu daha yeni kopyasını geri yükledi ve onun da oturumu kapalı.",
+  "A newer copy of this login is in use by a running Claude; Ghostex restores it once that Claude stops.": "Bu girişin daha yeni bir kopyası çalışan bir Claude tarafından kullanılıyor; Ghostex, o Claude durunca geri yükler."
 }

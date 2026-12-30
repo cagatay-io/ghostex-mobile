@@ -5273,5 +5273,9 @@
   "Ghostex no longer reads Gemini usage, so it deleted your Gemini sign-in. Add Antigravity in Settings > Accounts to see its usage.": "Ghostex liest die Gemini-Nutzung nicht mehr und hat deshalb Ihre Gemini-Anmeldung gelöscht. Fügen Sie Antigravity unter Einstellungen > Konten hinzu, um dessen Nutzung zu sehen.",
   "The Antigravity CLI on this computer is signed out. Sign in to Antigravity, then try again.": "Die Antigravity-CLI auf diesem Computer ist abgemeldet. Melden Sie sich bei Antigravity an und versuchen Sie es dann erneut.",
   "Ghostex couldn't read Antigravity usage. Try again in a moment.": "Ghostex konnte die Antigravity-Nutzung nicht lesen. Versuchen Sie es gleich noch einmal.",
-  "The hub can't use this account. Sign it in again on the hub.": "Der Hub kann dieses Konto nicht verwenden. Melden Sie es auf dem Hub erneut an."
+  "The hub can't use this account. Sign it in again on the hub.": "Der Hub kann dieses Konto nicht verwenden. Melden Sie es auf dem Hub erneut an.",
+  "Ghostex found no copy of this login on this computer to restore.": "Ghostex hat auf diesem Computer keine Kopie dieses Logins zum Wiederherstellen gefunden.",
+  "Ghostex found only the saved copy of this login, and it is signed out too.": "Ghostex hat nur die gespeicherte Kopie dieses Logins gefunden, und auch sie ist abgemeldet.",
+  "Ghostex restored the newer copy of this login it found, and that one is signed out too.": "Ghostex hat die gefundene neuere Kopie dieses Logins wiederhergestellt, und auch sie ist abgemeldet.",
+  "A newer copy of this login is in use by a running Claude; Ghostex restores it once that Claude stops.": "Eine neuere Kopie dieses Logins wird gerade von einem laufenden Claude verwendet; Ghostex stellt sie wieder her, sobald dieser Claude endet."
 }

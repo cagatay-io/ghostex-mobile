@@ -92,6 +92,14 @@ const SENTENCES = [
   "The hub can't use this account. Sign it in again on the hub.",
 ];
 
+/** What the computer writes behind another sentence: whether the login of an account that needs to sign in could be restored. */
+const ADDED = [
+  'Ghostex found no copy of this login on this computer to restore.',
+  'Ghostex found only the saved copy of this login, and it is signed out too.',
+  'Ghostex restored the newer copy of this login it found, and that one is signed out too.',
+  'A newer copy of this login is in use by a running Claude; Ghostex restores it once that Claude stops.',
+];
+
 /** An age as the computer writes it (3 hours, 1 day, under a minute), short enough to fit every sentence. */
 function ageWords(age: string): string {
   const [count = '', unit = ''] = age.split(' ');
@@ -119,6 +127,11 @@ function filledIn(sentence: string, text: string): Record<string, string> | null
 }
 
 export function usageReason(text: string): string {
+  const added = ADDED.find((sentence) => text.endsWith(sentence));
+  if (added !== undefined) {
+    const first = text.slice(0, -added.length).trimEnd();
+    return first.length === 0 ? t(added) : `${usageReason(first)} ${t(added)}`;
+  }
   const own = t(text);
   if (own !== text) return own;
   // The longest one that fits: a short sentence also fits what a longer one says.
