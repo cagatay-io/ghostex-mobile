@@ -1,7 +1,8 @@
-import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test';
-
 import german from './locales/de.json';
 import { stringKey } from './stringId';
+
+declare const require: (name: string) => any;
+const { afterAll, beforeAll, describe, expect, mock, test } = require('bun:test');
 
 const words: Record<string, string> = german;
 mock.module('./languageFile', () => ({

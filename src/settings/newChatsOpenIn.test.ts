@@ -1,6 +1,7 @@
-import { describe, expect, test } from 'bun:test';
-
 import { alwaysUseView, newChatsView, readNewChatsOpenIn, savedNewChatsView } from './newChatsOpenIn';
+
+declare const require: (name: string) => any;
+const { describe, expect, test } = require('bun:test');
 
 describe('New chats open in', () => {
   test('is saved as the computer saves it, and an older yes or no still reads', () => {
