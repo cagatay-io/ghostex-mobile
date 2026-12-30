@@ -19,15 +19,25 @@ const STROKE = 1.5;
 const RADIUS = (RING - STROKE) / 2;
 const AROUND = 2 * Math.PI * RADIUS;
 const FRAME_MS = 50;
+/** With Reduce Motion only the second changes. */
+const STILL_FRAME_MS = 200;
 
 export function CountdownRing({ time, track, color }: { time: UndoTime; track: string; color: string }) {
   const still = useReduceMotion();
   const [now, setNow] = useState(() => Date.now());
+  const { untilMs } = time;
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), FRAME_MS);
+    const timer = setInterval(
+      () => {
+        const at = Date.now();
+        setNow(at);
+        if (at >= untilMs) clearInterval(timer);
+      },
+      still ? STILL_FRAME_MS : FRAME_MS,
+    );
     return () => clearInterval(timer);
-  }, []);
-  const left = Math.max(0, time.untilMs - now);
+  }, [still, untilMs]);
+  const left = Math.max(0, untilMs - now);
   const seconds = Math.max(1, Math.ceil(left / 1000));
   const share = Math.min(1, (still ? seconds * 1000 : left) / Math.max(1, time.waitMs));
   return (
