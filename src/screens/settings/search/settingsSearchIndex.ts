@@ -627,7 +627,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     section: 'settings:chat:messages',
     group: 'Messages',
     title: 'New chats open in',
-    description: 'Normal view, or Detailed view, with the work under each agent reply shown.',
+    description: 'Summary, Normal, or Detailed, with the work under each agent reply shown.',
     catalog: 'sessionChatDetailedView',
   },
   {

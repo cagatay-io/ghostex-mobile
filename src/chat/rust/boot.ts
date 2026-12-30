@@ -14,6 +14,7 @@ import type { ChatStorageKey } from './events';
 import { decodeStoredDraft, nextDraftVersion, type StoredDraft } from './host-records';
 import { onStorageStoreWritten, readRecords, scanMultipleStores, writeRecord } from './storage';
 import { isBroadcastModeOn } from '../../settingsSync/broadcastMode';
+import { newChatsView, type ChatViewLevel } from '../../settings/newChatsOpenIn';
 import { useSettingsStore } from '../../settings/store';
 import { queueWhileWorking, useSyncedEntriesStore } from '../../settingsSync/syncedEntries';
 
@@ -32,7 +33,7 @@ export type ComposerBootRead = {
     title: string | null;
     queueWhileWorking: boolean;
     toolCards: boolean;
-    detailedDefault: boolean;
+    defaultView: ChatViewLevel;
     statusLineFromComputer: boolean;
     /** The computer's Chat Status Line extension; the host sets it (`chat/statusLineSwitch.ts`). */
     statusLine?: boolean;
@@ -342,7 +343,7 @@ export async function readComposerBoot(sessionKey: string, nowMs: number): Promi
       title: null,
       queueWhileWorking: queueWhileWorking(useSyncedEntriesStore.getState()),
       toolCards: settings.chatToolCallLines,
-      detailedDefault: settings.sessionChatDetailedView,
+      defaultView: newChatsView(settings.sessionChatDetailedView),
       // The status line under the chat box is the one the chat's computer shows, which its reads
       // carry; this phone's own pins stay for a computer that sends none (gx-chat-core
       // `menus/context/computer_pins.rs`, CDXC:SessionChat 2026-11-12).

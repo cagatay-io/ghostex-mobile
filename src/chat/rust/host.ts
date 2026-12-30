@@ -38,6 +38,7 @@ import {
   subscribeKnownValuesApplied,
   subscribeMaskGeneration,
 } from '../../broadcast/wasmMask';
+import { newChatsView } from '../../settings/newChatsOpenIn';
 import { useSettingsStore } from '../../settings/store';
 import { queueWhileWorking, useSyncedEntriesStore } from '../../settingsSync/syncedEntries';
 import { answerUndoMs } from '../../settingsSync/unsend';
@@ -562,30 +563,30 @@ export class RustChatHost {
       else this.sendDirectory();
     });
     // Tool call lines is a phone setting: the boot read carries it in (`boot.ts`), and a change
-    // while the chat is open goes in here (gx-chat-core `tool_card.rs`). Default to Detailed view
+    // while the chat is open goes in here (gx-chat-core `tool_card.rs`). New chats open in
     // rides along: the level a chat with no level of its own opens in.
     // The chat box row's switches and this phone's own Quiet View go in the same way
     // (`composerRowSettings.ts`, gx-chat-core `composer/row.rs` and `quiet_view.rs`).
     const wantsCards = (settings: { chatToolCallLines: boolean }) => settings.chatToolCallLines;
     let toolCards = wantsCards(useSettingsStore.getState().settings);
-    let detailedDefault = useSettingsStore.getState().settings.sessionChatDetailedView;
+    let opensIn = useSettingsStore.getState().settings.sessionChatDetailedView;
     let composerRow = JSON.stringify(composerRowSettings(useSettingsStore.getState().settings, machineId));
     let quietView = useSettingsStore.getState().settings.chatQuietView;
     this.unsubscribeToolCards = useSettingsStore.subscribe((store) => {
       const next = wantsCards(store.settings);
-      const nextDetailed = store.settings.sessionChatDetailedView;
+      const nextOpensIn = store.settings.sessionChatDetailedView;
       const nextRow = JSON.stringify(composerRowSettings(store.settings, machineId));
       const nextQuiet = store.settings.chatQuietView;
       if (
         next === toolCards &&
-        nextDetailed === detailedDefault &&
+        nextOpensIn === opensIn &&
         nextRow === composerRow &&
         nextQuiet === quietView
       ) {
         return;
       }
       toolCards = next;
-      detailedDefault = nextDetailed;
+      opensIn = nextOpensIn;
       composerRow = nextRow;
       quietView = nextQuiet;
       const broadcastMode = isBroadcastModeOn();
@@ -596,7 +597,7 @@ export class RustChatHost {
           screenshotMode: broadcastMode,
           title: this.title,
           toolCards: next,
-          detailedDefault: nextDetailed,
+          defaultView: newChatsView(nextOpensIn),
           composerRow: composerRowSettings(store.settings, machineId),
           ...(nextQuiet === null ? {} : { quietView: nextQuiet }),
         },

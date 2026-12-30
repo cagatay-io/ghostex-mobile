@@ -16,6 +16,7 @@ import {
   useSettingsStore,
   type PreferredAgentInterface,
 } from '../../settings/store';
+import { NEW_CHATS_OPEN_IN_OPTIONS, newChatsView, savedNewChatsView } from '../../settings/newChatsOpenIn';
 import { useAgentsInTerminalShownAnywhere } from '../../sessions/agentsInTerminalSwitch';
 import { editSyncedEntry } from '../../settingsSync/settingsSync';
 import { QUEUE_WHILE_WORKING_KEY, queueWhileWorking, useSyncedEntriesStore } from '../../settingsSync/syncedEntries';
@@ -29,7 +30,7 @@ import {
   LinkRow,
   PickerRow,
   SectionHeader,
-  SettingBoolChoice,
+  SegmentedRow,
   SettingsGroup,
   SettingsScreenLayout,
   SettingToggle,
@@ -71,6 +72,7 @@ export default function ChatPage() {
   const setSetting = useSettingsStore((state) => state.setSetting);
   const minLines = useSettingsStore((state) => state.settings.chatComposerMinLines);
   const quietView = useSettingsStore((state) => state.settings.chatQuietView);
+  const newChatsOpenIn = useSettingsStore((state) => state.settings.sessionChatDetailedView);
   const agentsInTerminal = useAgentsInTerminalShownAnywhere();
   const queues = useSyncedEntriesStore(queueWhileWorking);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -101,14 +103,12 @@ export default function ChatPage() {
       <SettingsSection name="settings:chat:messages">
         <SectionHeader title="Messages" />
         <SettingsGroup>
-          <SettingBoolChoice
-            settingKey="sessionChatDetailedView"
+          <SegmentedRow
             label="New chats open in"
-            help="Detailed view shows the work under each reply. In a chat, More actions › View changes it for that chat."
-            choices={[
-              ['Normal view', false],
-              ['Detailed view', true],
-            ]}
+            help="Summary shuts older replies to one line each. Detailed also shows the work between replies. In a chat, More actions › View changes it for that chat."
+            options={NEW_CHATS_OPEN_IN_OPTIONS}
+            value={newChatsView(newChatsOpenIn)}
+            onChange={(view) => setSetting('sessionChatDetailedView', savedNewChatsView(view))}
           />
           <ToggleRow
             label="Queue while working"

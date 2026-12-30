@@ -73,7 +73,7 @@ export type ChatCoreEvent =
   | {
       type: 'settingsChanged';
       /** `toolCards`: Settings > Chat > Tool call cards; left out, the core keeps what it has. */
-      /** `detailedDefault`: Default to Detailed view, the level a chat with no level of its own opens in. */
+      /** `defaultView`: New chats open in, the level a chat with no level of its own opens in. */
       /** `composerRow`: the chat box's row (`chat/composerRowSettings.ts`). `quietView`: this phone's own Quiet View. */
       settings: {
         hideAccountEmails: boolean;
@@ -82,7 +82,7 @@ export type ChatCoreEvent =
         title: string | null;
         queueWhileWorking?: boolean;
         toolCards?: boolean;
-        detailedDefault?: boolean;
+        defaultView?: 'summary' | 'normal' | 'detailed';
         composerRow?: {
           terminalButton: boolean;
           contextRing: boolean;

@@ -15,6 +15,7 @@ import { keepingCrashReports, setKeepingCrashReports } from '../feedback/crashRe
 import type { AttentionAlertsFor } from '../notifications/attentionAlerts';
 import { Platform } from 'react-native';
 import { create } from 'zustand';
+import { readNewChatsOpenIn, type NewChatsOpenIn } from './newChatsOpenIn';
 import { onLanguageFileLoaded, sanitizeLanguage, setLanguage, wordsInUse, type LanguageCode } from '../i18n';
 
 import type { CursorStyle } from '../../modules/ghostex-native/src/GhostexNative.types';
@@ -271,10 +272,10 @@ export type GhostexSettings = ThemeColourSettings & {
   /** Width of the message transcript; the prompt composer keeps its full width. */
   sessionChatTranscriptWidthPercent: number;
   /**
-   * Default to Detailed view: new chats open Detailed instead of Normal (desktop
-   * `sessionChatDetailedView`; each chat's More actions > View picks its own level).
+   * New chats open in: Summary, Normal or Detailed (`newChatsOpenIn.ts` has how each is saved; each
+   * chat's More actions > View picks its own level).
    */
-  sessionChatDetailedView: boolean;
+  sessionChatDetailedView: NewChatsOpenIn;
   /**
    * The session links sheet's folded groups (`open`, `finished`, `suggested`, `removed`), one
    * choice per group for every session; the desktop's `sessionLinksFoldedGroups`
@@ -935,8 +936,8 @@ function sanitizeSettings(value: unknown): GhostexSettings {
     sessionsShowLastActive: bool('sessionsShowLastActive', defaults.sessionsShowLastActive),
     // The retired Simple mode off or Verbose Mode on opened chats in more detail, which is Detailed
     // now (desktop settings catalog `migrate_chat_view_default`).
-    sessionChatDetailedView: bool(
-      'sessionChatDetailedView',
+    sessionChatDetailedView: readNewChatsOpenIn(
+      record.sessionChatDetailedView,
       record.sessionChatVerboseMode === true || record.sessionChatSimpleMode === false,
     ),
     sessionLinksFoldedGroups: Array.isArray(record.sessionLinksFoldedGroups)
