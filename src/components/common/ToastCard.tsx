@@ -20,6 +20,7 @@ import {
 
 import { maskScreenTextAsync, useWasmMaskedText } from '../../broadcast/wasmMask';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
+import { CountdownRing } from './CountdownRing';
 import { cutAtWord } from './cutAtWord';
 import { ToastSurface } from './ToastSurface';
 import { TOAST_DOT_SIZE, toastCardColors, toastDotColor } from './toastLook';
@@ -30,6 +31,8 @@ const DETAIL_SIZE = 13;
 /** The share of the card's width an action may take beside the words, and about how wide a letter of it is. */
 const ACTION_SHARE = 0.36;
 const ACTION_LETTER = 8;
+/** What the countdown of an Undo takes beside its word. */
+const COUNTDOWN_ROOM = 26;
 /** What is left of its time at least once a finger lets it go. */
 const LEAST_LEFT_MS = 1500;
 
@@ -41,6 +44,8 @@ export function ToastCard({ shown, width }: { shown: ShownNotice; width: number 
   const appearance = useAppearance();
   const { fontScale } = useWindowDimensions();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
+  const colors = toastCardColors(appearance.light);
+  const mountedAt = useRef(Date.now()).current;
   const comesIn = useRef(shown.shownAt === null).current;
   const [expanded, setExpanded] = useState(false);
   const [cut, setCut] = useState({ title: false, message: false });
@@ -88,7 +93,10 @@ export function ToastCard({ shown, width }: { shown: ShownNotice; width: number 
   // A notice can quote agent text (a tapped answer, a session's title), so it is read as Markdown.
   const title = useWasmMaskedText(notice.title ?? '', { chat: true });
   const message = useWasmMaskedText(notice.message, { chat: true });
-  const below = action !== undefined && action.label.length * ACTION_LETTER * fontScale > width * ACTION_SHARE;
+  const lasts = action?.countsDown === true ? noticeShownMs(notice) : null;
+  const below =
+    action !== undefined &&
+    action.label.length * ACTION_LETTER * fontScale + (lasts === null ? 0 : COUNTDOWN_ROOM) > width * ACTION_SHARE;
   const buttons =
     action === undefined ? null : (
       <View style={[styles.buttons, below ? styles.buttonsBelow : null]}>
@@ -101,6 +109,13 @@ export function ToastCard({ shown, width }: { shown: ShownNotice; width: number 
           }}
           style={({ pressed }) => [styles.action, pressed ? styles.pressed : null]}
         >
+          {lasts === null ? null : (
+            <CountdownRing
+              time={{ untilMs: (shown.shownAt ?? mountedAt) + lasts, waitMs: lasts }}
+              track={colors.divider}
+              color={colors.detail}
+            />
+          )}
           <Text numberOfLines={1} style={styles.actionText}>
             {action.label}
           </Text>
@@ -247,6 +262,8 @@ const createStyles = (appearance: Appearance) => {
       minHeight: 44,
       minWidth: 48,
       paddingHorizontal: 10,
+      flexDirection: 'row',
+      gap: 6,
       alignItems: 'center',
       justifyContent: 'center',
       borderRadius: 14,

@@ -12,12 +12,14 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Glyph } from '../../chat/native/cards/icons';
 import { GhostexUiScale } from '../../theme/palette';
 import { useAppearance } from '../../theme/useAppearance';
+import { CountdownRing, type UndoTime } from './CountdownRing';
 import { TOAST_DOT_SIZE, toastCardColors, toastDotColor } from './toastLook';
 
 export function UndoNotice({
   words,
   undo,
   onUndo,
+  time,
   testID,
 }: {
   /** "Allow: Send the test order", as it may be shown. */
@@ -26,6 +28,8 @@ export function UndoNotice({
   undo: string;
   /** Null once it cannot be taken back. */
   onUndo: (() => void) | null;
+  /** The time it has, when it runs out. */
+  time: UndoTime | null;
   testID?: string;
 }) {
   const appearance = useAppearance();
@@ -57,6 +61,7 @@ export function UndoNotice({
         onPress={onUndo}
         style={({ pressed }) => [styles.action, pressed && { backgroundColor: colors.pressed }]}
       >
+        {time === null ? null : <CountdownRing time={time} track={colors.divider} color={colors.detail} />}
         <Text style={[styles.actionText, { color: colors.title }]}>{undo}</Text>
       </Pressable>
     </View>
@@ -75,6 +80,8 @@ const styles = StyleSheet.create({
     minHeight: 44,
     minWidth: 48,
     paddingHorizontal: 10,
+    flexDirection: 'row',
+    gap: 6,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 14,

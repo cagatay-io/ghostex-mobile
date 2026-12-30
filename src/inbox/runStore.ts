@@ -6,9 +6,10 @@
 import { create } from 'zustand';
 
 import type * as DeepLinksModule from '../app/deepLinks';
-import { showUndo, undoPage } from '../chat/native/cards/pageAnswers';
+import { pageUndoTime, showUndo, undoPage } from '../chat/native/cards/pageAnswers';
 import { randomUuid } from '../chat/rust/host-records';
 import { clearToast, showToast } from '../components/common/appToast';
+import type { UndoTime } from '../components/common/CountdownRing';
 import { InboxCopy } from '../copy';
 import { ownerAnswer } from './approvals';
 import { inboxItemKey, itemsOf, type InboxItem } from './list';
@@ -33,7 +34,7 @@ export const inboxRun = (): InboxRun | null => useInboxRunStore.getState().run;
 
 type Sent = { machineId: string; projectId: string; item: InboxItem; answerId: string; written: InboxWritten };
 /** What an Undo takes back on its computers, under the name the run has for it; `until` is when it goes out. */
-type Held = { name: string; answers: Sent[]; until: number };
+type Held = { name: string; answers: Sent[]; until: number; wait: number };
 let held: Held[] = [];
 let stopFollowing: (() => void) | null = null;
 /** While answers leave the list one by one: an item still in it would read as one that did not go through. */
@@ -138,6 +139,7 @@ export function offerInboxUndo(masked: (text: string) => string): void {
     durationMs,
     action: {
       label: InboxCopy.undo,
+      countsDown: true,
       onPress: () => {
         clearToast(toast);
         undoAwayFromRun(last);
@@ -244,7 +246,7 @@ function answerEach(
     answerId,
     written: writtenOf(command),
   }));
-  if (wait > 0) held.push({ name, answers, until: Date.now() + wait });
+  if (wait > 0) held.push({ name, answers, until: Date.now() + wait, wait });
   change((next) => {
     take(next, name);
     if (wait === 0) next.undoOver(name, () => false);
@@ -274,6 +276,17 @@ function broughtBack(): void {
     run.undoLanded();
     run.sync(currentInbox());
   });
+}
+
+/** The time the Undo of the last thing done has; null when it does not run out, as what Restore brings back. */
+export function inboxRunUndoTime(run: InboxRun): UndoTime | null {
+  const last = run.undoable;
+  if (last === null) return null;
+  const page = sentPageOf(last.sent);
+  if (page !== null) return pageUndoTime(page.machineId, page.pageId);
+  const own = held.find(({ name }) => name === last.sent);
+  if (own === undefined || own.answers.every(({ machineId }) => comesBack(machineId, last.mark))) return null;
+  return { untilMs: own.until, waitMs: own.wait };
 }
 
 /** Takes the last thing back, and brings the reader back to it. */

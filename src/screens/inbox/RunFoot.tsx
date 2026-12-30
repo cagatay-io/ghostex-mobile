@@ -16,7 +16,7 @@ import { UndoNotice } from '../../components/common/UndoNotice';
 import { InboxCopy } from '../../copy';
 import { suggestionDismiss, type InboxAnswer, type InboxItem } from '../../inbox/list';
 import type { InboxMark, InboxRun, InboxRunStep } from '../../inbox/run';
-import { changeInboxRun, restoreInInboxRun, undoInInboxRun, whyNotRestored } from '../../inbox/runStore';
+import { changeInboxRun, restoreInInboxRun, inboxRunUndoTime, undoInInboxRun, whyNotRestored } from '../../inbox/runStore';
 import { GhostexRadii, GhostexStrokeWidth, SidebarPalette } from '../../theme/palette';
 import { readableSecondaryText } from '../../theme/sidebarAppearance';
 import { useAppearance } from '../../theme/useAppearance';
@@ -398,6 +398,7 @@ export function RunUndo({ run, masked }: { run: InboxRun; masked: (text: string)
         words={masked(last.words)}
         undo={InboxCopy.undo}
         onUndo={last.over ? null : undoInInboxRun}
+        time={inboxRunUndoTime(run)}
         testID="inbox-run-undo"
       />
     </View>

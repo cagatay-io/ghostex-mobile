@@ -904,6 +904,11 @@ function LastDone({ done, onUndo }: { done: JsonRecord; onUndo: (command: JsonRe
       words={[str(done, 'what'), str(done, 'title')].filter((part) => part.length > 0).join(': ')}
       undo={InboxCopy.undo}
       onUndo={command === null ? null : () => onUndo(command)}
+      time={
+        typeof done.undoUntilMs === 'number' && typeof done.undoWaitMs === 'number'
+          ? { untilMs: done.undoUntilMs, waitMs: done.undoWaitMs }
+          : null
+      }
     />
   );
 }
