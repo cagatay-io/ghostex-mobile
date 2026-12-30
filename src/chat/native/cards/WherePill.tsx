@@ -67,6 +67,7 @@ import {
   ghostexAiComputers,
   openGhostexAiOn,
   useElsewhereStatus,
+  useGhostexAiComputers,
   useGhostexAiActivity,
   type GhostexAiComputer,
 } from '../ghostexAiComputers';
@@ -82,6 +83,9 @@ import { PILL_RADIUS } from './pillShape';
 /** How much of the pill shows, widest first. */
 export type WhereTier = 'full' | 'short' | 'icon';
 export const WHERE_TIERS: readonly WhereTier[] = ['full', 'short', 'icon'];
+
+/** The widest a Ghostex AI chat's computer may be at the `icon` tier, where any other chat's project is hidden. */
+const COMPUTER_ICON_CAP = 90;
 
 /** The widest the project and the branch may be at each tier; 0 hides one. */
 const CAPS: Record<WhereTier, { project: number; branch: number }> = {
@@ -159,6 +163,7 @@ export function WherePill({
   const styles = useStyles();
   const P = useTranscriptTheme();
   const caps = CAPS[tier];
+  const computerCap = Math.max(caps.project, COMPUTER_ICON_CAP);
   const machineId = usePillMachineId(pill);
   const look = useMachineLook(machineId);
   const switches = pill.mainHub === true && pill.movable !== true;
@@ -175,10 +180,10 @@ export function WherePill({
       ) : (
         <Glyph name={machineGlyph(pill)} size={14} color={P.cardMuted} />
       )}
-      {caps.project > 0 && pill.mainHub === true ? (
+      {pill.mainHub === true ? (
         <ComputerNameText
           machineId={machineId.length > 0 ? machineId : undefined}
-          style={[styles.text, { maxWidth: caps.project }]}
+          style={[styles.text, { maxWidth: computerCap }]}
           numberOfLines={1}
         >
           {pill.machine.name}
@@ -427,7 +432,7 @@ export function WhereSheet({
   );
   // A Ghostex AI chat's sheet starts with every computer's Ghostex AI.
   const switches = open && !movable && pill?.mainHub === true;
-  const ghostexAi = useMemo(() => (switches ? ghostexAiComputers() : []), [switches]);
+  const ghostexAi = useGhostexAiComputers(switches);
   const elsewhere = computers !== null && computers.machines.length > 1;
   const move = (machine: UnifiedChoiceMachine | undefined, projectId: string, project: string) => {
     onClose();

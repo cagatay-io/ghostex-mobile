@@ -5,6 +5,8 @@
  * User (Q3465), of one Ghostex AI row for all computers: "should show me the ghostex ai of other machines so i swithc in pill above chat box basically that's best way". The pill's sheet starts with the computers that have a Ghostex AI, an offline one greyed; a tap opens that one's, or starts it. Desktop: apps/desktop/src/app/native_chat/where_pill.rs.
  */
 
+import { useMemo } from 'react';
+
 import { chiefOpenCommand, chiefStatusCommand } from '../../commands/ghostexCli';
 import { showToast } from '../../components/common/appToast';
 import { runGhostexCli } from '../../components/sessions/cli';
@@ -25,13 +27,26 @@ import { openSessionTab } from './sessionShell';
 
 export type GhostexAiComputer = { machineId: string; label: string; offline: boolean };
 
-/** The computers with a Ghostex AI, offline ones included; none while there is only one. */
+/**
+ * The computers with a Ghostex AI, offline ones included; none while there is only one. One that has not answered since
+ * the app started (`fromCache`) counts as offline, so it says nothing about itself that may be old.
+ */
 export function ghostexAiComputers(): GhostexAiComputer[] {
   const inventories = useInventoryStore.getState().inventoriesByMachineId;
   const computers = (mainHubMachineChoice()?.machines ?? [])
     .filter((machine) => homeProjectIdIn(inventories[machine.machineId]?.summary) !== null)
-    .map(({ machineId, label, connected }) => ({ machineId, label, offline: !connected }));
+    .map(({ machineId, label, connected }) => ({
+      machineId,
+      label,
+      offline: !connected || inventories[machineId]?.fromCache === true,
+    }));
   return computers.length > 1 ? computers : [];
+}
+
+/** `ghostexAiComputers` while `shown`, kept up to date as computers answer or go away. */
+export function useGhostexAiComputers(shown: boolean): GhostexAiComputer[] {
+  const inventories = useInventoryStore((state) => (shown ? state.inventoriesByMachineId : null));
+  return useMemo(() => (inventories === null ? [] : ghostexAiComputers()), [inventories]);
 }
 
 /** What that computer's Ghostex AI does, kept up to date. */
