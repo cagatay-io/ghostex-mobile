@@ -5395,6 +5395,7 @@
  "This phone can't reach your computers right now, so what changes isn't known. Cancel and try again once one of them is connected to see it.": "Сейчас этот телефон не может связаться с вашими компьютерами, поэтому неизвестно, что изменится. Отмените и попробуйте снова, когда один из них подключится, чтобы увидеть это.",
  "Another computer": "Другой компьютер",
  "Blocked or failed": "Заблокировано или ошибка",
+ "Handle it": "Выполнить",
  "Needs approval": "Нужно подтверждение",
  "{computer} finished": "{computer}: готово",
  "{computer} has a question": "{computer}: есть вопрос",
