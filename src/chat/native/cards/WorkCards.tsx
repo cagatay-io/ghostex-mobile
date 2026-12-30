@@ -506,8 +506,10 @@ export function WorkDock({
   useEffect(() => {
     if (scope === null) return;
     registerReplyDraftScope(dispatch, scope);
+    // The Reply sheet (`QuestionReplyHost`) knows the chat by its own `dispatch`, not by the dock's.
+    registerReplyDraftScope(coreChat.dispatch, scope);
     loadReplyDrafts(scope);
-  }, [dispatch, scope]);
+  }, [dispatch, coreChat.dispatch, scope]);
   const dockValue = document?.workDock;
   const boardValue = document?.coordinatorBoard;
   useEffect(() => {

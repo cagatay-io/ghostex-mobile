@@ -192,7 +192,9 @@ export default function RunFoot({
     });
   };
   const short = choices.map(({ label, description }) => ({ label, more: description ?? '' }));
-  const perLine = low ? answersPerLine(short) : shortAnswersPerLine(short, fontScale);
+  // Queue it and Comment + queue with nothing else: two icons side by side, as in the chat's Catch up.
+  const icons = !inChat && choices.length === 1 && choices[0]?.queues === true && only !== null && only.comment !== null;
+  const perLine = icons ? 2 : low ? answersPerLine(short) : shortAnswersPerLine(short, fontScale);
   const beside = perLine > 1;
   const answerRow = (
     key: string,
