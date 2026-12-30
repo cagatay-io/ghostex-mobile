@@ -129,7 +129,12 @@ export const PAGE_SCRIPT = `(() => {
     };
   }
   const SKIP = 'a[href],button,label,summary,select,input,textarea,[role=button],[role=link],[role=radio],[role=checkbox],[role=option],[onclick],[contenteditable],gx-option,gx-questions .gx-choice,[data-gx-no-viewer]';
-  const sourceOf = (img) => img.currentSrc || img.src || '';
+  // A gallery's picture is a small preview until the reader is near it; data-gx-full is the picture itself.
+  const sourceOf = (img) => {
+    const full = img.getAttribute('data-gx-full');
+    try { if (full && isKeptPicture(new URL(full, document.baseURI).href)) return new URL(full, document.baseURI).href; } catch (_) {}
+    return img.currentSrc || img.src || '';
+  };
   const viewable = (img) => {
     if (!(img instanceof HTMLImageElement) || !img.isConnected) return false;
     if (!isKeptPicture(sourceOf(img)) && (!img.complete || !img.naturalWidth)) return false;
