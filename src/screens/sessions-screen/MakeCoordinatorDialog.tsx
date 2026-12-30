@@ -31,6 +31,8 @@ export default function MakeCoordinatorDialog({
   const [asking, setAsking] = useState(true);
   const [goal, setGoal] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // From the press until the answer: the sheet still takes a tap or Android's Back while it slides away.
+  const working = useRef(false);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -40,12 +42,17 @@ export default function MakeCoordinatorDialog({
   }, []);
 
   const make = async (typed: string): Promise<void> => {
+    if (working.current) return;
+    working.current = true;
     setGoal(typed);
     setError(null);
     setAsking(false);
     const refused = await makeCoordinator(machine, session, typed, feedback);
-    if (refused === null) onClose();
-    else if (mounted.current) {
+    working.current = false;
+    if (refused === null) {
+      // Gone already, `onClose` would close whatever the user has opened since.
+      if (mounted.current) onClose();
+    } else if (mounted.current) {
       setError(refused);
       setAsking(true);
     } else feedback.notify(refused, true);
@@ -61,7 +68,9 @@ export default function MakeCoordinatorDialog({
       error={error}
       confirmLabel="Make Coordinator"
       onSubmit={(typed) => void make(typed)}
-      onCancel={onClose}
+      onCancel={() => {
+        if (!working.current) onClose();
+      }}
     />
   );
 }
