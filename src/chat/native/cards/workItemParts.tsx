@@ -247,6 +247,7 @@ export function openWorkReply(
       ...(pill !== undefined ? { pill } : {}),
       ...(isTrue(reply, 'sendOnly') ? { sendOnly: true } : {}),
       ...(str(reply, 'sendLabel').length > 0 ? { sendLabel: str(reply, 'sendLabel'), hint: str(reply, 'hint') } : {}),
+      ...(str(reply, 'words').length > 0 ? { words: str(reply, 'words') } : {}),
       ...(str(reply, 'refuseKeys').length > 0 ? { refuseKeys: str(reply, 'refuseKeys'), holdsTyped } : {}),
       ...(str(reply, 'undoable').length > 0 ? { undoable: str(reply, 'undoable') } : {}),
       scope,

@@ -21,6 +21,7 @@ import { Markdown } from '../transcript/markdown/Markdown';
 import { Sheet } from './Sheet';
 import { useDispatchWithAnswerCancel } from '../transcript/context';
 import { PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
+import { InboxCopy } from '../../../copy';
 import { GhostexUiScale, colorWithOpacity } from '../../../theme/palette';
 
 /** A row with one line of words, and what one counts as until it is drawn. */
@@ -241,12 +242,17 @@ function QueuedSuggestions({
   const P = useTranscriptTheme();
   return (
     <View>
-      {suggestions.map(({ id, title, suggestionType, takeBack }) => (
+      {suggestions.map(({ id, title, suggestionType, comment = '', takeBack }) => (
         <View key={id} style={styles.suggestion}>
           <View style={styles.suggestionIcon}>
             <CardGlyph name={suggestionIcon(suggestionType ?? {})} size={15} color={P.muted} />
           </View>
-          <Text style={styles.suggestionTitle}>{title}</Text>
+          <Text style={styles.suggestionTitle}>
+            {title}
+            {comment.length > 0 ? (
+              <Text style={{ color: P.cardMuted }}>{`\n${InboxCopy.yourComment.replace('{comment}', () => comment)}`}</Text>
+            ) : null}
+          </Text>
           {going ? null : (
             <Pressable
               accessibilityRole="button"

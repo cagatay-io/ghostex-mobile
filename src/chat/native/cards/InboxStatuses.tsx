@@ -615,7 +615,9 @@ export function SuggestionFoundBy({ row }: { row: JsonRecord }) {
  * suggestion in the same sheet (`onQueue`). Reply is
  * every ping's Reply: it opens the usual Reply sheet (`openWorkReply`, QuestionReply.tsx) on the
  * session's one Reply draft, which sends the words through the suggestion's `send` (the user's
- * 2026-12-08 decision in the main repo's packages/gx-chat-core/src/extras/inbox_statuses.rs). The
+ * 2026-12-08 decision in the main repo's packages/gx-chat-core/src/extras/inbox_statuses.rs). Comment + queue opens the
+ * same sheet on a draft of the suggestion's own and queues it with those words (the user's 2026-12-28 decision there in
+ * extras/suggestion_queue.rs); a gxserver that takes none has no such button. The
  * desktop draws the same foot (apps/desktop/src/app/native_chat/suggestion_card.rs).
  */
 export function SuggestionFoot({
@@ -655,10 +657,11 @@ export function SuggestionFoot({
   const doIt = obj(actions.doIt);
   const guard = useAnswerGuard(card, [...quiet, doIt].map((action) => realStr(action, 'label')));
   const draft = useReplyDraft(scope, reply !== null ? SESSION_REPLY_ROW : null);
-  const openReply = () => {
-    if (reply === null) return;
+  const comment = obj(actions.comment);
+  const commented = useReplyDraft(scope, comment !== null ? str(comment, 'key') : null) || str(comment, 'words');
+  const openReply = (target: JsonRecord) => {
     before?.();
-    const open = () => openWorkReply(reply, owner, scope);
+    const open = () => openWorkReply(target, owner, scope);
     if (afterSheet !== undefined) afterSheet(open);
     else open();
   };
@@ -684,7 +687,17 @@ export function SuggestionFoot({
             icon="arrow-back-up"
             hasDot={draft.trim().length > 0}
             disabled={busy}
-            onPress={openReply}
+            onPress={() => openReply(reply)}
+          />
+        ) : null}
+        {comment !== null ? (
+          <WorkButton
+            iconOnly
+            icon="message-plus"
+            label={coreText(str(comment, 'label'))}
+            hasDot={commented.trim().length > 0}
+            disabled={busy}
+            onPress={() => openReply(comment)}
           />
         ) : null}
         {doIt !== null ? (
