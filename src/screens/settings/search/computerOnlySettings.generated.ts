@@ -122,7 +122,6 @@ export const COMPUTER_ONLY_SETTINGS: readonly ComputerOnlySetting[] = [
   {"key":"coordinatorKeepStorageFree","title":"Keep storage free","page":"Coordinators","tab":"coordinators","words":[]},
   {"key":"coordinatorAccounts","title":"Accounts threads may use","page":"Coordinators","tab":"coordinators","words":[]},
   {"key":"orchestratorPlaybook","title":"Customize coordinator","page":"Coordinators","tab":"coordinators","words":[]},
-  {"key":"coordinatorBoardView","title":"Coordinator board opens as","page":"Coordinators","tab":"coordinators","words":[]},
   {"key":"permissionsOpenPages","title":"Open preview pages in the Browser","page":"Agent Permissions","tab":"permissions","words":[]},
   {"key":"permissionsAgentModes","title":"Agent modes","page":"Agent Permissions","tab":"permissions","words":[]},
   {"key":"permissionsHomeFolders","title":"Folders agents can't read in your home folder","page":"Agent Permissions","tab":"permissions","words":[]},
