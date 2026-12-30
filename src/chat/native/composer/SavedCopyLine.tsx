@@ -1,13 +1,13 @@
 /**
- * The small line above the chat box while the chat shows its saved copy and Ghostex has not
+ * The pill over the transcript's bottom edge while the chat shows its saved copy and Ghostex has not
  * answered yet (`saved_copy_line.rs` on desktop): "Updating" with a spinner, then "Ghostex is busy,
  * so this may be out of date." with Try now. gx-chat-core decides when it shows and what it says
  * (`savedCopy`, `extras/saved_copy.rs`, which holds the user's decision); this only lays it out.
  *
- * CDXC:SessionChat 2026-12-30 WHY: the line had a row of its own over the box, so the messages moved up when it came
- * and down again when Ghostex answered. Loading must not move the page: it floats over the transcript's bottom edge, in
- * the room under the last row and, with nothing between them, over the box (16 + 6, or 8 + 6 at Compact). It is on the
- * chat's background, so rows scrolled behind it don't show through, and only Try now takes touches.
+ * CDXC:SessionChat 2026-12-30 DECISION: the user (Q3699; their words are on the desktop file) wants it floating over
+ * the end of the transcript without moving the messages or touching the chat box, looking like the scroll-to-bottom
+ * button (`LoneScrollBottom` in ../cards/WorkingCard.tsx), at its height, in the middle. The interrupt toasts have the
+ * same place and hide it while they show.
  */
 
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
@@ -19,58 +19,49 @@ import { themedStyles, useTranscriptTheme } from '../transcript/theme';
 
 /** The transcript rows' column (`Transcript.tsx` `ROW_MAX_WIDTH`), widened like the rows by ../transcript/rowWidth.ts. */
 const ROW_MAX_WIDTH = 768;
-const MAX_HEIGHT = 16;
-/** What the words need. */
-const MIN_HEIGHT = 14;
-/** Left free at the right end for the ↓ button (`LoneScrollBottom`: 28 wide in the same column). */
-const SCROLL_BOTTOM_ROOM = 28 + 8;
-/** The words keep to the line's height when the system's text size is large. */
-const MAX_TEXT_GROWTH = 1.1;
+/** The ↓ button's height, its room at the right end, and as much at the left to stay in the middle. */
+const HEIGHT = 28;
+const SIDES = 12 + HEIGHT + 8;
+const ACTION_HEIGHT = 20;
+/** The words keep to the pill's height when the system's text size is large. */
+const MAX_TEXT_GROWTH = 1.2;
 
 export function SavedCopyLine({
   notice,
-  rowGap,
-  roomBelow,
   dispatch,
 }: {
   notice: SavedCopyNotice;
-  /** The space the last row ends with. */
-  rowGap: number;
-  /** The free space between the transcript's bottom edge and what stands under it. */
-  roomBelow: number;
   dispatch: (action: UserAction) => void;
 }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
   const columnWidth = columnPercentStyle(useTranscriptColumnPercent());
-  const height = Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, rowGap + roomBelow));
   return (
-    <View pointerEvents="box-none" style={[styles.edge, { bottom: -roomBelow }]}>
+    <View pointerEvents="box-none" style={styles.edge}>
       <View style={[styles.column, columnWidth]} pointerEvents="box-none">
         <View
-          pointerEvents="box-none"
-          style={[styles.row, { height }]}
+          style={[styles.pill, notice.action ? styles.pillWithAction : null]}
           accessibilityRole="text"
           accessibilityLiveRegion="polite"
         >
-          <View pointerEvents="none" style={styles.words}>
-            {notice.stage === 'updating' ? (
-              <ActivityIndicator size="small" color={P.muted} style={styles.spinner} />
-            ) : null}
-            <Text style={styles.title} numberOfLines={1} maxFontSizeMultiplier={MAX_TEXT_GROWTH}>
-              {notice.title}
-            </Text>
-          </View>
+          <View style={styles.tint} />
+          {notice.stage === 'updating' ? (
+            <ActivityIndicator size="small" color={P.primary} style={styles.spinner} />
+          ) : null}
+          <Text style={styles.title} numberOfLines={1} maxFontSizeMultiplier={MAX_TEXT_GROWTH}>
+            {notice.title}
+          </Text>
           {notice.action ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={notice.action}
               onPress={() => dispatch({ type: 'retry' })}
-              // The box under the line, drawn later, takes the taps on its lower end.
-              hitSlop={{ top: 18, bottom: 12, left: 8, right: 6 }}
+              hitSlop={{ top: 14, bottom: 8, left: 8, right: 12 }}
               style={({ pressed }) => [styles.button, pressed ? styles.pressed : null]}
             >
-              <Text style={styles.buttonText} maxFontSizeMultiplier={MAX_TEXT_GROWTH}>{notice.action}</Text>
+              <Text style={styles.buttonText} maxFontSizeMultiplier={MAX_TEXT_GROWTH}>
+                {notice.action}
+              </Text>
             </Pressable>
           ) : null}
         </View>
@@ -80,34 +71,34 @@ export function SavedCopyLine({
 }
 
 const useStyles = themedStyles((P) => ({
-  edge: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
-  column: {
-    width: '100%',
-    maxWidth: ROW_MAX_WIDTH,
-    flexDirection: 'row',
-    paddingLeft: 12,
-    paddingRight: 12 + SCROLL_BOTTOM_ROOM,
-  },
-  row: {
+  // The ↓ button's place and face (`lone`, `jumpDown`, `jumpDownTint` in ../cards/WorkingCard.tsx).
+  edge: { position: 'absolute', left: 0, right: 0, bottom: 4, alignItems: 'center' },
+  column: { width: '100%', maxWidth: ROW_MAX_WIDTH, paddingHorizontal: SIDES, alignItems: 'center' },
+  pill: {
+    maxWidth: '100%',
+    height: HEIGHT,
+    borderRadius: HEIGHT / 2,
+    borderWidth: 1,
+    borderColor: P.ink(0.1),
+    backgroundColor: P.cardPanel,
+    overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    flexShrink: 1,
-    paddingHorizontal: 6,
-    borderRadius: 8,
-    backgroundColor: P.background,
+    paddingHorizontal: 12,
   },
-  words: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
+  /** Try now sits as far from the pill's end as from its top and bottom. */
+  pillWithAction: { paddingRight: (HEIGHT - ACTION_HEIGHT) / 2 - 1 },
+  tint: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: P.ink(0.035) },
   spinner: { transform: [{ scale: 0.7 }] },
-  title: { color: P.muted, fontSize: 12, lineHeight: MIN_HEIGHT, flexShrink: 1 },
+  title: { color: P.primary, fontSize: 12, lineHeight: 16, flexShrink: 1 },
   button: {
-    height: '100%',
+    height: ACTION_HEIGHT,
     paddingHorizontal: 8,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: P.border,
+    borderRadius: ACTION_HEIGHT / 2,
+    backgroundColor: P.ink(0.09),
     justifyContent: 'center',
   },
-  pressed: { backgroundColor: P.border },
-  buttonText: { color: P.primary, fontSize: 11, lineHeight: 12 },
+  pressed: { backgroundColor: P.ink(0.17) },
+  buttonText: { color: P.primary, fontSize: 12, lineHeight: 16 },
 }));
