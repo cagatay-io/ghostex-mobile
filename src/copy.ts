@@ -2501,15 +2501,22 @@ export const InboxCopy = localized({
   clearFinished: 'Clear All Finished',
   readAllPings: 'Mark All Pings as Read',
   readAllPingsNote: 'They stay here, but no longer count as new. Answer them later.',
-  approveAll: 'Approve All in Review',
+  mergeAll: 'Merge Everything',
+  mergeAllNote: (count: number) =>
+    count === 1
+      ? t('Tells the agent to merge the 1 that waits for your yes. You can undo it.')
+      : counted(t('Tells the agents to merge the {count} that wait for your yes. You can undo it.'), count),
+  seeAll: 'Mark All in Review as Seen',
   queueSuggestions: 'Queue All',
   dismissSuggestions: 'Dismiss All',
   removeAnswers: 'Remove All Answers Not Sent',
   removeAnswer: 'Remove',
   finishedCleared: (count: number) => `${count} finished cleared`,
   finishedNotCleared: (count: number) => `${count} finished could not be cleared`,
-  allApproved: (count: number) => `${count} approved`,
-  notApproved: (count: number) => (count === 1 ? '1 was not approved' : `${count} were not approved`),
+  merging: (count: number) => `Merging ${count}`,
+  notMerged: (count: number) => (count === 1 ? '1 was not merged' : `${count} were not merged`),
+  allSeen: (count: number) => `${count} marked seen`,
+  notSeen: (count: number) => (count === 1 ? '1 was not marked seen' : `${count} were not marked seen`),
   suggestionsQueued: (count: number) => plural(count, 'suggestion queued', 'suggestions queued'),
   suggestionsNotQueued: (count: number) =>
     count === 1 ? '1 suggestion was not queued' : `${count} suggestions were not queued`,
@@ -2641,8 +2648,7 @@ export const InboxCopy = localized({
   openLink: 'Open',
   dismissed: 'Dismissed',
   markedAnswered: 'Marked answered',
-  approve: 'Approve',
-  /** Approve on work whose pull request is ready: that is what it does. */
+  /** On work under Review whose pull request is ready, from a computer that doesn't ask it as a ping. */
   merge: 'Merge',
   /** The marks of the rows that wait for a yes (`inbox/restMark.ts`). */
   asksMerge: 'Merge?',
@@ -2662,7 +2668,7 @@ export const InboxCopy = localized({
   related: 'Belongs with it: {count}',
   ratingNotSaved: 'Rating not saved',
   whatToCheck: 'What to check',
-  /** Before a reviewed item's title while it can be taken back. */
+  /** Before a merged item's title while it can be taken back. */
   approved: 'Approved',
   recommended: 'Recommended',
   /** At the end of a text that goes on below. */
@@ -2698,7 +2704,7 @@ export const InboxCopy = localized({
   /** Back from a done item to where the reader was. */
   back: 'Back',
   /** Why a done item has no Restore. */
-  staysApproved: 'You approved this. The agent was told, so it stays done.',
+  staysApproved: 'You said to merge this. The agent was told, so it stays done.',
   staysAnswered: 'You answered this. The answer was sent, so it stays done.',
   staysClosed: 'This stays done here.',
   answerNotSent: 'Your answer was not sent',

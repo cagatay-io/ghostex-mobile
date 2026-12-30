@@ -45,7 +45,7 @@ export function holdRows(held: string[], live: JsonRecord[]): { rows: JsonRecord
 }
 
 /**
- * A Statuses section's bulk presses (Queue all, Dismiss all, Clear all, Approve all) reach only the rows it draws: one
+ * A Statuses section's bulk presses (Queue all, Dismiss all, Clear all, Mark all seen) reach only the rows it draws: one
  * that waits behind the pill stays (`only_drawn` in gx-chat-core `extras/inbox_hold.rs`).
  */
 export function onlyDrawn(section: JsonRecord): JsonRecord {

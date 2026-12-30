@@ -427,7 +427,7 @@ function StatusRow({
   row: JsonRecord;
   inFinished: boolean;
   open: boolean;
-  /** What Approve belongs to: all that waits in Review and the rows as they stand, which move when one comes or goes. */
+  /** What Merge belongs to: all that waits in Review and the rows as they stand, which move when one comes or goes. */
   list: AnswerGuard;
   scope: ReplyDraftScope | null;
   dispatch: (action: never) => void;
@@ -515,7 +515,7 @@ function StatusRow({
   );
 }
 
-/** An open row's buttons in Review and Finished: Open, then Approve (or Merge) once it was opened, or Seen. */
+/** An open row's buttons in Review and Finished: Open, then Seen (or Merge) once it was opened. */
 function StatusFoot({
   row,
   thread,
@@ -537,7 +537,7 @@ function StatusFoot({
   const answerCommand = obj(answer?.command);
   const seen = review === null ? obj(row.seen) : null;
   const seenLabel = coreText(str(row, 'seenLabel') || 'Seen');
-  // Approve comes beside Open as soon as that was tapped, so a second quick tap would approve what nobody has seen yet.
+  // It comes beside Open as soon as that was tapped, so a second quick tap would answer what nobody has seen yet.
   const waits = useAnswerGuard(str(row, 'key'), [realStr(answer, 'label')]);
   // A page, or the link of an item in Review (its pull request); without one, its card.
   const target = !isTrue(row, 'note') ? obj(row.open) : review !== null ? obj(obj(row.statusAction)?.command) : null;

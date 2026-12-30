@@ -496,6 +496,15 @@ const GLYPHS = {
     ],
   },
   circle: { paths: ['M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0'] },
+  'git-merge': {
+    paths: [
+      'M5 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+      'M5 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+      'M15 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+      'M7 8l0 8',
+      'M7 8a4 4 0 0 0 4 4h4',
+    ],
+  },
   'circle-check': { paths: ['M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0', 'M9 12l2 2l4 -4'] },
   'circle-minus': { paths: ['M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0', 'M9 12l6 0'] },
   /** The Blocked pill's icon (desktop `titlebar/circle-minus-filled.svg`). */

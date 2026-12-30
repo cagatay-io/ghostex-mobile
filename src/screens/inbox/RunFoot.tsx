@@ -1,5 +1,5 @@
 /**
- * What stands under an item of Catch up, always in the same place: the item's answers and Approve one under another (side
+ * What stands under an item of Catch up, always in the same place: the item's answers and, on what is for review, Seen or Merge one under another (side
  * by side in a low window), the last answer with its Undo, and the five seats of the bar (`CatchUpSeats`). Reply turns the
  * bar into a box.
  */
@@ -231,17 +231,20 @@ export default function RunFoot({
         ),
       );
 
-  const approve = only === null ? null : (only.review?.approve ?? null);
-  if (approve !== null) {
-    answers.push(
-      answerRow('approve', only?.asksMerge === true ? InboxCopy.merge : InboxCopy.approve, '', () =>
-        onAnswer({ mark: 'approved', label: InboxCopy.approved, command: (item) => item.review?.approve }),
-      ),
-    );
+  // Its own button, with the answers: the last seat goes on and leaves it waiting.
+  const reviewed: RunAnswer | null =
+    only === null || only.review === null
+      ? null
+      : only.review.approve !== null
+        ? { mark: 'approved', label: InboxCopy.approved, command: (item) => item.review?.approve }
+        : { mark: 'read', label: InboxCopy.read, command: (item) => item.read };
+  if (reviewed !== null) {
+    const label = reviewed.mark === 'approved' ? InboxCopy.merge : InboxCopy.read;
+    answers.push(answerRow('approve', label, '', () => onAnswer(reviewed)));
   }
   // Seen, on what is only there to be seen: a finished item, or a page that asks nothing.
   const seen: RunAnswer | null =
-    approve !== null
+    reviewed !== null
       ? null
       : step.entries.every(({ item }) => item.finished && item.read !== null)
         ? { mark: 'read', label: InboxCopy.read, command: (item) => item.read }

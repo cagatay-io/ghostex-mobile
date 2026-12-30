@@ -978,7 +978,7 @@ export class RustChatHost {
     this.actedAt = Date.now();
     // The core's own command, which `UserAction` does not list.
     const { type, op } = action as { type: string; op?: unknown };
-    if (type === 'inboxPings' && op === 'dismissAll') this.dismissesAt = this.actedAt + DISMISS_ALL_MS;
+    if (type === 'inboxPings' && (op === 'dismissAll' || op === 'mergeAll')) this.dismissesAt = this.actedAt + DISMISS_ALL_MS;
     if (action.type === 'insertDictation') this.dictate(action);
     else if (action.type === 'dictationAnchor')
       this.dictationAnchor = action.clear === true ? null : this.composer.dictationPoint();

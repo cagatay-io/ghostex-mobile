@@ -143,7 +143,9 @@ export type InboxItem = {
   secret: InboxSecret | null;
   /** The command that marks a finished item seen. */
   read: unknown;
-  /** For something the reader should look at (gx-chat-core `inbox_review`); null for the rest. */
+  /** Its one answer that merges, for Merge everything (gx-chat-core `inbox_dismiss_all`); null for the rest, and from an older Ghostex. */
+  merge: unknown;
+  /** For something the reader should look at (gx-chat-core `inbox_review`), `approve` its Merge when it waits for one; null for the rest. */
   review: { icon: string; what: string; opened: boolean; approve: unknown } | null;
   /** The computer's print of what it offers, sent back with an answer so it never lands on something else. */
   offer: string;
@@ -269,7 +271,8 @@ function senderOf(row: Fields): InboxSender | null {
 function itemOf(row: Fields): InboxItem {
   const allows = fields(row.allows);
   const review = fields(row.review);
-  const approve = fields(review.approve).command;
+  // Only a merge is a yes: the rest is marked seen (`read`), also from a Ghostex that still approved it.
+  const approve = row.asksMerge === true ? fields(review.approve).command : null;
   const offered = Array.isArray(row.ownerAnswers) ? row.ownerAnswers : row.answers;
   const approval = fields(row.approvalRequest);
   const answers =
@@ -378,6 +381,7 @@ function itemOf(row: Fields): InboxItem {
           }
         : null,
     read: row.read ?? null,
+    merge: row.merge ?? null,
     review:
       typeof row.review === 'object' && row.review !== null
         ? {
