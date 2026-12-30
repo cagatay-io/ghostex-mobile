@@ -321,7 +321,8 @@ const asking = new Set<string>();
  */
 function sessionsUpdateEnds(status: AppUpdateStatus): number {
   if (text(status.platform) !== 'windows') return 0;
-  return typeof status.updateEndsSessions === 'number' ? status.updateEndsSessions : Infinity;
+  const ends = status.updateEndsSessions;
+  return typeof ends === 'number' && ends >= 0 ? ends : Infinity;
 }
 
 /**
@@ -335,6 +336,7 @@ function sessionsUpdateEnds(status: AppUpdateStatus): number {
  * SEE-ALSO: apps/desktop/src/app/remote_conn/app_update_question.rs (the desktop's twin).
  */
 async function installAfterAsking(machine: MachineConnectionTarget, said: number): Promise<void> {
+  if (asking.has(machine.id)) return;
   const platform = text(current(machine.id).status?.platform);
   if (platform !== null && platform !== 'windows') return run(machine, 'install');
   await run(machine, 'refresh');
