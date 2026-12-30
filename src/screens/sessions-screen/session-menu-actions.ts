@@ -71,13 +71,16 @@ export function makeCoordinator(machine: MachineRecord, session: GhostexSession,
   );
 }
 
-/** Make Main Coordinator: its project's main one on that computer (`ghostex coordinator make-main`). */
+/**
+ * Make Main Coordinator (`ghostex coordinator make-main`). A computer from before 15.1 answers no `pickedAt`: its
+ * pick counts there only, not in a project that is on several computers.
+ */
 export function makeMainCoordinator(machine: MachineRecord, session: GhostexSession, feedback: SessionMenuFeedback) {
   return cliStep(
     machine,
     makeMainCoordinatorCommand(session.globalRef),
     'Making it the main coordinator…',
-    () => 'Now the main coordinator',
+    (json) => (typeof json?.pickedAt === 'string' ? 'Now the main coordinator' : 'Now the main coordinator on its computer'),
     feedback,
   );
 }

@@ -50,12 +50,20 @@ import { ComputerIconGlyph } from '../../../components/sessions/ComputerIconGlyp
 import { ComputerNameText } from '../../../broadcast/ComputerName';
 import { ComputerIcon } from '../../../components/common/computerSearch';
 import { FlowerGlyph } from '../../../components/sessions/icons';
+import { GhostexAiDot } from '../../../components/sessions/StatusDotStack';
+import { GHOSTEX_AI_STATUS_WORDS } from '../../../contract/ghostexAiElsewhere';
 import { CopyPathCopy } from '../../../copy/copyPath';
 import { computerLook, useComputerIconsStore } from '../../../machines/computerIcons';
 import { machineNameById } from '../../../machines/store';
 import type { UnifiedChoiceMachine } from '../../../contract/unified/choices';
 import { chatMoveComputers, chatMoveProjects } from '../chatMove';
-import { ghostexAiComputers, openGhostexAiOn } from '../ghostexAiComputers';
+import {
+  ghostexAiComputers,
+  openGhostexAiOn,
+  useElsewhereStatus,
+  useGhostexAiStatus,
+  type GhostexAiComputer,
+} from '../ghostexAiComputers';
 import { useServerMachineId } from '../transcript/mentionedSession';
 import { Glyph, type GlyphName } from '../composer/icons';
 import { MachinePickerSheet } from '../composer/MachinePickerSheet';
@@ -111,10 +119,14 @@ function machineGlyph(pill: WherePillState): GlyphName {
   }
 }
 
-/** The computer's own icon with its letters, as its tabs wear it, or null while the phone has not read it. */
-function useMachineLook(pill: WherePillState): ComputerLook | null {
+/** The phone's id of the computer the chat runs on; empty while it is not known, and for a box. */
+function usePillMachineId(pill: WherePillState): string {
   const own = pill.machine.kind === 'this' || pill.machine.kind === 'remote';
-  const machineId = useServerMachineId(own ? (pill.machine.serverId ?? '') : '');
+  return useServerMachineId(own ? (pill.machine.serverId ?? '') : '');
+}
+
+/** The computer's own icon with its letters, as its tabs wear it, or null while the phone has not read it. */
+function useMachineLook(machineId: string): ComputerLook | null {
   const facts = useComputerIconsStore((state) => (machineId.length > 0 ? state.facts[machineId] : undefined));
   return facts !== undefined ? computerLook(facts) : null;
 }
@@ -140,7 +152,14 @@ export function WherePill({
   const styles = useStyles();
   const P = useTranscriptTheme();
   const caps = CAPS[tier];
-  const look = useMachineLook(pill);
+  const machineId = usePillMachineId(pill);
+  const look = useMachineLook(machineId);
+  const switches = pill.mainHub === true && pill.movable !== true;
+  const elsewhere = useElsewhereStatus(switches && machineId.length > 0 ? machineId : null);
+  const label =
+    elsewhere === null
+      ? pill.ariaLabel
+      : `${pill.ariaLabel}, ${GHOSTEX_AI_STATUS_WORDS[elsewhere]} on another computer`;
   const menu = pill.branchMenu ?? null;
   const place = (
     <>
@@ -157,13 +176,14 @@ export function WherePill({
           {pill.project}
         </Text>
       ) : null}
-      {pill.mainHub === true && pill.movable !== true && ghostexAiComputers().length > 0 ? (
+      {switches && ghostexAiComputers().length > 0 ? (
         <>
           {look !== null ? (
             <ComputerIconGlyph look={look} size={14} color={P.cardMuted} />
           ) : (
             <Glyph name={machineGlyph(pill)} size={14} color={P.cardMuted} />
           )}
+          {elsewhere !== null ? <GhostexAiDot status={elsewhere} size={8} /> : null}
           <Glyph name="chevron-down" size={12} color={P.cardMuted} />
         </>
       ) : null}
@@ -190,7 +210,7 @@ export function WherePill({
       <View style={styles.pill}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={pill.ariaLabel}
+          accessibilityLabel={label}
           accessibilityState={{ expanded: open }}
           onPress={onPress}
           onLongPress={onPress}
@@ -221,7 +241,7 @@ export function WherePill({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={pill.ariaLabel}
+      accessibilityLabel={label}
       accessibilityState={{ expanded: open }}
       onPress={onPress}
       onLongPress={onPress}
@@ -286,6 +306,39 @@ export function BranchSheet({
         )
       }
     />
+  );
+}
+
+/** A computer's Ghostex AI in the sheet: a check on the one this chat is, the dot of what another one wants. */
+function GhostexAiRow({ computer, on, onPress }: { computer: GhostexAiComputer; on: boolean; onPress: () => void }) {
+  const styles = useStyles();
+  const P = useTranscriptTheme();
+  const status = useGhostexAiStatus(computer.machineId);
+  const wants = on ? null : status;
+  const name = `Ghostex AI on ${computer.label}`;
+  return (
+    <View style={styles.row}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={wants === null ? name : `${name}, ${GHOSTEX_AI_STATUS_WORDS[wants]}`}
+        accessibilityState={{ selected: on }}
+        onPress={onPress}
+        style={({ pressed }) => [styles.rowLine, pressed && styles.rowPressed]}
+      >
+        <ComputerIcon machineId={computer.machineId} size={15} color={P.cardMuted} />
+        <View style={styles.rowValue}>
+          <ComputerNameText machineId={computer.machineId} numberOfLines={1} style={styles.value}>
+            {computer.label}
+          </ComputerNameText>
+        </View>
+        {on ? <Glyph name="check" size={15} color={P.cardMuted} /> : null}
+        {wants !== null ? (
+          <View style={styles.aiDot}>
+            <GhostexAiDot status={wants} size={8} />
+          </View>
+        ) : null}
+      </Pressable>
+    </View>
   );
 }
 
@@ -451,31 +504,17 @@ export function WhereSheet({
     >
       {pill ? (
         <View style={styles.body}>
-          {ghostexAi.map((computer) => {
-            const on = computer.machineId === chat?.machineId;
-            return (
-              <View key={computer.machineId} style={styles.row}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Ghostex AI on ${computer.label}`}
-                  accessibilityState={{ selected: on }}
-                  onPress={() => {
-                    onClose();
-                    void openGhostexAiOn(computer);
-                  }}
-                  style={({ pressed }) => [styles.rowLine, pressed && styles.rowPressed]}
-                >
-                  <ComputerIcon machineId={computer.machineId} size={15} color={P.cardMuted} />
-                  <View style={styles.rowValue}>
-                    <ComputerNameText machineId={computer.machineId} numberOfLines={1} style={styles.value}>
-                      {computer.label}
-                    </ComputerNameText>
-                  </View>
-                  {on ? <Glyph name="check" size={15} color={P.cardMuted} /> : null}
-                </Pressable>
-              </View>
-            );
-          })}
+          {ghostexAi.map((computer) => (
+            <GhostexAiRow
+              key={computer.machineId}
+              computer={computer}
+              on={computer.machineId === chat?.machineId}
+              onPress={() => {
+                onClose();
+                void openGhostexAiOn(computer);
+              }}
+            />
+          ))}
           {movable ? placeRow('project', pill.card.title) : null}
           {movable ? placeRow('computer', pill.card.subtitle) : null}
           {pill.card.rows.map((row) => {
@@ -636,6 +675,11 @@ const useStyles = themedStyles((P) => ({
     gap: 10,
     minHeight: 36,
     borderRadius: 8,
+  },
+  /** Centred where the open one's check stands. */
+  aiDot: {
+    width: 15,
+    alignItems: 'center',
   },
   rowPressed: {
     backgroundColor: P.ink(0.06),

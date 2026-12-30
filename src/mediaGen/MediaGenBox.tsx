@@ -49,6 +49,7 @@ export default function MediaGenBox({
   onPrompt,
   models,
   price,
+  passedLimit,
   look,
   onLook,
   video,
@@ -68,6 +69,8 @@ export default function MediaGenBox({
   models: MediaModels;
   /** What sending costs now; `null` when a plan has it or there is nothing to price yet. */
   price: string | null;
+  /** Today's limit, when sending goes past it. */
+  passedLimit: string | null;
   look: PictureLook;
   onLook: (look: PictureLook) => void;
   video: VideoLook;
@@ -138,6 +141,11 @@ export default function MediaGenBox({
         placeholderTextColor={appearance.muted}
         multiline
       />
+      {passedLimit === null ? null : (
+        <Text style={styles.limit} accessibilityLiveRegion="polite">
+          {MediaGenCopy.passesToday(passedLimit)}
+        </Text>
+      )}
       <View style={styles.controls}>
         <Choice
           styles={styles}
@@ -337,6 +345,7 @@ const createStyles = (appearance: Appearance) =>
     addPictureLabel: { flexShrink: 1, color: appearance.foreground, fontSize: 14, fontWeight: '500' },
     pictureRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 4, marginBottom: 6 },
     picture: { width: 52, height: 52, borderRadius: 10, backgroundColor: appearance.neutralFill },
+    limit: { paddingHorizontal: 4, paddingBottom: 6, color: appearance.danger, fontSize: 13, lineHeight: 18 },
     pictureHint: { flex: 1, color: appearance.muted, fontSize: 13, lineHeight: 18 },
     round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
     input: {

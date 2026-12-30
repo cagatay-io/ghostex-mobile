@@ -36,6 +36,8 @@ export type OptimisticInventoryChange =
       confirmPatch: OptimisticSessionPatch;
     }
   | { kind: 'sessionClose'; sessionId: string }
+  /** A chat on its way to another project of its computer: listed there already, and still the chat it was. */
+  | { kind: 'sessionMove'; sessionId: string; projectId: string; toProjectId: string }
   | { kind: 'projectRename'; projectId: string; name: string }
   /** A project that is being closed or removed; its chats leave the list with it. */
   | { kind: 'projectHide'; projectId: string }
@@ -62,6 +64,7 @@ export function optimisticChangeResourceKey(change: OptimisticInventoryChange): 
   switch (change.kind) {
     case 'sessionPatch':
     case 'sessionClose':
+    case 'sessionMove':
       return `session:${change.sessionId}`;
     case 'projectRename':
     case 'projectHide':
@@ -114,6 +117,15 @@ function applyChange(summary: GhostexMobileSummary, change: OptimisticInventoryC
         ...summary,
         sessions: summary.sessions.filter((session) => session.sessionId !== change.sessionId),
       };
+    case 'sessionMove':
+      return {
+        ...summary,
+        sessions: summary.sessions.map((session) =>
+          session.sessionId === change.sessionId && session.projectId === change.projectId
+            ? { ...session, movingTo: change.toProjectId }
+            : session,
+        ),
+      };
     case 'projectRename':
       return {
         ...summary,
@@ -163,6 +175,10 @@ function changeIsConfirmed(summary: GhostexMobileSummary, change: OptimisticInve
     }
     case 'sessionClose':
       return !summary.sessions.some((session) => session.sessionId === change.sessionId);
+    case 'sessionMove':
+      return !summary.sessions.some(
+        (session) => session.sessionId === change.sessionId && session.projectId === change.projectId,
+      );
     case 'projectRename':
       return summary.projects.some((project) => project.projectId === change.projectId && project.name === change.name);
     case 'projectHide':

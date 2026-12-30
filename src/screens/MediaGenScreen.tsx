@@ -110,7 +110,8 @@ export default function MediaGenScreen({ navigation, route }: Props) {
   const [soundWish, setSoundWish] = useState<SoundWish>({ sound: 'voice', voice: null, language: null, seconds: null });
   /** The picture Edit changes or Video starts from; kept while switching between the two. */
   const [picture, setPicture] = useState<MediaPicture | null>(null);
-  const [making, setMaking] = useState<MediaInTheMaking | null>(null);
+  /** What is being made, and on which computer: another one may be shown meanwhile. */
+  const [making, setMaking] = useState<(MediaInTheMaking & { machineId: string }) | null>(null);
   /** What the computer says about a price above the limits, until the alert asks. */
   const [askedPrice, setAskedPrice] = useState<string | null>(null);
   const [problem, setProblem] = useState<{ title: string; detail?: string } | null>(null);
@@ -244,7 +245,7 @@ export default function MediaGenScreen({ navigation, route }: Props) {
     }
     const sent = { kind, prompt, picture: kind === 'image' || kind === 'audio' ? null : picture };
     setProblem(null);
-    setMaking({ kind, prompt: words });
+    setMaking({ kind, prompt: words, machineId: machine.id });
     setPrompt('');
     if (sent.picture !== null) setPicture(null);
     const count = isPicture ? look.count : 1;
@@ -331,18 +332,38 @@ export default function MediaGenScreen({ navigation, route }: Props) {
   }, [askedPrice]);
 
   const isPicture = kind === 'image' || kind === 'edit';
+  const usdNow = (model: MediaCatalogModel): number | null => {
+    if (kind === 'video') return estimateVideoCost(model, video.seconds, video.resolution);
+    if (kind === 'audio') return model.sound ? estimateSoundUsd(model.sound, soundWish, prompt) : null;
+    return typeof model.estCostUsd === 'number' ? model.estCostUsd * look.count : null;
+  };
   /** What `model` costs for what is asked now; `null` while that can't be said, as for a voice without words. */
   const priceNow = (model: MediaCatalogModel): string | null => {
     if (model.priceIsAGuess === true) return MediaGenCopy.priceUnknown;
-    if (kind === 'video') return `~$${estimateVideoCost(model, video.seconds, video.resolution).toFixed(2)}`;
-    if (kind === 'audio') {
-      const usd = model.sound ? estimateSoundUsd(model.sound, soundWish, prompt) : null;
-      return usd === null || usd <= 0 ? null : `~${usdWords(usd)}`;
-    }
-    if (typeof model.estCostUsd !== 'number') return null;
-    return `~${usdWords(model.estCostUsd * look.count).replace(/(\.\d\d)0$/, '$1')}`;
+    const usd = usdNow(model);
+    if (usd === null) return null;
+    if (kind === 'video') return `~$${usd.toFixed(2)}`;
+    if (kind === 'audio') return usd <= 0 ? null : `~${usdWords(usd)}`;
+    return `~${usdWords(usd).replace(/(\.\d\d)0$/, '$1')}`;
   };
   const chosenModel = snapshot?.models.find((model) => model.spec === modelSpec);
+  /**
+   * Today's limit, when what is asked now takes the spending past it. The user's own press is never held to it, so the
+   * box says it before.
+   *
+   * CDXC:MediaGen 2026-12-30 DECISION: User, asked whether Media Gen should warn before their own press passes today's spending limit: "Show the line".
+   */
+  const passedLimit = (): string | null => {
+    if (snapshot === null || making !== null || modelSpec.length === 0) return null;
+    if (chosenModel?.includedInPlan === true) return null;
+    const spent = snapshot.todaySpendUsd ?? 0;
+    const limit = snapshot.config?.dailyCapUsd ?? 5;
+    const known = chosenModel !== undefined && chosenModel.priceIsAGuess !== true;
+    const usd = known ? usdNow(chosenModel) : null;
+    // One without a known price costs something all the same.
+    const passes = usd === null ? spent >= limit : usd > 0 && spent + usd > limit + 1e-6;
+    return passes ? `$${limit.toFixed(2)}` : null;
+  };
   const pickSecond = async (spec: string) => {
     const res = await setMediaGenConfig(machine as MachineRecord, { kind, secondary: spec.length === 0 ? null : spec });
     if (res.ok) await shown.current.loadAll();
@@ -426,7 +447,7 @@ export default function MediaGenScreen({ navigation, route }: Props) {
       </View>
       <MediaGallery
         items={items}
-        making={making}
+        making={making?.machineId === machine.id ? making : null}
         thumbs={thumbs}
         loading={loading}
         readFile={readFile}
@@ -500,6 +521,7 @@ export default function MediaGenScreen({ navigation, route }: Props) {
                 ? MediaGenCopy.priceUnknown
                 : priceNow(chosenModel)
           }
+          passedLimit={passedLimit()}
           look={look}
           onLook={setLook}
           video={video}

@@ -6,7 +6,7 @@ import { waitsForUser } from '../screens/triage/model';
 declare const test: (name: string, body: () => void) => void;
 declare const expect: (value: unknown) => { toBe(expected: unknown): void };
 
-const list = (workerState: string, attention: object = { kind: 'finished' }) =>
+const list = (workerState: string, attention: object = { kind: 'finished' }, more: object = {}) =>
   parseMobileSummary(
     JSON.stringify({
       projects: [{ projectId: 'P1', title: 'Shop' }],
@@ -21,6 +21,7 @@ const list = (workerState: string, attention: object = { kind: 'finished' }) =>
           isLive: true,
           coordinatorRole: 'coordinator',
           attention,
+          ...more,
         },
         // Asleep while something it waits for runs: `hasBusyThreads` does not count it, the crew does.
         {
@@ -60,4 +61,11 @@ test('a held turn that waits on the user keeps its place in Needs you', () => {
   expect(group({})).toBe('status-needs-you true');
   expect(group({ kind: 'finished' })).toBe('status-idle false');
   expect(group({}, { muted: true })).toBe('status-idle true');
+});
+
+test('no blue stands behind the pink dot of a coordinator whose worker works', () => {
+  const row = (more: object) => holdFinishedTurns(list('working', { kind: 'needsInput' }, more)).sessions[0];
+  expect(row({ pendingQuestionCount: 1 }).activity).toBe('idle');
+  expect(row({ pendingQuestionCount: 1 }).pendingQuestionCount).toBe(1);
+  expect(row({}).activity).toBe('attention');
 });
