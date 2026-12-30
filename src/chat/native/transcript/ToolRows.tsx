@@ -22,7 +22,8 @@ import { Glyph, toolGlyph } from './icons';
 import { ToolBody, ToolDescription } from './ToolBody';
 import { commandLabel, commandText } from '../../../broadcast/drawnRegistry';
 import { SearchResults } from './SearchResults';
-import { BoxedToolCards, LINE_OUTPUT_LINES, Shimmer, ShowAllLines, ToolCard } from './ToolCard';
+import { BoxedToolCards, LINE_OUTPUT_LINES, ShowAllLines, ToolCard } from './ToolCard';
+import { RunningText } from './RunningText';
 import {
   SINGLE_LINE_CARD,
   SINGLE_LINE_HEADER_HEIGHT,
@@ -533,7 +534,13 @@ const ToolRow = memo(function ToolRow({
       <View style={[styles.tile, { backgroundColor: theme.ink(0.05) }]}>
         <Glyph name={toolGlyph(str(tool, 'glyph'))} size={13} color={theme.muted} />
       </View>
-      {preview.length > 0 && subagent.length === 0 ? (
+      {status === 'running' && working === true ? (
+        // A call still running sweeps the Tool call cards' shimmer across its words, in every look
+        // (gx-chat-core `tool_card.rs`, CDXC:SessionChat 2026-11-09).
+        <RunningText running boxStyle={subagent.length === 0 ? styles.fill : null} style={[nameStyle, { color: heading }]}>
+          {nameText}
+        </RunningText>
+      ) : preview.length > 0 && subagent.length === 0 ? (
         // One line with two runs (desktop `name_and_preview`): side by side, the mono preview sat
         // below the name's baseline; nested runs share one.
         <Text numberOfLines={1} style={[styles.nameLine, styles.fill]}>
@@ -543,15 +550,6 @@ const ToolRow = memo(function ToolRow({
             {highlightLabel(preview, find, `tool-preview:${messageId}:${index}`)}
           </Text>
         </Text>
-      ) : status === 'running' && working === true ? (
-        // A call still running sweeps the Tool call cards' shimmer across its words, in every look
-        // (gx-chat-core `tool_card.rs`, CDXC:SessionChat 2026-11-09).
-        <View style={[styles.shimmerBox, subagent.length === 0 && styles.fill]}>
-          <Text numberOfLines={1} style={[nameStyle, { color: heading }]}>
-            {nameText}
-          </Text>
-          <Shimmer color={theme.light ? '#000000' : '#ffffff'} />
-        </View>
       ) : (
         <Text numberOfLines={1} style={[nameStyle, subagent.length === 0 && styles.fill, { color: heading }]}>
           {nameText}
@@ -890,8 +888,6 @@ const styles = chatTextSheet({
   glyphSlot: { width: 16, marginLeft: 2, height: PROSE_LINE, alignItems: 'center', justifyContent: 'center' },
   tile: { width: TILE, height: TILE, borderRadius: 6, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   fill: { flex: 1 },
-  // The running call's words with the shimmer over them (`ToolCard.tsx`'s `Shimmer`).
-  shimmerBox: { flexShrink: 1, minWidth: 0, overflow: 'hidden' },
   name: { fontSize: 13.5, lineHeight: 20, fontWeight: '500', flexShrink: 0 },
   described: { fontSize: PROSE_SIZE, fontWeight: '400' },
   preview: { fontFamily: MONO_FONT, fontSize: 12.3, fontWeight: '400', flexShrink: 1, minWidth: 0 },

@@ -9,18 +9,10 @@
  * card out and moves it.
  */
 
-import { createContext, memo, useContext, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
-import Animated, {
-  cancelAnimation,
-  Easing,
-  LinearTransition,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from 'react-native-reanimated';
-import Svg, { Defs, RadialGradient, Rect, Stop, SvgXml } from 'react-native-svg';
+import { createContext, memo, useContext, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { LinearTransition } from 'react-native-reanimated';
+import { SvgXml } from 'react-native-svg';
 
 import { FadeInView } from '../../../components/common/FadeInView';
 import type { ProjectedMessage } from '../../rust/document';
@@ -45,13 +37,11 @@ import {
 import { ToolBody, ToolDescription } from './ToolBody';
 import { SearchResults } from './SearchResults';
 import { FoldChevron } from './foldChevron';
-import { useChatShown } from '../chatShown';
+import { RunningText } from './RunningText';
 import { chatTextSheet } from './chatText';
 
 /** How long a row takes to grow in and the header's words to settle (desktop `ENTER`). */
 const ENTER_MS = 320;
-/** One sweep of the running row's shimmer (desktop `SHIMMER`). */
-const SHIMMER_MS = 1400;
 /** How many lines of a tool's output Tool call lines show before "Show all N lines". */
 export const LINE_OUTPUT_LINES = 12;
 /** The header's round tiles, how far each overlaps the one before it, and the ring around each. */
@@ -211,14 +201,19 @@ export function ToolCard({ message }: { message: ProjectedMessage }) {
             </View>
             {/* The header's words settle into their next value while the card is live; the running
                 call's words take the row's shimmer. */}
-            <View style={styles.titleBox}>
-              <FadeInView key={animate ? title : 'title'} fade={animate} duration={ENTER_MS}>
-                <Text numberOfLines={1} style={[styles.title, { color: theme.muted }]}>
-                  {title}
-                </Text>
-              </FadeInView>
-              {liveLabel.length > 0 && animate ? <Shimmer color={theme.light ? '#000000' : '#ffffff'} /> : null}
-            </View>
+            {liveLabel.length > 0 && animate ? (
+              <RunningText running style={[styles.title, { color: theme.muted }]}>
+                {title}
+              </RunningText>
+            ) : (
+              <View style={styles.titleBox}>
+                <FadeInView key={animate ? title : 'title'} fade={animate} duration={ENTER_MS}>
+                  <Text numberOfLines={1} style={[styles.title, { color: theme.muted }]}>
+                    {title}
+                  </Text>
+                </FadeInView>
+              </View>
+            )}
             <View style={styles.spacer} />
             {failed.length > 0 ? <Text style={[styles.meta, { color: theme.error }]}>{failed}</Text> : null}
             {failed.length > 0 && time.length > 0 ? <Text style={[styles.meta, { color: theme.muted }]}>·</Text> : null}
@@ -240,17 +235,22 @@ export function ToolCard({ message }: { message: ProjectedMessage }) {
                 ? {}
                 : { badge: failed.length > 0 ? ('error' as const) : ('check' as const) })}
             />
-            <View style={styles.titleBox}>
-              <FadeInView key={animate ? title : 'title'} fade={animate} duration={ENTER_MS}>
-                <Text
-                  numberOfLines={1}
-                  style={[SINGLE_LINE_TITLE, styles.sharedTitle, { color: theme.foreground }]}
-                >
-                  {title}
-                </Text>
-              </FadeInView>
-              {liveLabel.length > 0 && animate ? <Shimmer color={theme.light ? '#000000' : '#ffffff'} /> : null}
-            </View>
+            {liveLabel.length > 0 && animate ? (
+              <RunningText running style={[SINGLE_LINE_TITLE, { color: theme.foreground }]}>
+                {title}
+              </RunningText>
+            ) : (
+              <View style={styles.titleBox}>
+                <FadeInView key={animate ? title : 'title'} fade={animate} duration={ENTER_MS}>
+                  <Text
+                    numberOfLines={1}
+                    style={[SINGLE_LINE_TITLE, styles.sharedTitle, { color: theme.foreground }]}
+                  >
+                    {title}
+                  </Text>
+                </FadeInView>
+              </View>
+            )}
             <View style={styles.spacer} />
             {failed.length > 0 ? <SingleLinePill label={failed} color={theme.error} /> : null}
             {time.length > 0 ? <Text style={[styles.meta, { color: theme.muted }]}>{time}</Text> : null}
@@ -310,48 +310,6 @@ function StackTile({
     >
       {children}
     </FadeInView>
-  );
-}
-
-/**
- * A band of light sweeping across the running row's text (desktop `shimmer_text`). React Native
- * cannot clip a gradient to glyphs without a masked view, so the band passes over the line, faint
- * enough that it reads as light on the muted text.
- */
-export function Shimmer({ color }: { color: string }) {
-  const [width, setWidth] = useState(0);
-  const progress = useSharedValue(0);
-  // Only while the chat is on screen (`chatShown.ts`): a chat kept out of sight runs no frames.
-  const shown = useChatShown();
-  useEffect(() => {
-    if (!shown) return undefined;
-    progress.value = 0;
-    progress.value = withRepeat(withTiming(1, { duration: SHIMMER_MS, easing: Easing.linear }), -1, false);
-    return () => cancelAnimation(progress);
-  }, [progress, shown]);
-  const band = Math.max(40, width * 0.35);
-  const style = useAnimatedStyle(() => ({ transform: [{ translateX: -band + progress.value * (width + band) }] }));
-  return (
-    <View
-      pointerEvents="none"
-      style={StyleSheet.absoluteFill}
-      onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
-    >
-      {width > 0 ? (
-        <Animated.View style={[styles.shimmerBand, { width: band }, style]}>
-          <Svg width={band} height="100%">
-            <Defs>
-              {/* Radial, so the band fades out at its top and bottom too and never shows as a box. */}
-              <RadialGradient id="toolCardShimmer" cx="0.5" cy="0.5" rx="0.5" ry="0.5">
-                <Stop offset="0" stopColor={color} stopOpacity={0.22} />
-                <Stop offset="1" stopColor={color} stopOpacity={0} />
-              </RadialGradient>
-            </Defs>
-            <Rect x="0" y="0" width={band} height="100%" fill="url(#toolCardShimmer)" />
-          </Svg>
-        </Animated.View>
-      ) : null}
-    </View>
   );
 }
 
@@ -436,13 +394,9 @@ const CardRow = memo(function CardRow({
       >
         <ToolIcon icon={entry} size={ROW_ICON} round={false} />
         <View style={styles.body}>
-          {/* The band is as wide as the words, so it sweeps the text and not the empty row. */}
-          <View style={styles.labelBox}>
-            <Text numberOfLines={1} style={[styles.label, { color: labelColor }]}>
-              {label}
-            </Text>
-            {running && animate ? <Shimmer color={theme.light ? '#000000' : '#ffffff'} /> : null}
-          </View>
+          <RunningText running={running && animate} style={[styles.label, { color: labelColor }]}>
+            {label}
+          </RunningText>
           {reason.length > 0 ? (
             <Text numberOfLines={1} style={[styles.reason, { color: theme.muted }]}>
               {reason}
@@ -630,12 +584,10 @@ const styles = chatTextSheet({
     minWidth: 0,
   },
   body: { flex: 1, minWidth: 0 },
-  labelBox: { alignSelf: 'flex-start', maxWidth: '100%', overflow: 'hidden' },
   label: { fontSize: 13.5, lineHeight: 19 },
   reason: { fontSize: 12, lineHeight: 16 },
   metaLine: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 0 },
   status: { width: 16, height: 16, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   spinner: { transform: [{ scale: 0.7 }] },
-  shimmerBand: { position: 'absolute', top: 0, bottom: 0, left: 0 },
   detail: { paddingLeft: 4, paddingBottom: 4 },
 });

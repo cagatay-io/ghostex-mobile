@@ -46,6 +46,7 @@ import type { RustChat } from '../../rust/useRustChat';
 import { EmptyTranscript, LoadingNotice } from '../cards';
 import { holdForAnswer, holdsTranscript, releaseAnswerHold, useAnswerHold } from './answerHold';
 import { useReaderPlace } from './readerPlace';
+import { createRowsOnScreen, RowOnScreenContext, type RowsOnScreen } from './rowsOnScreen';
 import { QuestionReplyHost } from './QuestionReply';
 import {
   ChatImagesProvider,
@@ -663,9 +664,17 @@ export function NativeTranscript({ chat, items, main = true, active = true, sess
   // take that share of the pane instead of the composer's 768pt column (./rowWidth.ts).
   const rowWidth = useTranscriptColumnPercent(main);
 
+  // What moves in a row stops once the row is scrolled away (`rowsOnScreen.ts`).
+  const [{ rowsOnScreen, rowOnScreen }] = useState(rowsOnScreenOf);
+  const { onViewableItemsChanged: notePlaceRows } = place;
+  const onViewableItemsChanged = useRef((info: { viewableItems: readonly { key: string }[] }) => {
+    notePlaceRows(info);
+    rowsOnScreen.set(info.viewableItems.map((token) => token.key));
+  }).current;
+
   const renderItem = useCallback(
     ({ item: row }: ListRenderItemInfo<Row>) => (
-      <>
+      <RowOnScreenContext.Provider value={rowOnScreen(transcriptItemKey(row.item))}>
       <TranscriptRowFrame
         item={row.item}
         index={row.index}
@@ -684,7 +693,7 @@ export function NativeTranscript({ chat, items, main = true, active = true, sess
         placeRef={place.rowRef(transcriptItemKey(row.item))}
       />
       {landed?.item === row.index ? <LandedMark key={landed.revision} /> : null}
-      </>
+      </RowOnScreenContext.Provider>
     ),
     [
       activeInRow,
@@ -699,6 +708,7 @@ export function NativeTranscript({ chat, items, main = true, active = true, sess
       newestRowRef,
       onNewestLayout,
       place.rowRef,
+      rowOnScreen,
       rowGap,
       rowWidth,
       searchItems,
@@ -795,7 +805,7 @@ export function NativeTranscript({ chat, items, main = true, active = true, sess
         onMomentumScrollEnd={place.onCoastEnd}
         onContentSizeChange={onContentSizeChange}
         onLayout={place.onSizeChange}
-        onViewableItemsChanged={place.onViewableItemsChanged}
+        onViewableItemsChanged={onViewableItemsChanged}
         viewabilityConfig={VIEWABILITY}
         keyboardDismissMode="interactive"
         // Android's scroll-into-view for a focused field is mirrored in an inverted list; the
@@ -1012,7 +1022,22 @@ function StatusTailFrame({
   );
 }
 
-/** Any row with a point on screen counts as on screen (`readerPlace.ts`). */
+/** The list's rows on screen, and one steady context value per row, so a row does not draw again for it. */
+function rowsOnScreenOf() {
+  const rowsOnScreen = createRowsOnScreen();
+  const values = new Map<string, { rows: RowsOnScreen; key: string }>();
+  const rowOnScreen = (key: string) => {
+    let value = values.get(key);
+    if (value === undefined) {
+      value = { rows: rowsOnScreen, key };
+      values.set(key, value);
+    }
+    return value;
+  };
+  return { rowsOnScreen, rowOnScreen };
+}
+
+/** Any row with a point on screen counts as on screen (`readerPlace.ts`, `rowsOnScreen.ts`). */
 const VIEWABILITY = { itemVisiblePercentThreshold: 1 };
 
 const styles = StyleSheet.create({
