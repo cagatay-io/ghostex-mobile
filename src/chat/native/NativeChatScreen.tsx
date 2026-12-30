@@ -151,6 +151,7 @@ import { SaveMarkdownDialog } from './transcript/SaveMarkdownDialog';
 import type { ToastKind } from '../../components/common/toastLook';
 import { extensionNotice } from './extensionNotice';
 import { ChatToast, toastKindOfLevel, type Toast } from './ChatToast';
+import { SavedCopyLine } from './composer/SavedCopyLine';
 import { ChatExtensionSlots } from './extensions/ChatExtensionSlots';
 import { useChatExtensionUndo } from './extensions/useChatExtensionUndo';
 import { TabSwipeView, type TabSwipe } from './TabSwipe';
@@ -1056,6 +1057,10 @@ export default function NativeChatScreen({
                     <NativeTranscript chat={chat} active={visible} sessionKey={attachSessionKey(machine.id, sessionId)} />
                     {/* Scroll-to-bottom, floating over the transcript's bottom edge. */}
                     {document === null ? null : <LoneScrollBottom />}
+                    {/* "Loading", in the middle at the same height; an interrupt toast takes its place. */}
+                    {composerShown && !composerExpanded && document?.savedCopy && !document.interruptToast ? (
+                      <SavedCopyLine notice={document.savedCopy} dispatch={chat.dispatch} />
+                    ) : null}
                   </TabSwipeView>
                   {/* The chat's toast, just above its controls (ChatToast.tsx). */}
                   <ChatToast toast={toast} active={visible && !parked && screenFocused} />
