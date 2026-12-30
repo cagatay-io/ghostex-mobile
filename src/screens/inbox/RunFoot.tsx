@@ -14,6 +14,7 @@ import { answerLines, answersPerLine, ReadOn, shortAnswersPerLine, useLowWindow 
 import { MenuSheet } from '../../chat/native/composer/MenuSheet';
 import { UndoNotice } from '../../components/common/UndoNotice';
 import { InboxCopy } from '../../copy';
+import { coreText } from '../../i18n/coreText';
 import { suggestionDismiss, type InboxAnswer, type InboxItem } from '../../inbox/list';
 import type { InboxMark, InboxRun, InboxRunStep } from '../../inbox/run';
 import { changeInboxRun, restoreInInboxRun, undoInInboxRun, whyNotRestored } from '../../inbox/runStore';
@@ -187,7 +188,7 @@ export default function RunFoot({
     press: () => void,
     ticked?: boolean,
     best?: boolean,
-    // Queue it is always an icon (desktop native_inbox/run/item.rs `run_queue_line`).
+    // Queue it has its icon beside its words, in the middle (desktop native_inbox/run/item.rs `run_queue_line`).
     queues?: boolean,
   ) => (
     <Pressable
@@ -207,7 +208,10 @@ export default function RunFoot({
         <Glyph name={ticked ? 'circle-check-filled' : 'circle'} size={19} color={ticked ? foreground : muted} />
       )}
       {queues === true ? (
-        <Glyph name="playlist-add" size={20} color={foreground} />
+        <>
+          <Glyph name="playlist-add" size={20} color={foreground} />
+          <Text style={[styles.answerLabel, styles.queueLabel, { color: foreground }]}>{label}</Text>
+        </>
       ) : (
         <View style={[styles.answerWords, best === true && styles.starred]}>
           <Text style={[styles.answerLabel, { color: foreground }]}>{label}</Text>
@@ -222,7 +226,7 @@ export default function RunFoot({
     : choices.map((answer, place) =>
         answerRow(
           String(place),
-          masked(answer.label),
+          answer.queues === true ? coreText(answer.label) : masked(answer.label),
           masked(answer.description ?? ''),
           () => pick(answer, place),
           several ? ticks.has(place) : undefined,
@@ -420,6 +424,7 @@ const styles = StyleSheet.create({
     borderRadius: GhostexRadii.card,
   },
   queueAnswer: { justifyContent: 'center' },
+  queueLabel: { flexShrink: 1 },
   answerWords: { flex: 1, minWidth: 0 },
   starred: { paddingRight: RECOMMENDED_STAR_ROOM },
   answerLabel: { fontSize: 15, lineHeight: 20, fontWeight: '500' },

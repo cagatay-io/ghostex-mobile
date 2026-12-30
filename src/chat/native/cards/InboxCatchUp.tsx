@@ -38,6 +38,7 @@ import { Animated, PanResponder, Platform, Pressable, Text, useWindowDimensions,
 import type { ChatDocument } from '../../rust/document';
 import type { RustChat } from '../../rust/useRustChat';
 import { InboxCopy } from '../../../copy';
+import { coreText } from '../../../i18n/coreText';
 import { ClearButton } from './InboxPings';
 import { runSnoozeChoice } from '../../../components/common/dialog/pickSnoozeEnd';
 import { Sheet } from '../composer/Sheet';
@@ -429,7 +430,7 @@ function Answers({ of: ask, dispatch }: { of: JsonRecord | null; dispatch: Dispa
     const recommended = isTrue(answer, 'recommended');
     const busy = isTrue(answer, 'busy');
     const command = obj(answer.command);
-    // Always an icon, and many can be tapped in a row (desktop inbox_catch_up/answers.rs).
+    // Its icon beside its words, and many can be tapped in a row (desktop inbox_catch_up/answers.rs).
     const queues = isTrue(answer, 'queues');
     const press = queues ? guard.tapThrough : guard.press;
     return (
@@ -448,7 +449,10 @@ function Answers({ of: ask, dispatch }: { of: JsonRecord | null; dispatch: Dispa
         ]}
       >
         {queues ? (
-          <Glyph name="playlist-add" size={20} color={P.foreground} />
+          <>
+            <Glyph name="playlist-add" size={20} color={P.foreground} />
+            <Text style={[styles.answerLabel, styles.queueLabel]}>{coreText(label)}</Text>
+          </>
         ) : (
           <View style={[styles.answerWords, recommended && styles.starred]}>
             <Text style={styles.answerLabel}>{label}</Text>
@@ -1002,6 +1006,7 @@ const useStyles = themedStyles((P) => ({
     borderRadius: 10,
   },
   queueAnswer: { justifyContent: 'center' },
+  queueLabel: { flexShrink: 1 },
   answerWords: { flex: 1, minWidth: 0 },
   starred: { paddingRight: RECOMMENDED_STAR_ROOM },
   answerLabel: { fontSize: PROSE_SIZE, fontWeight: '500', color: P.foreground },
