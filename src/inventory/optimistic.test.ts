@@ -1,7 +1,7 @@
 /** Run with `bun test src/inventory/optimistic.test.ts`: what a tap shows, and what a refusal brings back. */
 
 import { homeChatsOf } from '../contract/homeChats';
-import type { GhostexMobileSummary } from '../contract/mobileSummary';
+import { parseSession, type GhostexMobileSummary } from '../contract/mobileSummary';
 import {
   applyOptimisticMutations,
   orderSessionIdsChildrenFirst,
@@ -235,4 +235,51 @@ test('closing a coordinator leaves the workers it only stands in for, and they c
 
   expect(shownAfterClosing('coord')).toEqual(['left', 'subworker']);
   expect(shownAfterClosing('left')).toEqual(['coord', 'own']);
+});
+
+/** Rows as gxserver sends them, through the real parser: it moves a coordinated subworker's opener to other fields. */
+function parsedTree(): GhostexMobileSummary {
+  const row = (sessionId: string, extra: object = {}) =>
+    parseSession({ sessionId, projectId: 'P1', status: 'running', isSleeping: false, isLive: true, ...extra });
+  const under = { coordinatorProjectId: 'P1', coordinatorSessionId: 'coord' };
+  const openedBy = (opener: string) => ({
+    isSubworker: true,
+    startedByCoordinator: true,
+    leadProjectId: 'P1',
+    leadSessionId: opener,
+    coordinatorThreadState: 'finished',
+  });
+  return {
+    projects: [{ projectId: 'P1', name: 'Site' }],
+    sessions: [
+      row('coord', { coordinatorRole: 'coordinator' }),
+      row('own', under),
+      row('own-sub', openedBy('own')),
+      row('own-sub-sub', openedBy('own-sub')),
+      row('left', { ...under, coordinatorStandsIn: true }),
+      row('left-sub', openedBy('left')),
+      row('left-busy-sub', { ...openedBy('left'), coordinatorThreadState: 'working', activity: 'working' }),
+    ],
+  } as unknown as GhostexMobileSummary;
+}
+
+const closeInTree = (sessionId: string) =>
+  applyOptimisticMutations(parsedTree(), [pending({ kind: 'sessionClose', sessionId, projectId: 'P1' }, 'inFlight')])
+    .sessions;
+
+test('parsed rows: a closing coordinator takes the subworkers of its own workers along, at any depth', () => {
+  expect(closeInTree('coord').map((session) => session.sessionId)).toEqual(['left', 'left-sub', 'left-busy-sub']);
+});
+
+test('parsed rows: a closing worker hands its subworkers to its open coordinator', () => {
+  const after = closeInTree('own');
+  const moved = after.find((session) => session.sessionId === 'own-sub');
+  expect([moved?.coordinatorProjectId, moved?.coordinatorSessionId, moved?.leadSessionId]).toEqual(['P1', 'coord', '']);
+  expect(after.find((session) => session.sessionId === 'own-sub-sub')?.coordinatorSessionId).toBe('own-sub');
+});
+
+test('parsed rows: a closing worker under a stand-in takes only its finished subworkers along', () => {
+  const after = closeInTree('left');
+  expect(after.map((session) => session.sessionId)).toEqual(['coord', 'own', 'own-sub', 'own-sub-sub', 'left-busy-sub']);
+  expect(after[4].coordinatorSessionId).toBe('left');
 });

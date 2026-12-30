@@ -113,6 +113,31 @@ function isRunningForCloudSleep(session: GhostexSession): boolean {
 }
 
 /**
+ * Whether `opener` opened this subworker. The parser gives one under a coordinator's worker its opener in the
+ * coordinator fields and leaves the lead fields empty (`parseSession`); every other one has it in the lead fields.
+ */
+function isSubworkerOf(session: GhostexSession, opener: GhostexSession): boolean {
+  if (session.isSubworker !== true) return false;
+  return hasCoordinatorFields(session)
+    ? session.coordinatorProjectId === opener.projectId && session.coordinatorSessionId === opener.sessionId
+    : session.leadProjectId === opener.projectId && session.leadSessionId === opener.sessionId;
+}
+
+function hasCoordinatorFields(session: GhostexSession): boolean {
+  return (session.coordinatorSessionId ?? '').length > 0;
+}
+
+/** gxserver closes a coordinator's own threads with it, and leaves the ones it only stands in for open. */
+function isOwnThreadOf(session: GhostexSession, coordinator: GhostexSession): boolean {
+  return (
+    coordinator.isCoordinator &&
+    session.coordinatorStandsIn !== true &&
+    session.coordinatorProjectId === coordinator.projectId &&
+    session.coordinatorSessionId === coordinator.sessionId
+  );
+}
+
+/**
  * Optimistically removes a closing session together with every descendant that closes atomically
  * with it on gxserver (coordinator threads transitively across sub-coordinators, subworkers inside
  * a closing coordinator tree, and quiet finished subworkers of a standalone worker), and reparents
@@ -139,32 +164,14 @@ function applySessionClose(summary: GhostexMobileSummary, sessionId: string, pro
 
   if (target.isCoordinator) {
     const closingTree: GhostexSession[] = [target];
-    const treeKeys = new Set<string>([targetKey]);
     for (let index = 0; index < closingTree.length; index++) {
       const parent = closingTree[index]!;
-      if (!parent.isCoordinator) continue;
       for (const candidate of summary.sessions) {
-        if (
-          candidate.coordinatorStandsIn === true || // gxserver leaves another coordinator's worker open
-          candidate.coordinatorProjectId !== parent.projectId ||
-          candidate.coordinatorSessionId !== parent.sessionId
-        ) {
-          continue;
-        }
+        if (!isOwnThreadOf(candidate, parent) && !isSubworkerOf(candidate, parent)) continue;
         const key = sessionKey(candidate);
         if (removed.has(key) || !canCascadeHide(candidate)) continue;
         removed.add(key);
-        treeKeys.add(key);
         closingTree.push(candidate);
-      }
-    }
-    for (const candidate of summary.sessions) {
-      if (candidate.isSubworker !== true) continue;
-      const openerKey = `${candidate.leadProjectId ?? ''}\u001f${candidate.leadSessionId ?? ''}`;
-      if (!treeKeys.has(openerKey)) continue;
-      const key = sessionKey(candidate);
-      if (!removed.has(key) && canCascadeHide(candidate)) {
-        removed.add(key);
       }
     }
     return {
@@ -194,25 +201,18 @@ function applySessionClose(summary: GhostexMobileSummary, sessionId: string, pro
       ...summary,
       sessions: summary.sessions
         .filter((session) => sessionKey(session) !== targetKey)
-        .map((session) =>
-          session.isSubworker === true &&
-          session.leadProjectId === target.projectId &&
-          session.leadSessionId === target.sessionId
-            ? { ...session, leadProjectId: coordProjectId, leadSessionId: coordSessionId }
-            : session,
-        ),
+        .map((session) => {
+          if (!isSubworkerOf(session, target)) return session;
+          return hasCoordinatorFields(session)
+            ? { ...session, coordinatorProjectId: coordProjectId, coordinatorSessionId: coordSessionId }
+            : { ...session, leadProjectId: coordProjectId, leadSessionId: coordSessionId };
+        }),
     };
   }
 
   // Standalone worker closing on its own: hide finished, quiet, unkept subworkers immediately.
   for (const candidate of summary.sessions) {
-    if (
-      candidate.isSubworker !== true ||
-      candidate.leadProjectId !== target.projectId ||
-      candidate.leadSessionId !== target.sessionId
-    ) {
-      continue;
-    }
+    if (!isSubworkerOf(candidate, target)) continue;
     const key = sessionKey(candidate);
     if (removed.has(key) || !canCascadeHide(candidate)) continue;
     const quietFinished =
