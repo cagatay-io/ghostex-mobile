@@ -143,9 +143,9 @@ export function useGbotsMain(
     async (params: Record<string, unknown>): Promise<void> => {
       const target = machineRef.current;
       if (target === null) return;
-      const send = async (): Promise<void> => {
+      const send = async (more: Record<string, unknown> = {}): Promise<void> => {
         try {
-          const answer = await gbotsOp(target, params);
+          const answer = await gbotsOp(target, { ...params, ...more });
           setStatus(parseGbotsMainStatus(answer));
         } catch (error) {
           onErrorRef.current('GBots not moved', error instanceof Error ? error.message : String(error));
@@ -156,7 +156,7 @@ export function useGbotsMain(
       // The same pick as in Settings › Sync: the other computers' settings follow, so what changes is shown first.
       const serverId = str(params.serverId);
       const picked = statusRef.current?.computers.find((computer) => computer.serverId === serverId);
-      return askMainComputer({ serverId, name: picked?.name ?? serverId }, () => void send(), target);
+      return askMainComputer({ serverId, name: picked?.name ?? serverId }, () => void send({ seen: true }), target);
     },
     [read],
   );
