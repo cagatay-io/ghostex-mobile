@@ -32,10 +32,11 @@ import {
   whatToAsk,
 } from '../../../copy/outsideApps';
 import type { MachineRecord } from '../../../machines/store';
-import { callOutsideApps, changeOutsideApps, type Refusal } from '../../../settings/outsideApps';
+import { callOutsideApps, changeOutsideApps, useOtherComputers, type Refusal } from '../../../settings/outsideApps';
 import {
   CODE_LENGTH,
   codeOf,
+  elsewhereParams,
   newApp,
   parseAskingApp,
   type AskingApp,
@@ -96,6 +97,7 @@ export function ConnectAppView({
   const [code, setCode] = useState('');
   const [asked, setAsked] = useState<AskingApp | null>(null);
   const [grant, setGrant] = useState<Grant>(LEAST);
+  const computers = useOtherComputers(machine);
   const [connected, setConnected] = useState<OutsideApp | null>(null);
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -142,6 +144,7 @@ export function ConnectAppView({
     kind: picked,
     level: what.level,
     projects: grantedProjects(what),
+    computers: elsewhereParams(what.elsewhere),
   });
 
   /** Opens the way (`params`: which one) and the ten minutes for one sign-in; the ones before end. */
@@ -467,7 +470,13 @@ export function ConnectAppView({
                 detail={unusualHost(name, asked.returnHost)}
               />
             ) : null}
-            <GrantFields grant={grant} offered={state.projects ?? []} locked={busy} onChange={setGrant} />
+            <GrantFields
+              grant={grant}
+              offered={state.projects ?? []}
+              computers={computers}
+              locked={busy}
+              onChange={setGrant}
+            />
             <Caption>{OutsideAppsCopy.never}</Caption>
           </>
         );

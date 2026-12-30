@@ -1,6 +1,13 @@
 /** Run with `bun test src/settings/outsideAppsState.test.ts`: a computer's connected apps as the phone reads them. */
 
-import { codeOf, newApp, parseAskingApp, parseOutsideApps } from './outsideAppsState';
+import {
+  codeOf,
+  elsewhereParams,
+  newApp,
+  parseAskingApp,
+  parseOtherComputers,
+  parseOutsideApps,
+} from './outsideAppsState';
 
 // The globals `bun test` gives a test file, typed here for `bunx tsc --noEmit` (the repo has no test types).
 type Matchers = { toBe(expected: unknown): void; toEqual(expected: unknown): void };
@@ -50,6 +57,23 @@ describe('the apps a computer lets in', () => {
     expect(codeOf('rtm-kxw')).toBe('RTMKXW');
     expect(codeOf(' r t m k x w 7')).toBe('RTMKXW');
     expect(codeOf('ä!')).toBe('');
+  });
+
+  test('what is picked on other computers goes back as it came', () => {
+    const computers = [
+      { id: 'S2', name: 'Mini', projects: ['api'] },
+      { id: 'S3', name: 'Studio', projects: 'all' },
+    ];
+    const app = parseOutsideApps({ apps: [{ ...claude, computers }] })?.apps[0];
+    expect(app?.computers.map((there) => there.name)).toEqual(['Mini', 'Studio']);
+    expect(elsewhereParams(app?.elsewhere ?? {})).toEqual([
+      { id: 'S2', projects: ['api'] },
+      { id: 'S3', projects: 'all' },
+    ]);
+    expect(elsewhereParams({ S2: [] })).toEqual([]);
+    // One that knows no other computers says nothing about them.
+    expect(parseOutsideApps({ apps: [claude] })?.apps[0].elsewhere).toEqual({});
+    expect(parseOtherComputers({ error: 'badRequest' })).toEqual([]);
   });
 
   test('the same app connected again counts as the new one', () => {

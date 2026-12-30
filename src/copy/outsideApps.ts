@@ -63,6 +63,12 @@ export const OutsideAppsCopy = localized({
   copy: 'Copy',
   copied: 'Copied',
   unusual: "This isn't the app's usual address",
+  notices:
+    "The app can be told when a chat is done or waits for you, also at a web address it names. The chat's title goes there.",
+  allThere: 'All projects, also later ones',
+  hadThere: 'What you picked there before',
+  notConnected: "It isn't connected right now.",
+  visitors: 'Apps of your other computers',
   never: 'It can never say yes for you: merging, permissions, passwords and settings stay with you.',
   deny: "Don't allow",
   approve: 'Approve',
@@ -115,6 +121,9 @@ export const theseCanAgain = (names: string): string =>
   fill("Apps couldn't reach Ghostex until now. With this window open, these can again: {names}.", { names });
 export const projectCount = (count: number): string =>
   count === 1 ? t('1 project') : fill('{n} projects', { n: count });
+export const onComputer = (name: string): string => fill('On {name}', { name });
+export const alsoOn = (name: string): string => fill('also on {name}', { name });
+export const overComputer = (name: string): string => fill('Over {name}', { name });
 export const signedOut = (): string => t('Signed out, connect it again');
 
 export function usedAgo(now: number, at: number): string {
@@ -140,6 +149,10 @@ const SENT = [
   'Pick a project first.',
   'This computer asks for Touch ID, Face ID or the password before a yes.',
   "This app isn't connected any more.",
+  "{name} can't be reached right now.",
+  'Update Ghostex on {name} to use it here.',
+  'Agent access is off between this computer and {name}.',
+  "That computer isn't connected any more.",
   "{count} apps are connected, and that is the most. Remove one you don't use, then go on here.",
   'Apps come in by your own address. Change that one instead.',
   'Something went wrong. Try again.',

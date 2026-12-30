@@ -15,10 +15,12 @@ import { MASK_HOST } from '../../broadcast/mask';
 import { useConfirmInPlace } from '../../components/common/confirmInPlace';
 import { DialogButton, DialogButtons } from '../../components/common/dialog/DialogParts';
 import {
+  alsoOn,
   confirmReason,
   fromComputer,
   mayInRow,
   OutsideAppsCopy,
+  overComputer,
   projectCount,
   signedOut,
   usedAgo,
@@ -27,10 +29,18 @@ import {
   changeOutsideApps,
   noteOutsideAppsReading,
   readOutsideApps,
+  useOtherComputers,
   useOutsideAppsComputer,
   type OutsideAppsReading,
 } from '../../settings/outsideApps';
-import type { OutsideApp, OutsideAppsState } from '../../settings/outsideAppsState';
+import type { MachineConnectionTarget } from '../../machines/credentials';
+import {
+  elsewhereParams,
+  type OtherComputer,
+  type OutsideApp,
+  type OutsideAppsState,
+  type Visitor,
+} from '../../settings/outsideAppsState';
 import { useBroadcastMode } from '../../settingsSync/broadcastMode';
 import { ConnectAppView } from './outsideApps/ConnectAppView';
 import { AppLogo, BackRow, grantedProjects, GrantFields, mayBeGranted, type Grant } from './outsideApps/parts';
@@ -54,8 +64,16 @@ function appLine(app: OutsideApp, now: number): string {
   const parts = [mayInRow(app.level)];
   parts.push(app.projects === 'all' ? OutsideAppsCopy.projectsAll : projectCount(app.projects.length));
   // In front: a line that is too long loses its end.
+  parts.push(...app.computers.map((there) => alsoOn(there.name)));
   if (!app.signedIn) parts.unshift(signedOut());
   else if (app.lastUsedAtMs !== null) parts.push(usedAgo(now, app.lastUsedAtMs));
+  return parts.join(' · ');
+}
+
+/** Over which computer it comes, what it may do, and when it was last here. */
+function visitorLine(visitor: Visitor, now: number): string {
+  const parts = [overComputer(visitor.computer), mayInRow(visitor.level)];
+  if (visitor.lastUsedAtMs !== null) parts.push(usedAgo(now, visitor.lastUsedAtMs));
   return parts.join(' · ');
 }
 
@@ -175,7 +193,16 @@ export default function OutsideAppsPage() {
           onClose={home}
         />
       ) : app !== null && state !== null ? (
-        <AppView key={app.id} app={app} state={state} busy={busy} failed={failed} onChange={change} onBack={home} />
+        <AppView
+          key={app.id}
+          machine={machine}
+          app={app}
+          state={state}
+          busy={busy}
+          failed={failed}
+          onChange={change}
+          onBack={home}
+        />
       ) : (
         <Home
           state={state}
@@ -308,12 +335,33 @@ function Home({
           />
         </SettingsGroup>
       </SettingsSection>
+      {state === null || state.visitors.length === 0 ? null : (
+        <SettingsSection name="settings:outsideApps:visitors">
+          <SectionHeader title={OutsideAppsCopy.visitors} />
+          <SettingsGroup>
+            {state.visitors.map((visitor) => (
+              <ToggleRow
+                key={`${visitor.computerId}/${visitor.appId}`}
+                label={visitor.name}
+                help={visitorLine(visitor, now)}
+                value={!visitor.stopped}
+                onValueChange={(on) => {
+                  if (busy) return;
+                  const { computerId, appId } = visitor;
+                  void onChange({ op: on ? 'letVisitor' : 'stopVisitor', computerId, appId });
+                }}
+              />
+            ))}
+          </SettingsGroup>
+        </SettingsSection>
+      )}
     </>
   );
 }
 
 /** One app: whether it may come in, what it may do and where, and Remove. */
 function AppView({
+  machine,
   app,
   state,
   busy,
@@ -321,6 +369,7 @@ function AppView({
   onChange,
   onBack,
 }: {
+  machine: MachineConnectionTarget;
   app: OutsideApp;
   state: OutsideAppsState;
   busy: boolean;
@@ -333,7 +382,13 @@ function AppView({
     level: app.level,
     all: app.projects === 'all',
     projects: app.projects === 'all' ? [] : app.projects,
+    elsewhere: app.elsewhere,
   };
+  const connected = useOtherComputers(machine);
+  // One that isn't connected now keeps what was picked on it, and can only be taken away.
+  const away: OtherComputer[] = app.computers
+    .filter((had) => !connected.some((entry) => entry.id === had.id))
+    .map((had) => ({ ...had, projects: [], why: OutsideAppsCopy.notConnected }));
   // What is being changed; null while it is what the app has.
   const [draft, setDraft] = useState<Grant | null>(null);
   const grant = draft ?? has;
@@ -353,7 +408,13 @@ function AppView({
           />
         </SettingsGroup>
       </SettingsSection>
-      <GrantFields grant={grant} offered={state.projects ?? []} locked={busy} onChange={setDraft} />
+      <GrantFields
+        grant={grant}
+        offered={state.projects ?? []}
+        computers={[...connected, ...away]}
+        locked={busy}
+        onChange={setDraft}
+      />
       {failed}
       <View style={{ gap: 8 }}>
         <DialogButtons>
@@ -364,8 +425,13 @@ function AppView({
               busy={busy}
               disabled={!mayBeGranted(draft)}
               onPress={() => {
-                const projects = grantedProjects(draft);
-                void onChange({ op: 'setApp', appId: app.id, level: draft.level, projects }).then((saved) => {
+                void onChange({
+                  op: 'setApp',
+                  appId: app.id,
+                  level: draft.level,
+                  projects: grantedProjects(draft),
+                  computers: elsewhereParams(draft.elsewhere),
+                }).then((saved) => {
                   if (saved) setDraft(null);
                 });
               }}

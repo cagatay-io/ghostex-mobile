@@ -11,6 +11,24 @@ export const APP_LEVELS: readonly AppLevel[] = ['look', 'send', 'start'];
 /** Every project, or the ids of the picked ones. */
 export type AppProjects = 'all' | readonly string[];
 
+/** What is picked on the user's other computers, by computer. */
+export type Elsewhere = Readonly<Record<string, AppProjects>>;
+
+/** Another computer an app can be given: its projects, or why there are none now. */
+export type OtherComputer = { id: string; name: string; projects: PickableProject[]; why: string | null };
+
+/** An app that comes over another computer of the user, seen on this one. */
+export type Visitor = {
+  computerId: string;
+  computer: string;
+  appId: string;
+  name: string;
+  kind: string | null;
+  level: AppLevel;
+  stopped: boolean;
+  lastUsedAtMs: number | null;
+};
+
 export type OutsideApp = {
   id: string;
   name: string;
@@ -18,6 +36,9 @@ export type OutsideApp = {
   kind: string | null;
   level: AppLevel;
   projects: AppProjects;
+  elsewhere: Elsewhere;
+  /** The names of the computers in `elsewhere`. */
+  computers: { id: string; name: string }[];
   enabled: boolean;
   signedIn: boolean;
   connectedAtMs: number;
@@ -54,6 +75,7 @@ export type OutsideAppsState = {
   apps: OutsideApp[];
   /** Connected by a newer Ghostex: they can only be removed here. */
   fromNewer: { id: string; name: string }[];
+  visitors: Visitor[];
   kinds: AppKind[];
   /** Null in the answers that don't carry them. */
   projects: PickableProject[] | null;
@@ -104,6 +126,27 @@ function named(value: unknown): { id: string; name: string }[] {
     .filter((entry) => entry.id.length > 0);
 }
 
+const projectsOf = (value: unknown): AppProjects => (value === 'all' ? 'all' : strings(value));
+
+/** The answer to `computers`. */
+export function parseOtherComputers(value: unknown): OtherComputer[] {
+  return list(record(value)?.computers)
+    .map((entry) => ({
+      id: text(entry.id),
+      name: text(entry.name) || text(entry.id),
+      projects: named(entry.projects),
+      why: textOrNull(entry.why),
+    }))
+    .filter((entry) => entry.id.length > 0);
+}
+
+/** `elsewhere` as the computer takes it: one without a project is left out. */
+export function elsewhereParams(elsewhere: Elsewhere): { id: string; projects: AppProjects }[] {
+  return Object.entries(elsewhere)
+    .filter(([, projects]) => projects.length > 0)
+    .map(([id, projects]) => ({ id, projects }));
+}
+
 function parseHandoff(value: unknown): AppHandoff | null {
   const handoff = record(value);
   if (handoff === null) return null;
@@ -133,7 +176,9 @@ export function parseOutsideApps(value: unknown): OutsideAppsState | null {
         name: text(app.name),
         kind: textOrNull(app.kind),
         level: APP_LEVELS.find((level) => level === app.level) ?? 'look',
-        projects: app.projects === 'all' ? ('all' as const) : strings(app.projects),
+        projects: projectsOf(app.projects),
+        elsewhere: Object.fromEntries(list(app.computers).map((there) => [text(there.id), projectsOf(there.projects)])),
+        computers: named(app.computers),
         enabled: app.enabled === true,
         signedIn: app.signedIn === true,
         connectedAtMs: number(app.connectedAtMs),
@@ -141,6 +186,18 @@ export function parseOutsideApps(value: unknown): OutsideAppsState | null {
       }))
       .filter((app) => app.id.length > 0),
     fromNewer: named(state.fromNewer),
+    visitors: list(state.visitors)
+      .map((visitor) => ({
+        computerId: text(visitor.computerId),
+        computer: text(visitor.computer),
+        appId: text(visitor.appId),
+        name: text(visitor.name),
+        kind: textOrNull(visitor.kind),
+        level: APP_LEVELS.find((level) => level === visitor.level) ?? 'look',
+        stopped: visitor.stopped === true,
+        lastUsedAtMs: number(visitor.lastUsedAtMs) > 0 ? number(visitor.lastUsedAtMs) : null,
+      }))
+      .filter((visitor) => visitor.computerId.length > 0 && visitor.appId.length > 0),
     kinds: list(state.kinds)
       .map((kind) => ({
         id: text(kind.id),

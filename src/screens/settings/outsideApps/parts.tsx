@@ -4,8 +4,14 @@ import { Image, Pressable, Text, View, type ImageSourcePropType } from 'react-na
 
 import { useWasmMaskedTexts } from '../../../broadcast/wasmMask';
 import { Glyph } from '../../../chat/native/cards/icons';
-import { OutsideAppsCopy, whatItMay } from '../../../copy/outsideApps';
-import type { AppLevel, AppProjects, PickableProject } from '../../../settings/outsideAppsState';
+import { fromComputer, onComputer, OutsideAppsCopy, whatItMay } from '../../../copy/outsideApps';
+import type {
+  AppLevel,
+  AppProjects,
+  Elsewhere,
+  OtherComputer,
+  PickableProject,
+} from '../../../settings/outsideAppsState';
 import { useAppearance } from '../../../theme/useAppearance';
 import { SettingsSection } from '../SectionBoundary';
 import {
@@ -55,27 +61,30 @@ export function BackRow({ label, onPress }: { label: string; onPress: () => void
 }
 
 /** What an app may do and where, as the user picks it before a yes. */
-export type Grant = { level: AppLevel; all: boolean; projects: readonly string[] };
+export type Grant = { level: AppLevel; all: boolean; projects: readonly string[]; elsewhere: Elsewhere };
 
 /** The least: Look, and no project ticked. */
-export const LEAST: Grant = { level: 'look', all: false, projects: [] };
+export const LEAST: Grant = { level: 'look', all: false, projects: [], elsewhere: {} };
 
 export function grantedProjects(grant: Grant): AppProjects {
   return grant.all ? 'all' : grant.projects;
 }
 
 export function mayBeGranted(grant: Grant): boolean {
-  return grant.all || grant.projects.length > 0;
+  return grant.all || grant.projects.length > 0 || Object.values(grant.elsewhere).some((there) => there.length > 0);
 }
 
 export function GrantFields({
   grant,
   offered,
+  computers,
   locked,
   onChange,
 }: {
   grant: Grant;
   offered: readonly PickableProject[];
+  /** The user's other computers. */
+  computers: readonly OtherComputer[];
   locked: boolean;
   onChange: (grant: Grant) => void;
 }) {
@@ -129,6 +138,63 @@ export function GrantFields({
           </SettingsGroup>
         )}
       </SettingsSection>
+      {computers.map((computer) => (
+        <ComputerFields
+          key={computer.id}
+          computer={computer}
+          picked={grant.elsewhere[computer.id] ?? []}
+          onPick={(projects) => change({ elsewhere: { ...grant.elsewhere, [computer.id]: projects } })}
+        />
+      ))}
+      <Caption>{OutsideAppsCopy.notices}</Caption>
     </View>
+  );
+}
+
+/** Another computer: the app reaches it through this one, only where something is switched on. */
+function ComputerFields({
+  computer,
+  picked,
+  onPick,
+}: {
+  computer: OtherComputer;
+  picked: AppProjects;
+  onPick: (projects: AppProjects) => void;
+}) {
+  const masked = useWasmMaskedTexts([computer.name, ...computer.projects.map((project) => project.name)]);
+  return (
+    <SettingsSection name="settings:outsideApps:elsewhere">
+      <SectionHeader title={onComputer(masked(computer.name))} />
+      {computer.why !== null ? (
+        <>
+          {picked.length > 0 ? (
+            <SettingsGroup>
+              <ToggleRow label={OutsideAppsCopy.hadThere} value onValueChange={() => onPick([])} />
+            </SettingsGroup>
+          ) : null}
+          <Caption>{fromComputer(computer.why)}</Caption>
+        </>
+      ) : (
+        <SettingsGroup>
+          <ToggleRow
+            label={OutsideAppsCopy.allThere}
+            value={picked === 'all'}
+            onValueChange={(all) => onPick(all ? 'all' : [])}
+          />
+          {picked === 'all'
+            ? null
+            : computer.projects.map((project) => (
+                <ToggleRow
+                  key={project.id}
+                  label={masked(project.name)}
+                  value={picked.includes(project.id)}
+                  onValueChange={(on) =>
+                    onPick(on ? [...picked, project.id] : picked.filter((id) => id !== project.id))
+                  }
+                />
+              ))}
+        </SettingsGroup>
+      )}
+    </SettingsSection>
   );
 }

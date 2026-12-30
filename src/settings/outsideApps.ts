@@ -11,7 +11,7 @@
  * SEE-ALSO: server/src/outside_apps/http.rs in the Ghostex repo (what every call does and who may make it).
  */
 
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { create } from 'zustand';
 
 import { chatMachineLink } from '../chat/rust/machine-link';
@@ -19,7 +19,7 @@ import { isDemoMachine } from '../demo/identity';
 import type { MachineConnectionTarget } from '../machines/credentials';
 import { isMachineEnabled, useMachinesStore, type MachineRecord } from '../machines/store';
 import { checkOwner } from '../security/ownerCheck';
-import { parseOutsideApps, type OutsideAppsState } from './outsideAppsState';
+import { parseOtherComputers, parseOutsideApps, type OtherComputer, type OutsideAppsState } from './outsideAppsState';
 import { settingsComputerAmong, useSettingsComputerPick } from './settingsComputer';
 
 /** Opening the tunnel takes a while. */
@@ -90,6 +90,24 @@ export async function readOutsideApps(machine: MachineConnectionTarget): Promise
   if (answer.ok) return { kind: 'values', state: answer.value };
   const { code, message } = answer.refusal;
   return code === 'notFound' || code === 'forbidden' ? { kind: 'hidden' } : { kind: 'failed', message };
+}
+
+/**
+ * The user's other computers with their projects, asked once: every one of them has to answer first. None while they
+ * are asked, and on a computer whose Ghostex doesn't know the question.
+ */
+export function useOtherComputers(machine: MachineConnectionTarget): readonly OtherComputer[] {
+  const [computers, setComputers] = useState<readonly OtherComputer[]>([]);
+  useEffect(() => {
+    let gone = false;
+    void callOutsideApps(machine, { op: 'computers' }).then((answer) => {
+      if (answer.ok && !gone) setComputers(parseOtherComputers(answer.value));
+    });
+    return () => {
+      gone = true;
+    };
+  }, [machine]);
+  return computers;
 }
 
 type ProbeState = {
