@@ -199,6 +199,11 @@ export function mergeComputers(computers: readonly MergeComputer[]): MergedCompu
         entry.machines.add(machineIndex);
         renamed[machineIndex]!.set(projectId, entry.projectId);
         copies.get(entry.projectId)?.push({ machineId, projectId });
+        // The user's own copy keeps the entry in the list, whoever added the others (`leaveOutWorkerFolders`).
+        const at = projects.findIndex((candidate) => candidate.projectId === entry.projectId);
+        if (project.addedByAgent !== true && projects[at]?.addedByAgent === true) {
+          projects[at] = { ...projects[at]!, addedByAgent: undefined };
+        }
         continue;
       }
       // Its own entry; another computer's project whose id the list already holds gets a distinct one.
