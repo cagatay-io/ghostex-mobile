@@ -1,6 +1,7 @@
-import { describe, expect, test } from 'bun:test';
-
 import { nextPhase, queuePanelHeight, type QueuePanelEvent, type QueuePanelPhase } from './queuePanelPhase';
+
+// `bun test` provides this; the app’s types don’t know it.
+const { describe, expect, test } = require('bun:test');
 
 const after = (...events: QueuePanelEvent[]): QueuePanelPhase => events.reduce(nextPhase, 'closed');
 const tap = (typed: boolean): QueuePanelEvent => ({ type: 'toggle', typed });
