@@ -14,8 +14,10 @@ import {
   promoteCoordinatorCommand,
   sleepInactiveCoordinatorThreadsCommand,
 } from '../../commands/ghostexCli';
-import { runGhostexCli } from '../../components/sessions/cli';
+import { GhostexCliFailure, runGhostexCli } from '../../components/sessions/cli';
 import type { GhostexSession } from '../../contract/mobileSummary';
+import { FailureCopy } from '../../copy';
+import { extractCliError } from '../../inventory/client';
 import type { MachineRecord } from '../../machines/store';
 import { sessionTitle } from './session-actions';
 
@@ -33,6 +35,18 @@ export const COORDINATOR_UPDATED_NOTICE = 'Coordinator updated';
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Make Coordinator's dialog shows gxserver's own plain refusal sentence (e.g. already a coordinator, or a side chat),
+ * while keeping `summarizeFailure`'s copy for SSH, timeout, outdated-CLI, and busy-database errors.
+ */
+function promoteErrorText(error: unknown): string {
+  if (error instanceof GhostexCliFailure && error.message === FailureCopy.computerRefused) {
+    const refused = extractCliError(error.raw);
+    if (refused !== null && refused.length <= 260 && !refused.includes('\n')) return refused;
+  }
+  return errorText(error);
 }
 
 /** Puts `text` on the phone's clipboard and says so. */
@@ -79,7 +93,7 @@ export async function makeCoordinator(
     } else feedback.notify('Now a coordinator', false);
     return null;
   } catch (error) {
-    return errorText(error);
+    return promoteErrorText(error);
   } finally {
     feedback.setProgress(null);
   }
