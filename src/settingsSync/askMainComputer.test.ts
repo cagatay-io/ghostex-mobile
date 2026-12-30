@@ -27,7 +27,9 @@ afterAll(() => {
 });
 
 const { useMachinesStore } = await import('../machines/store');
-const { answerMainComputer, askMainComputer, forgetMainComputerAsk, useMainComputerAsk } = await import('./askMainComputer');
+const { answerMainComputer, askMainComputer, forgetMainComputerAsk, showMainComputerAsk, useMainComputerAsk } = await import(
+  './askMainComputer'
+);
 type MachineRecord = import('../machines/store').MachineRecord;
 
 const machine = (id: string): MachineRecord => ({
@@ -60,16 +62,20 @@ const preview = (computers: { name: string; changes: unknown[]; known?: boolean 
 const says = (reply: Reply) => async () => reply;
 
 let picked = 0;
-const ask = () =>
-  askMainComputer(atlas, () => {
-    picked += 1;
-  });
+/** The marks the last pick sent. */
+let marks: string[] = [];
+const pick = (seen: string[]) => {
+  picked += 1;
+  marks = seen;
+};
+const ask = () => askMainComputer(atlas, pick);
 const question = () => useMainComputerAsk.getState().question;
 
 beforeEach(() => {
   replies = {};
   asked = [];
   picked = 0;
+  marks = [];
   answerMainComputer(false);
   useMachinesStore.setState({ hydrated: true, machines: [machine('laptop'), machine('studio')] });
 });
@@ -132,6 +138,29 @@ test('without an answer the question says that what changes is not known', async
   expect(picked).toBe(0);
   expect(question()?.note).toStartWith('Atlas has an older Ghostex');
   expect(question()?.body).not.toContain('keeps a copy');
+});
+
+test('a pick says which list was seen, and a list that changed meanwhile is asked again', async () => {
+  const marked = (mark: string, changes: unknown[]): Reply => {
+    const reply = preview([{ name: 'Laptop', changes }], { mark: 'atlas' }) as { result: { categories: { mark?: string }[] } };
+    reply.result.categories[0]!.mark = mark;
+    return reply as unknown as Reply;
+  };
+  replies.laptop = says(marked('one', [change('Volume')]));
+  await ask();
+  answerMainComputer(true);
+  expect([picked, marks]).toEqual([1, ['atlas', 'one']]);
+
+  const now = marked('two', [change('Volume'), change('Play a sound')]) as { result: Record<string, unknown> };
+  showMainComputerAsk(atlas, now.result, pick);
+  expect([picked, question()?.count]).toEqual([1, 2]);
+  answerMainComputer(true);
+  expect([picked, marks]).toEqual([2, ['atlas', 'two']]);
+
+  // Nothing to ask: the marks of the empty list go along, so a change right after it is still noticed.
+  replies.laptop = says(marked('none', []));
+  await ask();
+  expect([picked, marks]).toEqual([3, ['atlas', 'none']]);
 });
 
 test('the computer that knows about all others is believed', async () => {

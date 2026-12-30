@@ -66,6 +66,15 @@ export function knowsEverything(answer: Record<string, unknown>): boolean {
   );
 }
 
+/**
+ * The marks of the list in `answer`, which the pick sends back (`seen`): a computer picks only while they still fit
+ * what would change, else it answers with the list as it is now. Empty from a computer without marks.
+ */
+export function marksOf(answer: PreviewAnswer): string[] {
+  if (typeof answer === 'string') return [];
+  return [answer.mark, ...list(answer.categories).map((category) => category.mark)].map(text).filter((mark) => mark !== '');
+}
+
 /** The question before `computer` becomes the main one, or null when nothing would change on any computer. */
 export function mainComputerQuestion(
   computer: { serverId: string; name: string },

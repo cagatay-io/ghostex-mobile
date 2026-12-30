@@ -9,7 +9,13 @@ import { create } from 'zustand';
 import { chatMachineLink } from '../chat/rust/machine-link';
 import { isCloudBoxMachineId } from '../cloudBoxes/types';
 import { machineSyncsSettings, useMachinesStore, type MachineRecord } from '../machines/store';
-import { knowsEverything, mainComputerQuestion, type MainComputerQuestion, type PreviewAnswer } from './mainComputerQuestion';
+import {
+  knowsEverything,
+  mainComputerQuestion,
+  marksOf,
+  type MainComputerQuestion,
+  type PreviewAnswer,
+} from './mainComputerQuestion';
 
 const PREVIEW_TIMEOUT_MS = 15_000;
 /** How a Ghostex from before the question answers it. */
@@ -24,6 +30,8 @@ type Asking = {
 export const useMainComputerAsk = create<Asking>(() => ({ reading: null, question: null }));
 
 let asked = 0;
+/** Picks, with the marks of what the person has seen (`marksOf`). */
+type Pick = (seen: string[]) => void;
 let picks: (() => void) | null = null;
 
 async function preview(machine: MachineRecord, serverId: string): Promise<PreviewAnswer> {
@@ -74,7 +82,7 @@ function computersToAsk(at: MachineRecord | null): MachineRecord[] {
 /** Picks `computer` as the main one with `pick`, after the person has seen what that changes. */
 export async function askMainComputer(
   computer: { serverId: string; name: string },
-  pick: () => void,
+  pick: Pick,
   at: MachineRecord | null = null,
 ): Promise<void> {
   asked += 1;
@@ -82,11 +90,24 @@ export async function askMainComputer(
   picks = null;
   useMainComputerAsk.setState({ reading: computer.serverId, question: null });
   const answer = await bestAnswer(computersToAsk(at).map((machine) => preview(machine, computer.serverId)));
-  if (mine !== asked) return;
+  if (mine === asked) showMainComputerAsk(computer, answer, pick);
+}
+
+/**
+ * The question for what `answer` says, or the pick at once when nothing would change. Also for a computer that picked
+ * nothing because something changed since the question was shown (`lookAgain`).
+ */
+export function showMainComputerAsk(
+  computer: { serverId: string; name: string },
+  answer: PreviewAnswer,
+  pick: Pick,
+): void {
+  asked += 1;
   const question = mainComputerQuestion(computer, answer);
-  picks = question === null ? null : pick;
+  const now = () => pick(marksOf(answer));
+  picks = question === null ? null : now;
   useMainComputerAsk.setState({ reading: null, question });
-  if (question === null) pick();
+  if (question === null) now();
 }
 
 /** The person's answer. */

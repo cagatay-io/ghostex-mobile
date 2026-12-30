@@ -17,7 +17,12 @@ import { ANSWER_TOUCH, useAnswerGuard } from '../../chat/native/cards/AnswerGuar
 import type { MachineRecord } from '../../machines/store';
 import { gbotsOp } from '../../screens/sessions-screen/gbotLook';
 import { MainComputerCopy } from '../../copy/mainComputer';
-import { askMainComputer, forgetMainComputerAsk, useMainComputerAsk } from '../../settingsSync/askMainComputer';
+import {
+  askMainComputer,
+  forgetMainComputerAsk,
+  showMainComputerAsk,
+  useMainComputerAsk,
+} from '../../settingsSync/askMainComputer';
 import { useSyncedEntriesStore } from '../../settingsSync/syncedEntries';
 import { measureInWindow } from '../common/measureInWindow';
 import { useReportedWidth } from '../common/verticalBar/VerticalBarArea';
@@ -143,9 +148,14 @@ export function useGbotsMain(
     async (params: Record<string, unknown>): Promise<void> => {
       const target = machineRef.current;
       if (target === null) return;
+      const serverId = str(params.serverId);
+      const picked = statusRef.current?.computers.find((one) => one.serverId === serverId);
+      const computer = { serverId, name: picked?.name ?? serverId };
+      const pick = (seen: string[]) => void send({ seen });
       const send = async (more: Record<string, unknown> = {}): Promise<void> => {
         try {
           const answer = await gbotsOp(target, { ...params, ...more });
+          if (answer.lookAgain !== undefined) return showMainComputerAsk(computer, record(answer.lookAgain), pick);
           setStatus(parseGbotsMainStatus(answer));
         } catch (error) {
           onErrorRef.current('GBots not moved', error instanceof Error ? error.message : String(error));
@@ -154,9 +164,7 @@ export function useGbotsMain(
       };
       if (params.op !== 'mainPick') return send();
       // The same pick as in Settings › Sync: the other computers' settings follow, so what changes is shown first.
-      const serverId = str(params.serverId);
-      const picked = statusRef.current?.computers.find((computer) => computer.serverId === serverId);
-      return askMainComputer({ serverId, name: picked?.name ?? serverId }, () => void send({ seen: true }), target);
+      return askMainComputer(computer, pick, target);
     },
     [read],
   );
