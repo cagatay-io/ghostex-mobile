@@ -246,7 +246,7 @@ export function useProjectList(input: ProjectListInput): {
             if (header === null) return <QuietRow text={row.text} indent={LIST_MARGIN} />;
             if (header.gbot !== undefined) {
               const open = (): void => actions.openGbot(...acting(row.machineId, header));
-              return <QuietRow text={t('Say hi')} indent={edge} onPress={open} />;
+              return <QuietRow text={SessionsPageCopy.sayHi} indent={edge} onPress={open} />;
             }
             // The project's remembered agent (GitHub #1426); a terminal only when no agent is offered.
             const agent = latest.current.primaryAgent(header);
@@ -406,7 +406,7 @@ function HeaderRow({
       ) : (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={t(collapsed ? 'Show chats' : 'Hide chats')}
+          accessibilityLabel={collapsed ? SessionsPageCopy.showChats : SessionsPageCopy.hideChats}
           accessibilityState={{ expanded: !collapsed }}
           hitSlop={{ top: 12, bottom: 12, left: LIST_EDGE, right: 6 }}
           onPress={onToggle}
@@ -507,7 +507,7 @@ function ProjectHeader({
             <MoreGlyph size={18} color={ink.muted} />
           </HeaderButton>
           <HeaderButton
-            label={bot === undefined ? SessionsPageCopy.startIn(shownTitle) : t('New Chat')}
+            label={bot === undefined ? SessionsPageCopy.startIn(shownTitle) : SessionsPageCopy.newChat}
             onPress={() => (bot === undefined ? actions.agentMenu : actions.newGbotChat)(...acting(machineId, header))}
           >
             <PlusGlyph size={20} color={ink.text} />

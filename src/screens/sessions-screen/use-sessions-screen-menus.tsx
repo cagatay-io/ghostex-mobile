@@ -7,6 +7,7 @@
  * launchAgent) run in their original relative order.
  */
 
+import { SessionsPageCopy } from '../../copy/sessionsPage';
 import { muteProject } from '../../inbox/store';
 import { placeName } from '../../spaces/homeSpace';
 import { muteSpace } from '../../spaces/spacesClient';
@@ -1955,7 +1956,7 @@ export function useSessionsScreenMenus({
       items.push({
         kind: 'item',
         key: 'gbots-list',
-        label: 'All GBots',
+        label: SessionsPageCopy.allGbots,
         icon: <GbotGhost color={menuIconColor} size={14} features={false} />,
         onPress: () => {
           setOverlay(NONE);

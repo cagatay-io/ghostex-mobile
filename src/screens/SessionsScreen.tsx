@@ -2228,7 +2228,7 @@ export default function SessionsScreen({ navigation }: Props) {
   }, [bandOverflow]);
   // With less room than its first letter and "…" take, the title's word goes, so no sliver of a letter stands there.
   // Its space stays: the buttons keep their place and its long press works. Not measured yet, the word waits too.
-  const headerTitle = gxAir ? GxAirCopy.name : gbotsShown ? 'All GBots' : 'Ghostex';
+  const headerTitle = gxAir ? GxAirCopy.name : gbotsShown ? SessionsPageCopy.allGbots : 'Ghostex';
   const shortTitleRef = useRef<ViewInstance | null>(null);
   const [shortTitleWidth, setShortTitleWidth] = useState(0);
   const onShortTitleLayout = useReportedWidth(shortTitleRef, inBand, 0, setShortTitleWidth);

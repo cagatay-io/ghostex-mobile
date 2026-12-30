@@ -10,6 +10,7 @@
  * (apps/desktop/src/app/native_sidebar/gbots_rows.rs `gbot_menu`).
  */
 
+import { SessionsPageCopy } from '../../copy/sessionsPage';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { useCallback, useState, type ReactElement } from 'react';
@@ -247,7 +248,7 @@ export function useGbots(deps: GbotsScreenDeps) {
           {
             kind: 'item',
             key: 'gbot-new-chat',
-            label: 'New Chat',
+            label: SessionsPageCopy.newChat,
             icon: <PlusGlyph size={14} color={iconColor} />,
             disabled: paused,
             onPress: () => void newChat(target, bot),
@@ -287,7 +288,7 @@ export function useGbots(deps: GbotsScreenDeps) {
                 {
                   kind: 'item' as const,
                   key: 'gbot-leave-active',
-                  label: 'Remove from Active Projects',
+                  label: SessionsPageCopy.removeFromActive,
                   icon: <XGlyph size={14} color={iconColor} />,
                   onPress: () => {
                     setMenu(null);
