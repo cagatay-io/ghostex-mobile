@@ -421,6 +421,7 @@ export function NativeComposer({
   const controlMachine = draftCoordinatorMode && pendingTarget && pendingTarget.machineId !== chat.machine?.id
     ? machineTargetFor(pendingTarget.machineId)
     : chat.machine;
+  const controlPanelOn = useCoordinatorControlPanelOn(controlMachine?.id);
   const effectiveProjectId = pendingTarget?.projectId ?? projectId;
   const isHome = pendingTarget !== null ? pendingTarget.isMainHub : chat.machine !== null && isHomeProject(chat.machine.id, projectId);
   const previousSessionId = useRef(sessionId);
@@ -1499,7 +1500,6 @@ export function NativeComposer({
           onToggleCoordinator: toggleCoordinator,
         }
       : null;
-  const controlPanelOn = useCoordinatorControlPanelOn(controlMachine?.id);
   const controlPanel =
     controlPanelOn &&
     controlMachine &&
