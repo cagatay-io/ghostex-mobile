@@ -175,19 +175,21 @@ export function raises(from: PermissionLevel, to: PermissionLevel): boolean {
 /**
  * Sets the computer's level. Skip permissions asks for Face ID or the fingerprint here first, through the
  * approver key's own prompt, as "Never stop for approvals" does (security/approvals.ts `setNeverStop`); the
- * caller has already shown the notice. Returns an error message, or null when saved.
+ * caller has already shown the notice. `stillWanted` is asked after that prompt, before anything is sent. Returns an error message, or null when saved.
  */
 export async function savePermissionLevel(
   machine: MachineConnectionTarget,
   level: PermissionLevel,
   reason: string,
   expectedServerId?: string,
+  stillWanted?: () => boolean,
 ): Promise<string | null> {
   if (level === 'skip-permissions') {
     // The key is made on first use; a phone that never approved anything has none yet.
     await approverKeyPublic();
     await approverKeySign(`ghostex-skip-permissions\n${Date.now()}`, reason);
   }
+  if (stillWanted?.() === false) return 'Nothing was changed: the request ended meanwhile.';
   const link = chatMachineLink(machine);
   await link.route();
   const answer = await link.rpc(

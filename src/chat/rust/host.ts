@@ -94,6 +94,7 @@ import { looksLikeSecret } from './secretLike';
 import { checkComputer, HELD_SEND_METHODS, heldSendRpc, sessionComputer, subscribeSessionComputer } from './computer';
 import { coreUnavailableMessage, PAGE_COPY_FAILED_CODE } from './wasm-core/pageLoad';
 import { answerOwnerAsk } from './ownerAsks';
+import { asksToSkipEverywhere, skipPermissionsEverywhere } from '../../settings/skipEverywhere';
 import { AttachmentCarrier } from './carryAttachments';
 import { useInventoryStore } from '../../inventory/store';
 import { jsonValuesEqual } from '../../inventory/keepUnchanged';
@@ -524,6 +525,8 @@ export class RustChatHost {
         handoffSheet: true,
         // A paired phone answers as its owner (`answerOwnerAsk` below).
         answersOwnerAsks: true,
+        // It may raise the level of the computer it is paired with (`skipPermissionsEverywhere`).
+        raisesPairedComputers: true,
         // The warm socket is up (or its socket route is already established and warming in parallel),
         // so its WS snapshot brings the transcript once and the seed read asks for 1 row for metadata
         // (with automatic 2.5s core fallback to full seed if no WS frame arrives).
@@ -1883,6 +1886,22 @@ export class RustChatHost {
           this.enqueue({ type: 'action', action: { type: 'ownerAskSettled', ...settled } }),
         );
         return;
+      // "In all chats" on an approval card: the core sends its request once the computer was raised.
+      case 'skipPermissionsOnThisComputer': {
+        const id = typeof fields.id === 'string' ? fields.id : '';
+        void skipPermissionsEverywhere(this.target.machine, () => asksToSkipEverywhere(this.state.document, id))
+          .catch((failure: unknown) => (failure instanceof Error ? failure.message : String(failure)))
+          .then((message) =>
+            this.enqueue({
+              type: 'action',
+              action:
+                message === null
+                  ? { type: 'stopAsking', op: 'raised', id }
+                  : { type: 'stopAsking', op: 'notRaised', id, message },
+            }),
+          );
+        return;
+      }
       case 'attachmentReferences':
         this.composer.insertAttachments(fields.paths);
         return;
