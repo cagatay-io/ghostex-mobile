@@ -13,6 +13,7 @@ import { create } from 'zustand';
 import { reportClientHello } from '../analytics/clientHello';
 import { logAppEvent } from '../app/appLog';
 import { withoutGlobalQuickActions, type GhostexMobileSummary } from '../contract/mobileSummary';
+import { withOneMainCoordinator } from '../contract/oneMainCoordinator';
 import { hasPassword } from '../machines/credentials';
 import { reconnectMachine, replacedByPhoneSince } from '../remote/connection';
 import { connectionGeneration } from '../remote/channelBudget';
@@ -39,6 +40,7 @@ import {
   schedulePersistCachedInventory,
 } from './cacheStorage';
 import { refreshCloudBoxes } from '../cloudBoxes/sync';
+import { holdFinishedTurns } from '../contract/grouping';
 import { organizeSummary } from '../settingsSync/sidebarOrganization';
 import { useSyncedEntriesStore } from '../settingsSync/syncedEntries';
 import { useSettingsStore } from '../settings/store';
@@ -193,13 +195,18 @@ type InventoryState = {
 
 /**
  * The rendered summary: the computer's, with pending changes applied and the synced Sidebar organization laid over
- * its own sidebar settings (settingsSync/sidebarOrganization.ts), so every list rule reads the synced value.
+ * its own sidebar settings (settingsSync/sidebarOrganization.ts), so every list rule reads the synced value, and a
+ * coordinator's finished turn held back while its workers work (contract/grouping.ts).
  */
+function drawnSummary(summary: GhostexMobileSummary): GhostexMobileSummary {
+  return holdFinishedTurns(organizeSummary(summary));
+}
+
 function applyOptimisticMutations(
   serverSummary: GhostexMobileSummary,
   pending: readonly PendingInventoryMutation[],
 ): GhostexMobileSummary {
-  return organizeSummary(applyMutations(serverSummary, pending));
+  return drawnSummary(applyMutations(serverSummary, pending));
 }
 
 let nextMutationNumber = 1;
@@ -216,7 +223,22 @@ function forgetInFlightRefresh(machineId: string): void {
   inFlightMeta.delete(machineId);
 }
 
-export const useInventoryStore = create<InventoryState>()((set, get) => {
+/** Whatever changed the lists, each project keeps one gold crown across them (contract/oneMainCoordinator.ts). */
+function settled<T extends Partial<InventoryState>>(change: T, before: InventoryState): T {
+  const lists = change.inventoriesByMachineId;
+  if (lists === undefined) return change;
+  const next = withOneMainCoordinator(lists);
+  if (next === lists) return change;
+  for (const [machineId, inventory] of Object.entries(next)) {
+    if (inventory === lists[machineId] || inventory.summary === null) continue;
+    const summary = keepUnchanged(before.inventoriesByMachineId[machineId]?.summary, inventory.summary);
+    next[machineId] = { ...inventory, summary };
+  }
+  return { ...change, inventoriesByMachineId: next };
+}
+
+export const useInventoryStore = create<InventoryState>()((write, get) => {
+  const set = (change: Partial<InventoryState>): void => write((before) => settled(change, before));
   const patchMachine = (machineId: string, patch: Partial<MachineInventory>): void => {
     const current = get().inventoriesByMachineId[machineId] ?? emptyMachineInventory();
     set({
@@ -278,7 +300,7 @@ export const useInventoryStore = create<InventoryState>()((set, get) => {
         next ??= { ...current };
         next[entry.machineId] = {
           ...(existing ?? emptyMachineInventory()),
-          summary: organizeSummary(entry.summary),
+          summary: drawnSummary(entry.summary),
           serverSummary: entry.summary,
           hasLoaded: false,
           fromCache: true,
@@ -439,7 +461,7 @@ export const useInventoryStore = create<InventoryState>()((set, get) => {
               ...get().inventoriesByMachineId,
               [machine.id]: {
                 ...(previous ?? emptyMachineInventory()),
-                summary: keepUnchanged(previous?.summary, organizeSummary(reconciled.summary)),
+                summary: keepUnchanged(previous?.summary, drawnSummary(reconciled.summary)),
                 serverSummary,
                 fingerprint,
                 refreshing: false,
@@ -801,7 +823,7 @@ function reorganizeAll(): void {
     changed = true;
     next[machineId] = { ...inventory, summary };
   }
-  if (changed) useInventoryStore.setState({ inventoriesByMachineId: next });
+  if (changed) useInventoryStore.setState((before) => settled({ inventoriesByMachineId: next }, before));
 }
 
 useSyncedEntriesStore.subscribe((state, previous) => {

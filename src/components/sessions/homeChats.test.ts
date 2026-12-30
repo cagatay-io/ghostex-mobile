@@ -122,6 +122,48 @@ test('one computer: every home chat is in the row, Chats or Earlier Chats', () =
   expect(headings).toEqual(['Pinned', 'Sessions']);
 });
 
+test('the one row shows what the Ghostex AI of another connected computer wants', () => {
+  const dot = (more: object, lastError: string | null = null) => {
+    const [a, b] = [computer('a'), computer('b')];
+    Object.assign(b.sessions.find((session) => session.sessionId === 'b-ai')!, more);
+    const inventory = (summary: Summary, error: string | null) =>
+      ({ summary, lastError: error, hasLoaded: true }) as unknown as MachineInventory;
+    const inventoriesByMachineId = { a: inventory(a, null), b: inventory(b, lastError) };
+    return list({ a, b }, { inventoriesByMachineId }).row?.elsewhere;
+  };
+  expect(dot({})).toEqual(null);
+  expect(dot({ activity: 'working' })).toEqual(null);
+  expect(dot({ activity: 'attention' })).toEqual('attention');
+  expect(dot({ activity: 'attention', pendingQuestionCount: 1 })).toEqual('question');
+  expect(dot({ awaitingApproval: true, pendingQuestionCount: 1 })).toEqual('approval');
+  expect(dot({ awaitingApproval: true }, 'offline')).toEqual(null);
+});
+
+test('a dot of another computer never takes the place of a red one of this row', () => {
+  const dot = (own: Record<string, object>, theirs: object, fromCache = false) => {
+    const [a, b] = [computer('a'), computer('b')];
+    const set = (summary: Summary, id: string, more: object) =>
+      Object.assign(summary.sessions.find((session) => session.sessionId === id)!, more);
+    // Its approval turns the crew badge red, and then the row draws no red dot for the workers.
+    set(a, 'a-code-worker', { awaitingApproval: false });
+    for (const [id, more] of Object.entries(own)) set(a, id, more);
+    set(b, 'b-ai', theirs);
+    const inventory = (summary: Summary, kept: boolean) =>
+      ({ summary, lastError: null, hasLoaded: !kept, fromCache: kept }) as unknown as MachineInventory;
+    const inventoriesByMachineId = { a: inventory(a, false), b: inventory(b, fromCache) };
+    const { row } = list({ a, b }, { inventoriesByMachineId });
+    return { elsewhere: row?.elsewhere, workers: row?.item?.nesting?.teamStatus?.approval === true };
+  };
+  const finished = { activity: 'attention' };
+  const stuck = { 'a-code-worker': { stuckSince: '2026-12-29T10:00:00.000Z' } };
+  expect(dot({}, finished)).toEqual({ elsewhere: 'attention', workers: false });
+  expect(dot(stuck, finished)).toEqual({ elsewhere: null, workers: true });
+  expect(dot(stuck, { ...finished, pendingQuestionCount: 1 })).toEqual({ elsewhere: null, workers: true });
+  expect(dot({ 'a-ai': { sendFailed: true } }, finished)).toEqual({ elsewhere: null, workers: false });
+  // The list kept from the last start says nothing until the computer answers.
+  expect(dot({}, finished, true)).toEqual({ elsewhere: null, workers: false });
+});
+
 test('a worker of Ghostex AI in another project still turns its row red', () => {
   const { row } = list({ a: computer('a') });
   expect(row?.item?.coordinatorBadge).toEqual({ count: 1, tone: 'approval' });

@@ -70,18 +70,25 @@ export async function toggleFavorite(key: string): Promise<void> {
 export function AutopilotSupervisorRows({
   machine,
   labels,
+  standIn,
   limit,
   onView,
   onError,
 }: {
   machine: MachineRecord;
   labels: SupervisorLabels;
+  /**
+   * What it runs on instead of the pick, and why; null while it runs on the pick (`stand_in_line` on the
+   * computer). Absent on an older computer, which gets no line and no room for one.
+   */
+  standIn: string | null | undefined;
   /** Log lines the page asked for, which a pick's answer carries. */
   limit: number;
   /** A pick's answer: the page's new state. */
   onView: (view: unknown) => void;
   onError: (message: string) => void;
 }) {
+  const P = useTranscriptTheme();
   const [slot, setSlot] = useState<Slot | null>(null);
   const [menu, setMenu] = useState<JsonRecord | null>(null);
   const [automatic, setAutomatic] = useState(false);
@@ -213,6 +220,12 @@ export function AutopilotSupervisorRows({
         label={labels.supervisor}
         onPress={() => void open('supervisor')}
       />
+      {/* Keeps its height while it is empty, so nothing moves when the line comes or goes. */}
+      {standIn === undefined ? null : (
+        <Text style={[local.standIn, { color: P.ink(0.64) }]} numberOfLines={2}>
+          {standIn ?? ''}
+        </Text>
+      )}
       <PickRow
         title="When it's at its limit"
         help={
@@ -315,6 +328,7 @@ function AutomaticRow({ selected, onPress }: { selected: boolean; onPress: () =>
 }
 
 const local = StyleSheet.create({
+  standIn: { minHeight: 36, paddingHorizontal: 16, fontSize: 13, lineHeight: 18 },
   value: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '45%', marginLeft: 8 },
   valueText: { flexShrink: 1 },
   automatic: {

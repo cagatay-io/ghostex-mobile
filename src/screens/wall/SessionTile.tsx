@@ -15,7 +15,7 @@ import { Platform, Pressable, StyleSheet, Text, View, type ViewInstance } from '
 
 import { AGENT_ICONS } from '../../assets/agentIcons.generated';
 import { useWasmMaskedLines, useWasmMaskedText } from '../../broadcast/wasmMask';
-import { AwayDim, useAway, useAwayValue } from '../../components/sessions/AwayMark';
+import { AwayDim, useAway, useAwayValue, withAwayWords } from '../../components/sessions/AwayMark';
 import type { MenuAnchor } from '../../components/sessions/ContextMenu';
 import { CoordinatorGlyph, CrownGlyph } from '../../components/sessions/icons';
 import { STATUS_DOT_SIZE, useSidebarInk } from '../../components/sessions/rows';
@@ -171,8 +171,10 @@ function TileFrame({
       <Pressable
         ref={tileRef}
         accessibilityRole="button"
-        accessibilityLabel={WallCopy.tile(title, statusWord, worktree !== undefined ? shownWorktree : undefined)}
-        accessibilityValue={awayValue}
+        accessibilityLabel={withAwayWords(
+          WallCopy.tile(title, statusWord, worktree !== undefined ? shownWorktree : undefined),
+          awayValue,
+        )}
         style={({ pressed }) => [
           styles.tile,
           { backgroundColor: pressed ? appearance.cardActive : appearance.card, borderColor: appearance.border },

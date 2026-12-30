@@ -5,6 +5,7 @@
  */
 
 import { localized } from '../i18n';
+import { fill } from '../i18n/fill';
 import type { PermissionLevel } from '../settings/permissionLevel';
 
 export const PermissionsCopy = localized({
@@ -19,6 +20,11 @@ export const PermissionsCopy = localized({
     `Some switches on ${computer} no longer match this level. Pick a level to set them all again.`,
   footer:
     'Pairing and Collab approvals always ask. Delete checks, folder trust and exceptions are on the computer, in Settings › Agent Permissions.',
+  folderTrustOff: (computer: string) =>
+    fill(
+      "Also asks before trusting a new folder. To change that, use the Ghostex app on {computer} or connect this phone with that computer's code.",
+      { computer },
+    ),
   noComputers: 'Pair a computer to set how its agents ask.',
   saving: 'Saving…',
   failed: 'Level not changed',

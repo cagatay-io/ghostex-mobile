@@ -847,6 +847,7 @@ export default function SessionRow({
           quotaBadge !== null ||
           indicator !== null ||
           timeLabel !== null ||
+          session.movingTo !== undefined ||
           shownCoordinatorBadge !== undefined ||
           linksBadge !== null ||
           mergeBadge ||
@@ -932,6 +933,7 @@ export default function SessionRow({
               quotaBadge !== null ||
               indicator !== null ||
               timeLabel !== null ||
+              session.movingTo !== undefined ||
               showTrailingComputerIcon ? (
                 <View style={[styles.trailingSlot, showTrailingComputerIcon ? styles.trailingSlotFixed : null]}>
                   {question ? (
@@ -948,9 +950,9 @@ export default function SessionRow({
                   ) : null}
                   {quotaBadge !== null ? <QuotaCountdownBadge badge={quotaBadge} /> : null}
                   {indicator !== null ? <ActivityDot kind={indicator} /> : null}
-                  {timeLabel !== null ? (
+                  {timeLabel !== null || session.movingTo !== undefined ? (
                     <Text style={[styles.trailingText, looksAsleep(session) ? inkStyle.timeSleeping : inkStyle.time]}>
-                      {timeLabel}
+                      {session.movingTo !== undefined ? SessionCopy.moving : timeLabel}
                     </Text>
                   ) : null}
                 </View>

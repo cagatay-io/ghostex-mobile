@@ -263,6 +263,7 @@ export function isInactiveSession(session: GhostexSession): boolean {
     isRunningSession(session) &&
     status !== 'working' &&
     status !== 'attention' &&
+    session.finishedTurnHeld !== true &&
     !hasQuestion(session.pendingQuestionCount, session.awaitingAnswer) &&
     !session.awaitingApproval &&
     !hasBackgroundWork(session) &&
@@ -894,7 +895,7 @@ function coordinatorPlaceRows(
       row('View Playbook', 'book', coordinatorAction(session, 'viewPlaybook')),
     ];
     // CDXC:Coordinators 2026-11-10 (gx-core `coordinator_rows`): gives this coordinator its project's
-    // main-coordinator label on its computer; hidden on the main one and on Chief of Staff.
+    // main-coordinator label; hidden on the main one and on Chief of Staff.
     if (!session.isMainCoordinator && !session.isChief) {
       children.push(row('Make Main Coordinator', 'coordinator-crown-points', coordinatorAction(session, 'makeMain')));
     }
@@ -1050,6 +1051,7 @@ export function sessionMenuPlaces(
       case 'markUnread':
         return !caps.isBrowser &&
           session.isDraft !== true &&
+          session.finishedTurnHeld !== true &&
           displayStatus(session) !== 'working' &&
           displayStatus(session) !== 'attention'
           ? [layoutRow(layout, 'markUnread', command({ type: 'markSessionUnread', sessionId: id }))]

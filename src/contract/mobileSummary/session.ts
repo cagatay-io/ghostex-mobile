@@ -153,8 +153,12 @@ export type GhostexSession = {
   sessionNote: string;
   /** The session is a coordinator: its row draws the coordinator's crown instead of its agent logo. */
   isCoordinator: boolean;
-  /** The coordinator is its project's main one on its computer: the row's "Main" tag. */
+  /** The coordinator is its project's one main one, on whichever computers the project is: the gold crown (contract/oneMainCoordinator.ts). */
   isMainCoordinator: boolean;
+  /** Its own computer calls it the main one, also while another computer's leads the project. */
+  isComputersMain?: boolean;
+  /** When the user made it main (`mainCoordinatorPickedAt` on the wire); absent when Ghostex filled it in. */
+  mainCoordinatorPickedAt?: string;
   /** The computer's Chief: drawn as the Chief row under the Spaces tabs (contract/chief.ts). */
   isChief: boolean;
   /** One of Ghostex AI's earlier chats, which Earlier Chats lists (contract/homeChats.ts). */
@@ -286,6 +290,8 @@ export type GhostexSession = {
   quotaWaitState?: GhostexQuotaWaitState;
   /** When a snoozed session wakes ('' when it is not snoozed): the Unified list's Snoozed shelf. */
   snoozedUntil?: string;
+  /** The project a chat is being moved to from this phone, where it is listed meanwhile (`inventory/optimistic.ts`). */
+  movingTo?: string;
   /** Normalized so a live session is never marked sleeping (isSleeping && !isLive). */
   isSleeping: boolean;
   isLive: boolean;
@@ -308,6 +314,13 @@ export type GhostexSession = {
    * which cannot tell a finished turn from a wait for the user).
    */
   attentionKind: GhostexAttentionKind;
+  /**
+   * Set by the phone's drawn list (`holdFinishedTurns` in contract/grouping.ts), never by the computer: a coordinator's
+   * finished turn the user has not seen, which no dot says while a worker under it works. What leaves sessions with news
+   * alone (Close Inactive, Sleep Inactive, folding finished threads) leaves this one alone too, and
+   * one that waits on the user keeps its place in Needs you.
+   */
+  finishedTurnHeld?: boolean;
   /**
    * A finished turn whose handover ends with a Blocked or Needs you section (`attention.handoverNeedsYou`; false
    * outside attention and from a computer that does not send it).
@@ -349,6 +362,8 @@ export type GhostexSummaryCapabilities = {
   projectSessionOrder: boolean;
   /** The computer hides a muted project's dots and can mute a Space (server/src/inbox_list/mutes.rs). */
   mutes: boolean;
+  /** The computer says when the user made a coordinator main (contract/oneMainCoordinator.ts). */
+  oneMainCoordinator: boolean;
 };
 
 /** The capabilities of a computer whose summary the phone does not hold (yet): it announces nothing. */
@@ -357,6 +372,7 @@ export const NO_SUMMARY_CAPABILITIES: GhostexSummaryCapabilities = {
   attentionNotificationId: false,
   projectSessionOrder: false,
   mutes: false,
+  oneMainCoordinator: false,
 };
 
 /** An open question card or a counted question; callers gate the card field by the computer's capability. */

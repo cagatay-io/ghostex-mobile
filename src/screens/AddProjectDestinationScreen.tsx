@@ -31,6 +31,7 @@ import {
   SectionHeaderRow,
   SectionTitle,
 } from '../addProject/primitives';
+import { projectIdsOn, sayProjectAdded } from '../addProject/startChatHere';
 import { ADD_PROJECT_DEFAULT_PATH, resolveSubmittedPath } from '../addProject/submit';
 import { useDirectoryBrowse } from '../addProject/useDirectoryBrowse';
 import {
@@ -98,10 +99,12 @@ export default function AddProjectDestinationScreen({ navigation, route }: Props
     setError(null);
     setErrorCommand(null);
     try {
-      await cloneRepository(machine, remoteUrl, destination);
+      const before = projectIdsOn(machineId);
+      const { projectPath, projectId } = await cloneRepository(machine, remoteUrl, destination);
       invalidateProjectPickerPlacesCache(machineId);
       await useInventoryStore.getState().refreshMachineFresh(machine);
-      navigation.navigate('Sessions');
+      navigation.popTo('Sessions');
+      sayProjectAdded(machineId, { projectId, path: projectPath }, before);
     } catch (failure) {
       setPending(false);
       setError(failure instanceof Error ? failure.message : String(failure));

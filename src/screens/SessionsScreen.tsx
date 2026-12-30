@@ -22,7 +22,7 @@ import {
 } from 'react';
 import { CountBadge } from '../components/common/CountBadge';
 import { setNewChatOpener } from './sessions-screen/newChatOpener';
-import { setNewSessionOpener } from './sessions-screen/newSessionOpener';
+import { setAgentMenuOpener, setNewSessionOpener, type AgentMenuPlace } from './sessions-screen/newSessionOpener';
 import { prefetchCoordinatorDetails } from '../coordinators/coordinatorCache';
 import { SessionsScreenOverlays, tileCountsLine } from './sessions-screen/SessionsScreenOverlays';
 import {
@@ -177,6 +177,7 @@ import { isDemoMachine } from '../demo/identity';
 import { createSessionInGroupCommand } from '../commands/ghostexCli';
 import {
   countTileStatus,
+  workingCrews,
   isAutopilotRowOf,
   machineSessionCounts,
   sessionItemCoordinatorKey,
@@ -703,6 +704,9 @@ export default function SessionsScreen({ navigation }: Props) {
     );
     if (!activeProjects) return counts;
     // The star's dots count every connected computer's active projects, as its list does.
+    const crews = new Set(
+      Object.values(spaceInventories).flatMap(({ summary }) => (summary == null ? [] : [...workingCrews(summary)])),
+    );
     const sessions = Object.values(spaceInventories).flatMap((inventory) => {
       const summary = inventory.summary;
       if (summary == null) return [];
@@ -714,7 +718,7 @@ export default function SessionsScreen({ navigation }: Props) {
     });
     return {
       ...counts,
-      [ACTIVE_SPACE_ID]: countTileStatus(sessions, selectedSummary?.capabilities ?? NO_SUMMARY_CAPABILITIES),
+      [ACTIVE_SPACE_ID]: countTileStatus(sessions, selectedSummary?.capabilities ?? NO_SUMMARY_CAPABILITIES, crews),
     };
   }, [selectedSummary, listSummary, spaceItems, activeProjects, spaceInventories, spaceCountsNowMs]);
   /** The star's long-press menu: Remove Active projects, which turns the computer's switch off. */
@@ -2001,6 +2005,23 @@ export default function SessionsScreen({ navigation }: Props) {
   });
   // A pane's empty list offers New session through this screen (sessions-screen/newSessionOpener.ts).
   useEffect(() => setNewSessionOpener(() => openNewSessionRef.current()), []);
+  // "Start chat here" after Add project opens the agent menu on that project (addProject/startChatHere.ts). Its notice
+  // outlives this screen, so it can be pressed from a chat opened meanwhile: back to this very page first
+  // (`navigate` would push a second Sessions page over the chat).
+  const openAgentMenuOnRef = useRef<(place: AgentMenuPlace) => void>(() => {});
+  useEffect(() => {
+    openAgentMenuOnRef.current = (place) => {
+      const target = machineById(place.machineId);
+      const inventory = inventoriesByMachineId[place.machineId];
+      navigation.popTo('Sessions');
+      menus.openAgentMenuAt({
+        ...place,
+        connected: inventory?.hasLoaded === true && !inventory.fromCache && inventory.lastError === null,
+        label: target === null ? '' : machineDisplayLabel(target),
+      });
+    };
+  });
+  useEffect(() => setAgentMenuOpener((place) => openAgentMenuOnRef.current(place)), []);
   // The share picker's "New chat in…" starts its chat through this screen (sessions-screen/newChatOpener.ts).
   const openNewChatRef = useRef(menus.openNewChatFor);
   useEffect(() => {

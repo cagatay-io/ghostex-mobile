@@ -48,7 +48,7 @@ import { useSettingsStore, useWordsInUse } from '../../settings/store';
 import { colorWithOpacity } from '../../theme/palette';
 import type { SidebarAppearance } from '../../theme/sidebarAppearance';
 import { NoticeCard } from '../common/NoticeCard';
-import { useAllAway, useAwayOpacity, useAwayValue } from './AwayMark';
+import { useAllAway, useAwayOpacity, useAwayValue, withAwayWords } from './AwayMark';
 import ChatRow, {
   CHAT_ROW_HEIGHT,
   FoldArrow,
@@ -178,9 +178,11 @@ export function useProjectList(input: ProjectListInput): {
           case 'chief':
           case 'chat': {
             const { item } = row;
+            const elsewhere = row.kind === 'chief' ? row.elsewhere : null;
             if (item === null) {
               return (
                 <ChiefPlaceholderRow
+                  elsewhere={elsewhere}
                   onPress={() => actions.openHomeChief(row.machineId)}
                   onLongPress={() => actions.openHomeChiefMenu(row.machineId)}
                 />
@@ -191,6 +193,7 @@ export function useProjectList(input: ProjectListInput): {
             return (
               <ChatRow
                 item={item}
+                elsewhere={elsewhere}
                 active={selectedSessionKey === key || item.nesting?.containsActive === true}
                 listMachineId={row.machineId}
                 // Ghostex AI stands where a project's name does, so its flower is under the projects' icons.
@@ -370,8 +373,7 @@ function HeaderRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={spoken ?? shownTitle}
-      accessibilityValue={value}
+      accessibilityLabel={withAwayWords(spoken ?? shownTitle, value)}
       accessibilityState={{ expanded: !collapsed }}
       onPress={onToggle}
       onLongPress={() => {

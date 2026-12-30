@@ -69,6 +69,7 @@ import {
   type GhostexMobileSummary,
   type GhostexSession,
 } from '../contract/mobileSummary';
+import { mainCoordinatorToWriteTo } from '../contract/oneMainCoordinator';
 import { ProgressCopy } from '../copy';
 import type { MachineInventory } from '../inventory/store';
 import { machineName, type MachineRecord } from '../machines/store';
@@ -362,7 +363,12 @@ export function useExtensionPanels(deps: ExtensionPanelsDeps) {
             deps.notify('Project not found', `${action.project} isn't a project on ${machineName(target)}.`);
             return;
           }
-          const coordinator = panelProjectCoordinator(projectId, summary.sessions);
+          // The project's one main coordinator, which can be on another computer; a computer older than main
+          // coordinators marks none, so its most recently active one stands in.
+          const main = mainCoordinatorToWriteTo(inventoriesByMachineId, place.machineId, projectId);
+          const computer = main === null ? null : deps.machineById(main.machineId);
+          const coordinator =
+            main !== null && computer !== null ? main.session : panelProjectCoordinator(projectId, summary.sessions);
           if (coordinator === null) {
             deps.notify(
               'No coordinator here',
@@ -370,8 +376,9 @@ export function useExtensionPanels(deps: ExtensionPanelsDeps) {
             );
             return;
           }
-          void deps.attach(target, coordinator);
-          addToChatDraftWhenReady(target.id, projectId, coordinator.sessionId, action.draft, () =>
+          const on = main !== null && computer !== null ? computer : target;
+          void deps.attach(on, coordinator);
+          addToChatDraftWhenReady(on.id, coordinator.projectId, coordinator.sessionId, action.draft, () =>
             deps.notify("Text wasn't added", 'Open the coordinator in Chat view and try again.'),
           );
           return;
@@ -399,7 +406,7 @@ export function useExtensionPanels(deps: ExtensionPanelsDeps) {
           return;
       }
     },
-    [deps, projectIdOf, sendRpc, summaryOf],
+    [deps, inventoriesByMachineId, projectIdOf, sendRpc, summaryOf],
   );
 
   const panelMenuItems = useCallback(

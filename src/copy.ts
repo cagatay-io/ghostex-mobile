@@ -296,6 +296,8 @@ export const PairingCopy = localized({
 } as const);
 
 export const SessionCopy = localized({
+  /** On a chat's row while it is on its way to another project. */
+  moving: 'Moving…',
   /** Row/menu title fallback when a session has no display title. */
   fallbackTitle: 'Ghostex Session',
   /** A worktree session's branch, as its badge reads to a screen reader (the Project list's row, a Session Wall tile). */
@@ -933,6 +935,10 @@ export const AddProjectCopy = localized({
   createHint: 'This folder does not exist yet and will be created.',
   duplicateTitle: 'Project already exists',
   duplicateBody: (title: string) => `${title} is already open on this machine.`,
+  /** Opens the agent menu on the project just added, or already there (addProject/startChatHere.ts). */
+  startChatHere: 'Start chat here',
+  notNow: 'Not now',
+  addedTitle: 'Project added',
   repositorySection: 'Repository',
   urlPlaceholder: 'https://github.com/org/repo.git',
   repositoryPlaceholder: (label: string, hint: string) => `${label} repository (${hint})`,
@@ -2467,6 +2473,8 @@ export const InboxCopy = localized({
     review: (count: number) => counted(t('{count} to review'), count),
     suggestions: (count: number) => (count === 1 ? t('1 suggestion') : counted(t('{count} suggestions'), count)),
   },
+  /** The same line in words while pings are all it names. */
+  youHavePings: (count: number) => (count === 1 ? t('You have 1 ping') : counted(t('You have {count} pings'), count)),
   /** On the same line, once nothing but these is left: Catch up does not go through them. */
   unsent: (count: number) =>
     count === 1 ? t('1 answer not sent') : counted(t('{count} answers not sent'), count),
@@ -2663,6 +2671,9 @@ export const InboxCopy = localized({
   sending: 'Sending…',
   undo: 'Undo',
   tooLate: 'Too late to undo',
+  /** The computer never answered to an Undo. */
+  undoUnsure: 'Undo not confirmed. Your answer may still arrive',
+  answeredAlready: 'This is already answered. Look in the chat before you send it again.',
   /** On a done item of Catch up: it is open again. */
   restore: 'Restore',
   notRestored: 'Not restored',
@@ -2691,6 +2702,8 @@ export const InboxCopy = localized({
   staysAnswered: 'You answered this. The answer was sent, so it stays done.',
   staysClosed: 'This stays done here.',
   answerNotSent: 'Your answer was not sent',
+  answerUnsure: 'Couldn’t confirm your answer',
+  maybeArrived: 'It may have arrived. Look in the chat before you send it again.',
   /** Why an answer was not sent, once its item is back with it. */
   notReached: 'The computer couldn’t be reached.',
   /** On an item that is back because its answer did not go through: the answer, and why. */

@@ -695,6 +695,7 @@ function parseCapabilities(value: unknown): GhostexSummaryCapabilities {
     attentionNotificationId: boolValue(flags, 'attentionNotificationId', false),
     projectSessionOrder: boolValue(flags, 'projectSessionOrder', false),
     mutes: boolValue(flags, 'mutes', false),
+    oneMainCoordinator: boolValue(flags, 'oneMainCoordinator', false),
   };
 }
 

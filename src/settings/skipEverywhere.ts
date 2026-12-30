@@ -29,6 +29,7 @@ export async function skipPermissionsEverywhere(
       machine,
       'skip-permissions',
       `${PermissionsCopy.notice.reason} (${machineNameById(machine.id)})`,
+      now.setsFolderTrust,
       now.serverId,
       () => (sent = stillWanted()),
     );

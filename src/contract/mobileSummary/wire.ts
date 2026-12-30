@@ -75,6 +75,8 @@ export type MobileSummaryWireSession = {
   nonCliMode?: boolean;
   /** Its project's main coordinator on its computer (server/src/coordinators/main_coordinator.rs); absent from an older gxserver. */
   isMainCoordinator?: boolean;
+  /** When the user made it main; absent when Ghostex filled it in, and from an older gxserver. */
+  mainCoordinatorPickedAt?: string;
   /** On a thread: its coordinator's ids and the thread's state (server/src/coordinators/presentation.rs). */
   coordinatorProjectId?: string;
   coordinatorSessionId?: string;

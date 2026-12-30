@@ -3,8 +3,9 @@
  * computer says when its Inbox changed on the live channel the notifications already keep open
  * (`notifications/feedStream.ts`), and it is read again then and whenever that channel opens, so nothing here polls.
  *
- * An answer waits out its Undo on the computer, not here, so leaving the app never loses it;
- * what takes many items away at once is the exception (`takeMany.ts`).
+ * An answer waits out its Undo on the computer, not here, so leaving the app never loses it; until the computer says
+ * that it was sent, the phone keeps it too and its open chat shows it (`onRecord.ts`). What takes many items away at once
+ * is the exception (`takeMany.ts`).
  */
 
 import { useMemo } from 'react';
@@ -39,13 +40,31 @@ import {
   type InboxProject,
   type InboxSnoozed,
 } from './list';
+import {
+  asSent,
+  endAnswer,
+  keptAnswer,
+  markUndone,
+  putOnRecord,
+  readRecord,
+  triedFor,
+  type InboxWritten,
+  type KeptAnswer,
+} from './onRecord';
 import { withRating } from './rating';
 
 const READ_TIMEOUT_MS = 15_000;
 /** How long an answer whose computer cannot be reached is tried again before its item is back. */
 const TRY_FOR_MS = 60_000;
+const UNDO_TOLD_FOR_MS = 100_000;
 /** What gxserver says to an answer it already has (server/src/server/inbox_http.rs). */
 export const ALREADY_ANSWERED = 'This is already answered.';
+/** How long a computer surely knows what it sent: its ledger keeps that for a day. */
+const KNOWN_FOR_MS = 23 * 60 * 60_000;
+/** How long an older Ghostex, which can't be asked, surely takes an answer only once: it forgets one after ten minutes. */
+const OLDER_KNOWS_FOR_MS = 9 * 60_000;
+/** A computer's words for a request that only a newer Ghostex knows. */
+const UNKNOWN_REQUEST = "The Inbox doesn't know this request.";
 /** The longest wait a computer takes that does not say its own (`waitsMs`). */
 const OLD_LONGEST_WAIT_MS = 30_000;
 
@@ -201,9 +220,15 @@ async function change(machineId: string, params: unknown): Promise<Outcome> {
   }
 }
 
-/** The change, tried again for a while when its computer could not be reached and as long as it is `wanted`. */
-export async function keepChanging(machineId: string, params: unknown, wanted: () => boolean): Promise<Outcome> {
-  const until = Date.now() + TRY_FOR_MS;
+/**
+ * The change, tried again until `until` when its computer could not be reached and as long as it is `wanted`.
+ */
+export async function keepChanging(
+  machineId: string,
+  params: object,
+  wanted: () => boolean,
+  { until = Date.now() + TRY_FOR_MS }: { until?: number } = {},
+): Promise<Outcome> {
   for (let tries = 1; ; tries += 1) {
     const answer = await change(machineId, params);
     if (answer.ok || !wanted()) return answer;
@@ -213,7 +238,7 @@ export async function keepChanging(machineId: string, params: unknown, wanted: (
       return { ok: true, result: null };
     }
     if (Date.now() >= until) return answer;
-    await new Promise((resolve) => setTimeout(resolve, Math.min(1000 * 2 ** (tries - 1), 8000)));
+    await new Promise((resolve) => setTimeout(resolve, Math.min(1000 * 2 ** Math.min(tries - 1, 3), 8000)));
     if (!wanted()) return answer;
   }
 }
@@ -414,8 +439,8 @@ async function sendOwnerAnswer(
   }
 }
 
-/** What an answer that did not go through is called on its item, and the reply that goes back in its box. */
-export type InboxWords = { label: string; reply?: string };
+/** What an answer that did not go through is called on its item, and what goes back in its box. */
+export type InboxWords = InboxWritten & { label: string };
 
 /**
  * Sends an item's own command; `waitMs` is how long the computer holds it for an Undo (`takeBackInboxAnswer`). The item
@@ -435,11 +460,18 @@ export async function sendInboxAnswer(
   const refused = 'refused' in item && useInboxStore.getState().notSent[key] === undefined ? item.refused : '';
   leaves(key, { machineId, sessionId, asked: { offer, refused }, taken: null, inChat: false });
   const own = ownerAnswer(command);
+  if (own === null && !tellsNoAgent(command)) {
+    const pressedMs = Date.now();
+    const answer = { id: answerId, machineId, projectId, sessionId, item: item.id, offer, command, ...words };
+    const given: KeptAnswer = { ...answer, pressedMs, untilMs: pressedMs + waitMs };
+    putOnRecord(given);
+    return seeThrough(given, key, false);
+  }
   const answer =
     own === null
       ? await keepChanging(
           machineId,
-          { op: 'answer', projectId, sessionId, item: item.id, offer, command, answerId, waitMs },
+          { op: 'answer', projectId, sessionId, item: item.id, offer, command: asSent(command), answerId, waitMs },
           () => !takenBack.has(answerId),
         )
       : await sendOwnerAnswer(machineId, item, own);
@@ -450,42 +482,218 @@ export async function sendInboxAnswer(
     if (own !== null) void refreshInbox(machineId, true);
     return true;
   }
-  const why = answer.code === 'unreachable' ? InboxCopy.notReached : answer.message || InboxCopy.notReached;
-  if (answer.message === ALREADY_ANSWERED) {
+  notThrough(machineId, key, words, answer);
+  return false;
+}
+
+/** An answer that did not go through: its item is back with a line that says so. */
+function notThrough(
+  machineId: string,
+  key: string,
+  words: InboxWords,
+  answer: { code: string; message: string } | 'unsure',
+): void {
+  const unsure = answer === 'unsure';
+  const refusal = unsure || answer.code === 'unreachable' ? '' : answer.message;
+  const why = unsure ? InboxCopy.maybeArrived : refusal || InboxCopy.notReached;
+  if (refusal === ALREADY_ANSWERED) {
     // Someone was first: it is no longer open.
     wasTaken(key);
   } else {
     comesBack(key);
-    const unsent = words.reply;
+    const { reply: unsent, picks } = words;
     useInboxStore.setState((state) => ({
-      notSent: { ...state.notSent, [key]: { line: InboxCopy.notSent(unsent ?? words.label, why), unsent } },
+      notSent: {
+        ...state.notSent,
+        [key]: { line: unsure ? why : InboxCopy.notSent(unsent ?? words.label, why), unsent, picks },
+      },
     }));
   }
   // The row may have changed under the tap: what it is now.
   void refreshInbox(machineId);
-  showToast(why, { error: true, title: InboxCopy.answerNotSent });
-  return false;
+  showToast(why, { error: true, title: unsure ? InboxCopy.answerUnsure : InboxCopy.answerNotSent });
+}
+
+/** What became of an answer, as far as its computer knows; `older` for a Ghostex that says nothing of it. */
+type Became =
+  | { answer: 'sent'; message: unknown }
+  | { answer: 'refused'; words: string }
+  | { answer: 'undone' | 'unknown' | 'cut' | 'waiting' | 'unreachable' | 'older' };
+
+async function whatBecame({ id, machineId, projectId, sessionId }: KeptAnswer): Promise<Became> {
+  const params = { op: 'outcome', projectId, sessionId, answerId: id };
+  const outcome = await ask(machineId, 'updateInbox', params).catch(
+    (): Outcome => ({ ok: false, code: 'unreachable', message: '' }),
+  );
+  if (!outcome.ok) return { answer: outcome.message === UNKNOWN_REQUEST ? 'older' : 'unreachable' };
+  const { answer, message, words } = obj(outcome.result) ?? {};
+  if (answer === 'sent') return { answer, message: message ?? null };
+  if (answer === 'refused') return { answer, words: typeof words === 'string' ? words : '' };
+  return { answer: answer === 'undone' || answer === 'cut' || answer === 'waiting' ? answer : 'unknown' };
+}
+
+/**
+ * Asks until the computer says what became of an answer, or it is no longer worth waiting for; null when it was taken
+ * back here meanwhile.
+ */
+async function untilKnown(given: KeptAnswer): Promise<Became | null> {
+  for (let tries = 0; ; ) {
+    const became = await whatBecame(given);
+    const now = keptAnswer(given.id);
+    if (now === undefined || now.undone === true) return null;
+    if (became.answer === 'waiting') continue;
+    if (became.answer !== 'unreachable' || Date.now() > given.untilMs + triedFor(given)) return became;
+    await new Promise((resolve) => setTimeout(resolve, Math.min(500 * 2 ** Math.min(tries, 4), 8000)));
+    tries += 1;
+  }
+}
+
+/** It is over with an answer that did not go through, or of which nobody can say it (`unsure`). */
+function failed(given: KeptAnswer, key: string, why: { code: string; message: string } | 'unsure'): void {
+  endAnswer(given.id, 'back');
+  comesBack(key);
+  notThrough(given.machineId, key, given, why);
+}
+
+/**
+ * Brings an answer on record to its computer; true once that has it, or it was taken back. From then on it is followed
+ * until the computer says what became of it (`follow`). `again` for one that may have got there before. Before every
+ * further try the computer is asked first, as "not sent" for one that was sent makes the reader send it twice.
+ */
+async function seeThrough(given: KeptAnswer, key: string, again: boolean): Promise<boolean> {
+  const { id, machineId, projectId, sessionId, item, offer, command, untilMs } = given;
+  const wanted = (): boolean => keptAnswer(id)?.undone === undefined && keptAnswer(id) !== undefined;
+  const until = untilMs + triedFor(given);
+  /** The first try that may have got there: its computer can have the answer since then. */
+  let triedMs = again ? untilMs : null;
+  for (let tries = 0; ; tries += 1) {
+    let cut = false;
+    if (triedMs !== null) {
+      const became = await untilKnown(given);
+      if (became === null) return true;
+      if (became.answer !== 'unknown' && became.answer !== 'cut' && became.answer !== 'older') {
+        return came(given, key, became);
+      }
+      cut = became.answer === 'cut';
+      const forgets = Math.min(until, Math.max(triedMs, untilMs) + OLDER_KNOWS_FOR_MS);
+      // An older Ghostex would take one it has forgotten a second time.
+      if (Date.now() > (became.answer === 'older' ? forgets : until)) {
+        const known = became.answer === 'unknown' && Date.now() - given.pressedMs < KNOWN_FOR_MS;
+        failed(given, key, known ? { code: 'unreachable', message: '' } : 'unsure');
+        return false;
+      }
+    }
+    const began = Date.now();
+    const waitMs = Math.max(untilMs - began, 0);
+    const params = { op: 'answer', projectId, sessionId, item, offer, command: asSent(command), answerId: id, waitMs };
+    const answer = await change(machineId, params);
+    if (!wanted()) return true;
+    const had = !answer.ok && answer.message === ALREADY_ANSWERED && triedMs !== null;
+    if (answer.ok || had) {
+      wasTaken(key, Math.max(untilMs - Date.now(), 0));
+      // Otherwise it was taken by an earlier try, or somebody else was first.
+      void follow(given, key, answer.ok, cut);
+      return true;
+    }
+    if (answer.code !== 'unreachable') {
+      failed(given, key, cut ? 'unsure' : answer);
+      return false;
+    }
+    triedMs ??= began;
+    await new Promise((resolve) => setTimeout(resolve, Math.min(1000 * 2 ** Math.min(tries, 3), 8000)));
+    if (!wanted()) return true;
+  }
+}
+
+/** Asks the computer what became of an answer it has, once its Undo is over. */
+async function follow(given: KeptAnswer, key: string, taken: boolean, cut: boolean): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, Math.max(given.untilMs - Date.now(), 0)));
+  if (keptAnswer(given.id) === undefined || keptAnswer(given.id)?.undone === true) return;
+  const became = await untilKnown(given);
+  if (became === null) return;
+  const lost = became.answer === 'unknown' || became.answer === 'cut';
+  // Started again meanwhile, so what waited there is lost: it is given again.
+  if (lost && taken) void seeThrough(given, key, true);
+  else if (became.answer === 'unknown' && !cut) {
+    failed(given, key, { code: '', message: InboxCopy.answeredAlready });
+  } else came(given, key, became);
+}
+
+/** Ends an answer as its computer said; true when it went out or was taken back. */
+function came(given: KeptAnswer, key: string, became: Became): boolean {
+  switch (became.answer) {
+    case 'sent':
+      wasTaken(key);
+      endAnswer(given.id, { message: became.message });
+      return true;
+    // It has the answer, and says no more than that.
+    case 'older':
+      endAnswer(given.id, { message: null });
+      return true;
+    case 'undone':
+      endAnswer(given.id, 'back');
+      comesBack(key);
+      return true;
+    case 'refused':
+      failed(given, key, { code: '', message: became.words });
+      return false;
+    default:
+      failed(given, key, 'unsure');
+      return false;
+  }
+}
+
+/** Sees through what an earlier run of the app left. */
+export async function resumeInboxAnswers(): Promise<void> {
+  for (const left of await readRecord()) {
+    const { id, machineId, projectId, sessionId, item, offer } = left;
+    if (left.undone === true) {
+      const until = Date.now() + UNDO_TOLD_FOR_MS;
+      void keepChanging(machineId, { op: 'undo', projectId, sessionId, answerId: id }, () => true, { until }).then(
+        (answer) => {
+          endAnswer(id, 'known');
+          // The reader thinks it was taken back.
+          if (!answer.ok) undoFailed(answer);
+        },
+      );
+      continue;
+    }
+    const key = inboxItemKey(machineId, { sessionId, id: item });
+    leaves(key, { machineId, sessionId, asked: { offer, refused: '' }, taken: null, inChat: false });
+    void seeThrough(left, key, true);
+  }
 }
 
 export async function takeBackInboxAnswer(
   machineId: string,
   item: InboxItem | InboxSnoozed,
   answerId: string,
-  /** What was written, when it was a reply: its box has it again. */
-  reply?: string,
+  { reply, picks }: InboxWritten = {},
 ): Promise<void> {
   const key = keyOf(machineId, item);
-  takenBack.add(answerId);
+  if (keptAnswer(answerId) === undefined) takenBack.add(answerId);
+  else markUndone(answerId);
   comesBack(key);
-  const answer = await keepChanging(machineId, { op: 'undo', answerId }, () => true);
+  // Told past the longest wait there: until then the answer would still go out.
+  const { sessionId } = item;
+  const projectId = keptAnswer(answerId)?.projectId;
+  const answer = await keepChanging(machineId, { op: 'undo', projectId, sessionId, answerId }, () => true, {
+    until: Date.now() + UNDO_TOLD_FOR_MS,
+  });
+  endAnswer(answerId, 'known');
   if (answer.ok) {
     // Now that the list has its item again: words for one it lacks are let go. Unless it was answered again meanwhile.
-    if (reply !== undefined && useInboxStore.getState().gone[key] === undefined)
-      useInboxStore.setState((state) => ({ notSent: { ...state.notSent, [key]: { line: '', unsent: reply } } }));
+    if ((reply !== undefined || picks !== undefined) && useInboxStore.getState().gone[key] === undefined)
+      useInboxStore.setState((state) => ({ notSent: { ...state.notSent, [key]: { line: '', unsent: reply, picks } } }));
     return;
   }
   void refreshInbox(machineId);
-  showToast(answer.message || InboxCopy.unreachable, { error: true, title: InboxCopy.tooLate });
+  undoFailed(answer);
+}
+
+function undoFailed(answer: { code: string; message: string }): void {
+  const title = answer.code === 'unreachable' ? InboxCopy.undoUnsure : InboxCopy.tooLate;
+  showToast(answer.message || InboxCopy.unreachable, { error: true, title });
 }
 
 /** Makes one item open again that was seen, snoozed or dismissed: `answerId` while its answer still waits to be sent. */
@@ -495,10 +703,16 @@ export async function restoreInboxItem(
   answerId: string | null,
 ): Promise<boolean> {
   const key = keyOf(machineId, item);
-  if (answerId !== null) takenBack.add(answerId);
+  if (answerId !== null && keptAnswer(answerId) === undefined) takenBack.add(answerId);
+  else if (answerId !== null) markUndone(answerId);
   comesBack(key);
   if (item.page !== null) comesBack(pageKey(item.page.id));
-  if (answerId !== null && (await keepChanging(machineId, { op: 'undo', answerId }, () => true)).ok) return true;
+  if (answerId !== null) {
+    const undo = { op: 'undo', projectId, sessionId: item.sessionId, answerId };
+    const undone = await keepChanging(machineId, undo, () => true);
+    endAnswer(answerId, 'known');
+    if (undone.ok) return true;
+  }
   const { sessionId } = item;
   const answer = await keepChanging(machineId, { op: 'restore', projectId, sessionId, item: item.id }, () => true);
   if (answer.ok) return true;
