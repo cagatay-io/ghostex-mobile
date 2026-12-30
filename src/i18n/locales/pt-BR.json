@@ -302,6 +302,7 @@
  "Alphabetical": "Alfabética",
  "Already answered": "Já respondida",
  "Already being worked on": "Já está sendo feito",
+ "Also asks before trusting a new folder. To change that, open the Ghostex app on {computer}: Settings › Agent Permissions.": "Também pergunta antes de confiar em uma pasta nova. Para mudar isso, abra o app Ghostex em {computer}: Configurações › Permissões dos agentes.",
  "Also notify right away when a coordinator’s worker asks its built-in question tool, before the 1-minute handoff to your coordinator’s Inbox.": "Também avisar na hora quando o worker de um coordenador usa a ferramenta de perguntas integrada dele, antes da passagem de 1 minuto para a Caixa de entrada do seu coordenador.",
  "Also open the Ghostex app": "Abrir também o app Ghostex",
  "Also use expiring Claude resets at a limit": "Usar também as redefinições do Claude que expiram em um limite",

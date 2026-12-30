@@ -77,6 +77,7 @@ export function PairingLevelSheet({
   const [checkedId, setCheckedId] = useState<string>();
   const computer = machine === null ? '' : label(machine, false, checkedId);
   const [level, setLevel] = useState<PermissionLevel>('ask-risky');
+  const [folderTrustStaysOff, setFolderTrustStaysOff] = useState(false);
   const [noticeOpen, setNoticeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [handshakes, setHandshakes] = useState(0);
@@ -160,6 +161,7 @@ export function PairingLevelSheet({
       setCheckedId(reading.serverId);
       setNoticeOpen(false);
       setLevel('ask-risky');
+      setFolderTrustStaysOff(reading.folderTrustStaysOff);
       setShown(machineId);
       onOpenChange(true);
     })();
@@ -224,7 +226,12 @@ export function PairingLevelSheet({
         <View style={styles.wrap} testID="pairing-level-sheet">
           <Text style={styles.title}>{PermissionsCopy.sheet.title(computer)}</Text>
           <Text style={styles.body}>{PermissionsCopy.sheet.body}</Text>
-          <LevelChoices level={level} disabled={busy} onPick={setLevel} />
+          <LevelChoices
+            level={level}
+            disabled={busy}
+            onPick={setLevel}
+            folderTrustOffOn={folderTrustStaysOff ? computer : null}
+          />
           <Text style={styles.body}>{PermissionsCopy.footer}</Text>
           <Pressable
             accessibilityRole="button"

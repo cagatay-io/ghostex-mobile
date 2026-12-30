@@ -302,6 +302,7 @@
  "Alphabetical": "Alfabetik",
  "Already answered": "Zaten yanıtlandı",
  "Already being worked on": "Üzerinde zaten çalışılıyor",
+ "Also asks before trusting a new folder. To change that, open the Ghostex app on {computer}: Settings › Agent Permissions.": "Yeni bir klasöre güvenmeden önce de sorar. Bunu değiştirmek için {computer} üzerindeki Ghostex uygulamasını açın: Ayarlar › Ajan İzinleri.",
  "Also notify right away when a coordinator’s worker asks its built-in question tool, before the 1-minute handoff to your coordinator’s Inbox.": "Koordinatörün bir çalışanı yerleşik soru aracıyla soru sorduğunda, soru 1 dakika sonra koordinatörünüzün Gelen kutusuna devredilmeden önce de hemen bildirin.",
  "Also open the Ghostex app": "Ghostex uygulamasını da aç",
  "Also use expiring Claude resets at a limit": "Sınırda süresi dolan Claude sıfırlamalarını da kullan",

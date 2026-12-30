@@ -302,6 +302,7 @@
  "Alphabetical": "按字母顺序",
  "Already answered": "已回答",
  "Already being worked on": "已在处理中",
+ "Also asks before trusting a new folder. To change that, open the Ghostex app on {computer}: Settings › Agent Permissions.": "信任新文件夹前也会询问。要更改，请在 {computer} 上打开 Ghostex 应用：设置 › 智能体权限。",
  "Also notify right away when a coordinator’s worker asks its built-in question tool, before the 1-minute handoff to your coordinator’s Inbox.": "协调器的工作智能体使用其内置提问工具提问时，也立即通知，而不等 1 分钟后转到你的协调器收件箱。",
  "Also open the Ghostex app": "同时打开 Ghostex 应用",
  "Also use expiring Claude resets at a limit": "达到限额时也使用即将过期的 Claude 重置",
