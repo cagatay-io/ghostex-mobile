@@ -150,7 +150,7 @@ import {
 import { animateNextFold } from '../transcript/foldMotion';
 import { useTranscriptBottomStore } from '../transcript/bottomStore';
 import { useChatViewSize } from '../chatPlacement';
-import { ComputerLine, ComputerMark, ComputerRow, computerLineWidth, computerRowOf } from './ComputerRow';
+import { ComputerLine, ComputerMark, ComputerRow, computerRowOf } from './ComputerRow';
 import { IdleLine, WorkingLine } from './WorkingCard';
 import { VISUAL as WORKING_VISUAL } from './WorkingStrip';
 import { shortAge } from './questionAge';
@@ -270,6 +270,8 @@ const DOCK_INSETS = 12 * 2 + 4 * 2 + 8 * 2;
 const DOCK_HEAD_HEIGHT = 36;
 /** The line under the header: what the cap leaves the rows is the rest of both. */
 const DOCK_BORDERS = 1;
+/** The activity line above the card, with the small gap under it. */
+const ACTIVITY_LINE_HEIGHT = 25;
 /** The least room the rows keep under the bar when the cap is tight: about one closed row. */
 const DOCK_MIN_ROWS = 44;
 
@@ -354,7 +356,7 @@ export function WorkDock({
 }: {
   document: ChatDocument | null;
   chat: RustChat;
-  /** The working status the bar carries at its left (`dockStatusCard`), or null for none. */
+  /** The working status the line above the card shows (`dockStatusCard`), or null for none. */
   status?: WorkingCardValue | null;
   /** Opens the Work sheet, as the Work pill does (the chat screen's pill sheet). */
   onOpenWork?: () => void;
@@ -618,11 +620,13 @@ export function WorkDock({
   const openBefore = useRef<readonly string[]>([]);
   // The bar's height as drawn: the rows give up what it takes, so the dock stays within its cap.
   const [headHeight, setHeadHeight] = useState(DOCK_HEAD_HEIGHT);
+  // And what the activity line above the card takes.
+  const [lineHeight, setLineHeight] = useState(ACTIVITY_LINE_HEIGHT);
   const kept = useKeptListHeight(queuesAny(arr(obj(dock?.statuses)?.rows)), useQueueListHeight(document));
   const listCap =
     maxHeight === undefined
       ? DOCK_MAX_HEIGHT
-      : Math.max(DOCK_MIN_ROWS, Math.min(DOCK_MAX_HEIGHT, maxHeight - headHeight - DOCK_BORDERS));
+      : Math.max(DOCK_MIN_ROWS, Math.min(DOCK_MAX_HEIGHT, maxHeight - lineHeight - headHeight - DOCK_BORDERS));
   const board = obj(boardValue);
   // CDXC:Coordinators 2026-11-25 DECISION:
   // User (Q4931): undo with a toast, not the full-width "Archived N · Undo" row ("it's too big").
@@ -856,18 +860,21 @@ export function WorkDock({
     <TranscriptFlagsProvider value={flags}>
       <TranscriptEnvProvider value={env}>
         <View ref={dockColumn} style={[styles.dockColumn, { paddingBottom: gapBelow }]} onLayout={placeArt}>
+          <ActivityLine
+            status={status}
+            working={document.workingCard?.working === true}
+            computer={collapsed ? computerRowOf(rows) : null}
+            dispatch={dispatch}
+            onHeight={setLineHeight}
+          />
           <View style={[styles.dockSurface, { backgroundColor: fills.userBubble }]}>
             <DockHeader
               rows={rows}
               board={board}
               pingCount={dockPingCount(document)}
               reviewCount={dockReviewCount(document)}
-              status={status}
-              working={document.workingCard?.working === true}
               collapsible={collapsible}
               open={!collapsed}
-              computer={collapsed ? computerRowOf(rows) : null}
-              dispatch={dispatch}
               onOpenGroup={(group) =>
                 group === 'blocked'
                   ? openBlocked()
@@ -908,7 +915,9 @@ export function WorkDock({
                   }}
                   onLayout={kept.onLayout}
                   ref={dockScroll}
-                  place={artPlace === null ? null : { ...artPlace, y: artPlace.y + STACK_GAP + headHeight }}
+                  place={
+                    artPlace === null ? null : { ...artPlace, y: artPlace.y + STACK_GAP + lineHeight + headHeight }
+                  }
                   contentContainerStyle={styles.dockRows}
                   nestedScrollEnabled
                 >
@@ -1365,7 +1374,7 @@ function dockPingCount(document: ChatDocument | null): number | null {
 /**
  * Whether the dock draws its bar: something is docked, or the chat has a Work panel and there is
  * something to count or a working status to carry (`status`, `dockStatusCard`). While it draws, the
- * bar carries the status and the working card does not show.
+ * line above it carries the status and the working card does not show.
  */
 export function workDockShown(document: ChatDocument, status: WorkingCardValue | null): boolean {
   const dock = obj(document.workDock);
@@ -1492,6 +1501,53 @@ function SwipeableInboxRow({
 }
 
 /**
+ * What the agent does, on a plain line of its own above the Inbox: working, "Worked for 26s" or
+ * "Idle", and "Can't reach" with Retry while the Inbox is folded (open, that is its first row).
+ *
+ * CDXC:Coordinators 2026-12-30 DECISION: User, on the desktop's pages: "we need an indicator that
+ * stays visible", "Should be above the inbox", the look "Plain line", and "Yes, the same on the
+ * phone" (Q4040). Always there with the Inbox, so nothing moves as the status changes. The
+ * desktop's is `render_activity_line` (native_chat/working_card.rs).
+ */
+function ActivityLine({
+  status,
+  working,
+  computer,
+  dispatch,
+  onHeight,
+}: {
+  status: WorkingCardValue | null;
+  /** The agent works while `status` is null: Status line in the chat draws its line in the transcript. */
+  working: boolean;
+  computer: JsonRecord | null;
+  dispatch: RustChat['dispatch'];
+  /** Told the line's height each time it is laid out at another one. */
+  onHeight: (height: number) => void;
+}) {
+  const styles = useStyles();
+  const awayFromBottom = useTranscriptBottomStore((store) => store.awayFromBottom);
+  const jumpToBottom = useTranscriptBottomStore((store) => store.jumpToBottom);
+  return (
+    <Pressable
+      accessible={computer === null}
+      accessibilityRole="summary"
+      accessibilityLabel={computer !== null ? undefined : (status?.ariaLabel ?? (working ? 'Working' : 'Idle'))}
+      onLayout={(event) => onHeight(event.nativeEvent.layout.height)}
+      onPress={awayFromBottom && jumpToBottom !== null ? () => jumpToBottom() : undefined}
+      style={styles.activityLine}
+    >
+      {computer !== null ? (
+        <ComputerLine row={computer} dispatch={dispatch} />
+      ) : status !== null ? (
+        <WorkingLine card={status} />
+      ) : working ? null : (
+        <IdleLine />
+      )}
+    </Pressable>
+  );
+}
+
+/**
  * The Inbox header (Q4680 B + E, Q4688 A): `[inbox icon] Inbox [tappable ghost count chips]`
  * plus Work button and chevron.
  */
@@ -1501,10 +1557,6 @@ function DockHeader({
   statusCount = 0,
   pingCount = null,
   reviewCount = 0,
-  status,
-  working,
-  computer,
-  dispatch,
   collapsible,
   open,
   onOpenGroup,
@@ -1523,12 +1575,6 @@ function DockHeader({
   pingCount?: number | null;
   /** The items that wait in Review (`workDock.reviewBar.count`). */
   reviewCount?: number;
-  status: WorkingCardValue | null;
-  /** The agent works while `status` is null: Status line in the chat draws its line in the transcript. */
-  working: boolean;
-  /** The "Can't reach" row while the Inbox is folded: the bar says it instead of the status. */
-  computer: JsonRecord | null;
-  dispatch: RustChat['dispatch'];
   collapsible: boolean;
   open: boolean;
   onOpenGroup: (group: string) => void;
@@ -1544,7 +1590,7 @@ function DockHeader({
 }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
-  const { width: windowWidth, fontScale } = useWindowDimensions();
+  const { width: windowWidth } = useWindowDimensions();
   // The chat's own width in a split. One of the iPhone Duo's panes knows it. Two tabs side by side do not, but they
   // meet in the middle of the window, so there a bar in half the window or less tells it.
   const viewWidth = useChatViewSize().width;
@@ -1562,10 +1608,11 @@ function DockHeader({
   // progress; pings and blocked always stay. Catch up came back to the bar as a small ▶ with its
   // count, always kept (Q1146 A, gx-chat-core `inbox_catch_up`), so its room is taken first. Same
   // as the desktop's `work_dock_header`.
-  // CDXC:Coordinators 2026-11-26 DECISION: the left always has the status (working, "Worked for
-  // 26s" or "Idle") and the Inbox label and counts stay at the right end; what they show follows
-  // the bar's width with room kept for a long "Worked for" line, never the status's own words, so
-  // nothing on the right moves as the status changes.
+  // CDXC:Coordinators 2026-12-30 DECISION: User, of the desktop's bar: "This word "inbox" needs to be
+  // on the left side", "the header of the inbox is both used for the activity and for the inbox
+  // buttons", and "Yes, the same on the phone" (Q4040). The name and its counts are at the left, the
+  // buttons at the right end, and what the agent does is `ActivityLine` above the card. Replaces the
+  // status at the bar's left (2026-11-26).
   const allCounts = open ? [] : dockCounts(rows, board, pingCount);
   if (!open && reviewCount > 0) {
     allCounts.splice(allCounts[0]?.group.id === 'needs' ? 1 : 0, 0, { group: REVIEW_GROUP, count: reviewCount });
@@ -1575,9 +1622,6 @@ function DockHeader({
   // counts the unread statuses (the caller passes none); they still show in the open Inbox. Same as
   // the desktop's `work_dock_header`.
   const allStatuses = open ? 0 : statusCount;
-  // "Can't reach" and its Retry take their own room, so the words beside the counts go before the bar needs two lines.
-  const statusWidth =
-    computer !== null ? computerLineWidth(computer, fontScale) : 24 + 'Worked for 59m 59s'.length * 7.4 + 12;
   const room =
     width -
     24 -
@@ -1586,8 +1630,7 @@ function DockHeader({
     (board !== null ? 28 + HEAD_GAP : 0) -
     (collapsible ? 28 + HEAD_GAP : 0) -
     catchUpButtonWidth(catchUp) -
-    HEAD_GAP -
-    statusWidth;
+    HEAD_GAP;
   const chipWidth = (count: number, word: string | null) =>
     HEAD_CHIP_PAD * 2 + 13 + 5 + String(count).length * 8 + (word !== null ? 4 + word.length * 7.4 : 0);
   // What fits, tried in the order things drop: [statuses count, words, Inbox word, In progress].
@@ -1606,10 +1649,6 @@ function DockHeader({
   const counts = allCounts.filter((entry) => showMoving || entry.group.id !== 'moving');
   const shownStatusCount = showStatuses ? allStatuses : 0;
   const jump = !collapsible && awayFromBottom && jumpToBottom !== null ? () => jumpToBottom() : undefined;
-  // The room the status keeps beside the keys: its mark and "Idle" at the text size. With less left it stands on a line
-  // of its own. Never the status's own words, so the keys stay where they are as it changes.
-  // The "Can't reach" words are the exception: they and Retry have to be read, so they keep their own width.
-  const leastStatus = computer !== null ? computerLineWidth(computer, fontScale) : 24 + 'Idle'.length * 7.4 * fontScale;
   return (
     <Pressable
       accessible={false}
@@ -1625,19 +1664,7 @@ function DockHeader({
         pressed && (collapsible || jump !== undefined) && { backgroundColor: P.ink(0.055) },
       ]}
     >
-      <View
-        accessibilityLabel={computer !== null ? undefined : (status?.ariaLabel ?? (working ? undefined : 'Idle'))}
-        style={[styles.dockStatus, { flexBasis: leastStatus }]}
-      >
-        {computer !== null ? (
-          <ComputerLine row={computer} dispatch={dispatch} />
-        ) : status !== null ? (
-          <WorkingLine card={status} />
-        ) : working ? null : (
-          <IdleLine />
-        )}
-      </View>
-      <View style={styles.dockKeys}>
+      <View style={styles.dockName}>
         <Pressable
           {...(collapsible
             ? {
@@ -1717,6 +1744,8 @@ function DockHeader({
           );
         })}
         <StatusCount count={shownStatusCount} named={named && counts.length === 0} />
+      </View>
+      <View style={styles.dockKeys}>
         {catchUp !== null && onCatchUp !== undefined ? (
           <CatchUpButton value={catchUp} dispatch={(command) => onCatchUp(command as unknown as JsonRecord)} />
         ) : null}
@@ -3290,8 +3319,8 @@ const useStyles = themedStyles((P) => ({
   dockSnoozedMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
   dockSnoozedLabel: { fontSize: PROSE_SIZE, lineHeight: PROSE_LINE, color: P.muted },
   dockSnoozedRow: { opacity: 0.72 },
-  // The header: the band over the rows while open, as the desktop's (`work_dock_header`). One line where the keys fit
-  // beside the status, else the status's line with the keys under it.
+  // The header: the band over the rows while open, as the desktop's (`work_dock_header`). One line where the buttons
+  // fit beside the name and its counts, else the buttons under them.
   dockHead: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -3308,8 +3337,7 @@ const useStyles = themedStyles((P) => ({
     borderBottomWidth: 1,
     borderBottomColor: P.ink(0.07),
   },
-  // Everything right of the status, wrapped at the right end and kept on the bar's bottom edge, so a status that comes
-  // or goes moves nothing.
+  // The buttons, at the right end.
   dockKeys: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -3321,7 +3349,7 @@ const useStyles = themedStyles((P) => ({
     rowGap: 10,
     minHeight: 29,
     maxWidth: '100%',
-    // A thousandth of the room the status leaves: at exactly their own width a rounding rest would wrap the last key.
+    // A thousandth of the room the name leaves: at exactly their own width a rounding rest would wrap the last key.
     flexGrow: 1,
     flexShrink: 0,
   },
@@ -3333,13 +3361,26 @@ const useStyles = themedStyles((P) => ({
     paddingHorizontal: HEAD_CHIP_PAD,
   },
   inboxTitleText: { fontSize: WORKING_VISUAL.fontSize, fontWeight: '600', color: P.foreground },
-  dockStatus: {
-    flexGrow: 1000,
-    maxWidth: '100%',
+  // Its mark stands over the Inbox mark: the bar's 12, the name's own padding and half of a 14 mark.
+  activityLine: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    overflow: 'hidden',
+    minHeight: ACTIVITY_LINE_HEIGHT,
+    paddingBottom: 3,
+    paddingLeft: 12 + HEAD_CHIP_PAD + 7 - WORKING_VISUAL.sparkBox / 2,
+    paddingRight: 12,
+  },
+  // The Inbox mark and name with its counts; it takes the bar's rest, so the buttons stay at the right end.
+  dockName: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: HEAD_GAP,
+    rowGap: 4,
+    minHeight: 29,
+    maxWidth: '100%',
+    flexGrow: 1000,
   },
   dockCount: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 0, paddingHorizontal: HEAD_CHIP_PAD },
   dockCountChip: {

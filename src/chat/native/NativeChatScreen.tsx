@@ -956,8 +956,8 @@ export default function NativeChatScreen({
           columnFrame.height - columnFrame.transcriptTop - Math.max(0, columnFrame.composerHeight),
           keyboardUp,
         );
-  // The working status rides on the dock's bar while the dock shows (desktop `composer.rs`: with a
-  // dock the status has no bar of its own); a finished turn's Worked line goes after its minute.
+  // The working status has a line above the dock while the dock shows (`ActivityLine`; with a dock
+  // the status has no card of its own); a finished turn's Worked line goes after its minute.
   const workedLineSpent = useWorkedLineSpent(document?.workingCard);
   const dockStatus = document === null ? null : dockStatusCard(document, workedLineSpent);
   const dockShown = document !== null && workDockShown(document, dockStatus);
