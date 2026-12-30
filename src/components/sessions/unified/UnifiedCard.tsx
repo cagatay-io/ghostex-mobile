@@ -348,7 +348,7 @@ export const UnifiedCard = memo(function UnifiedCard({
   const ink = useSidebarInk();
   const styles = unifiedStyles(ink);
   const session = row.session.source!;
-  const id = useShortSessionId(session.sessionId, ink);
+  const id = useShortSessionId(session.isChief ? '' : session.sessionId, ink);
   // A folded card stands in for the open thread it hides (CDXC:Coordinators 2026-10-22 in gx-core sidebar_view/view.rs).
   const active = open || row.crew?.containsActive === true;
   const needsYou = row.status === 'Approval' || row.status === 'Question' || row.status === 'Done' || row.status === 'Failed';
@@ -561,7 +561,7 @@ export const UnifiedSlimRow = memo(function UnifiedSlimRow({
   const hasScreenArt = useHasScreenArtBackdrop(ink.light);
   const styles = unifiedStyles(ink);
   const session = row.session.source!;
-  const id = useShortSessionId(session.sessionId, ink);
+  const id = useShortSessionId(session.isChief ? '' : session.sessionId, ink);
   const wake = shelf === 'snoozed' ? row.session.snoozedUntilMs : null;
   const title = session.displayTitle.length > 0 ? session.displayTitle : SessionCopy.fallbackTitle;
   const shownTitle = useWasmMaskedText(title);
