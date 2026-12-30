@@ -710,6 +710,8 @@ export const ConnectionsCopy = localized({
   roundTrip: (ms: number) => `${ms} ms`,
   /** Settings › Devices. */
   computers: 'Computers',
+  yourComputers: 'Your computers',
+  offOnThisPhone: 'Turned off on this phone',
   noComputers: 'No computers yet',
   noComputersDetail: 'Add a computer to see its connection here.',
   addComputer: 'Add a computer',
@@ -1153,8 +1155,7 @@ export const MachineNoticeCopy = localized({
   /** The line's hint: a tap opens the Connections sheet. */
   detailsHint: "Shows every computer's connection",
   /** The card about a computer that can't be reached (screens/sessions-screen/AwayCard.tsx). */
-  lastSeenMaybeAsleep: (ago: string) =>
-    fill('Last seen {ago}. It may be asleep, or the connection is off.', { ago }),
+  lastSeenMaybeAsleep: (ago: string) => fill('Last seen {ago}. It may be asleep, or the connection is off.', { ago }),
   lastSeen: (ago: string) => fill('Last seen {ago}.', { ago }),
   safeUntilBack: "Your chats are safe and update when it's back.",
   whatToCheck: 'What to check',
@@ -2476,8 +2477,7 @@ export const InboxCopy = localized({
   /** The same line in words while pings are all it names. */
   youHavePings: (count: number) => (count === 1 ? t('You have 1 ping') : counted(t('You have {count} pings'), count)),
   /** On the same line, once nothing but these is left: Catch up does not go through them. */
-  unsent: (count: number) =>
-    count === 1 ? t('1 answer not sent') : counted(t('{count} answers not sent'), count),
+  unsent: (count: number) => (count === 1 ? t('1 answer not sent') : counted(t('{count} answers not sent'), count)),
   /** Its swipe down, for a screen reader. */
   hideLine: 'Hide until something new waits',
   projectLabel: (name: string, pings: number, finished: number, review: number) =>
