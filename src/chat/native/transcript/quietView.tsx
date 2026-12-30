@@ -77,7 +77,7 @@ export function useQuietRow(index: number): QuietRowState | null {
     if (open) {
       // The rail runs on through the row gap to the next row of the line (`QuietRow`).
       if (tailRow !== index && index + 1 < line.end) bottom = 0;
-    } else if (index !== line.start && tailRow !== index) {
+    } else if ((index !== line.start || line.hidden === true) && tailRow !== index) {
       hidden = true;
     } else if (index === line.start && tailRow !== undefined && tailRow > index) {
       bottom = LINE_TO_REPLY;
