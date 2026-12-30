@@ -53,6 +53,13 @@ export function modeLook(modeValue: string, light: boolean): { mode: 'advance' |
   return { mode, color: light ? lightModeColor(color) : color };
 }
 
+/** The account's usage bar takes the permission modes' own colours: Auto's yellow and Bypass's red (AccountBar.tsx). */
+function barColor(tone: string, P: { light: boolean; meterFill: string }): string {
+  if (tone === 'full') return modeLook('bypass', P.light).color;
+  if (tone === 'warn') return modeLook('auto', P.light).color;
+  return P.meterFill;
+}
+
 /** The current mode's name. While a restart waits the core's label also holds the note, which has a line of its own. */
 export function modeName(labels: JsonRecord | null): string {
   const label = str(labels, 'mode');
@@ -172,6 +179,7 @@ export function OptionPills({
       {accountButton && accountBar !== null ? (
         <AccountButton
           bar={accountBar}
+          color={barColor(str(accountBar, 'tone'), P)}
           signInNote={str(labels, 'accountSignInNote')}
           mark={agentMark}
           onPress={() => onOpen('account')}
