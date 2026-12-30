@@ -802,12 +802,11 @@ export function WorkAnswerLine({
   const words = answers.map((choice) => realStr(choice, 'label'));
   const guard = useAnswerGuard(card, words);
   const inView = useChatInView();
-  // The answer that waits in the chat box, not sent yet (gx-chat-core `questions/box_answers.rs`). An Inbox row's answers
-  // are sent, so none is marked there.
+  // The answer that waits in the chat box, not sent yet (gx-chat-core `questions/box_answers.rs`).
   const { answersInBox } = useTranscriptFlags();
   const boxTag = answers
     .map((choice) => obj(choice.command))
-    .find((command) => command !== null && str(command, 'ask').length > 0 && str(command, 'undoable').length === 0);
+    .find((command) => command !== null && str(command, 'ask').length > 0);
   const boxWords = boxTag != null ? answersInBox[str(boxTag, 'ask').toUpperCase()] : undefined;
   const inBox = boxWords === undefined ? null : inBoxChoice(words, boxWords);
   // A Reply opens in the chat this line is drawn in.
