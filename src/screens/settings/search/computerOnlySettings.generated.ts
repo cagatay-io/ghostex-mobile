@@ -216,6 +216,7 @@ export const COMPUTER_ONLY_SETTINGS: readonly ComputerOnlySetting[] = [
   {"key":"globalWorktreesFolder","title":"New worktrees go in","page":"Projects","tab":"projects","words":["worktrees folder","worktree location","global defaults"]},
   {"key":"defaultProjectsFolder","title":"New projects go in","page":"Projects","tab":"projects","words":["default projects folder","projects folder"]},
   {"key":"noProjectChatsFolder","title":"Chats without a project start in","page":"Projects","tab":"projects","words":["no project chats start in","no project"]},
+  {"key":"agentsFolder","title":"Files from agents go in","page":"Projects","tab":"projects","words":["agents folder","library","downloads","files made by agents"]},
   {"key":"docsFolders","title":"Folders Files looks for docs in","page":"Projects","tab":"projects","words":["docs folders","scan folders"]},
   {"key":"syncSpaces","title":"Sidebar organization","page":"Sync","tab":"sync","words":[]},
   {"key":"syncAppearance","title":"Appearance","page":"Sync","tab":"sync","words":[]},
