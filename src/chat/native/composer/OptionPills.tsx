@@ -13,7 +13,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { LETTERED_LOGO_SIZE, LetteredMark } from '../../../components/common/LetteredMark';
 import { AGENT_ICONS } from '../../../assets/agentIcons.generated';
 import type { ChatDocument } from '../../rust/document';
-import { AccountRing, accountRingOf } from './AccountRing';
+import { ACCOUNT_BUTTON_PADDING, AccountButton, accountBarOf } from './AccountBar';
 import { agentAccent } from './agentColors';
 import { Glyph } from './icons';
 import { arr, isTrue, num, obj, str, type JsonRecord } from './json';
@@ -69,6 +69,9 @@ export function hasModeRow(document: ChatDocument): boolean {
 /** A pill's inner padding (its pressed fill) before its icon or label, per leading pill. */
 const PILL_PADDING = 10;
 const AGENT_CHIP_PADDING = 8;
+/** Between a pill's parts, and between the pills. */
+const PILL_GAP = 4;
+const ROW_GAP = 2;
 
 /**
  * CDXC:SessionChat 2026-11-14 DECISION:
@@ -79,8 +82,7 @@ const AGENT_CHIP_PADDING = 8;
 export function optionPillsLeadIn(document: ChatDocument, modelOnly = false): number {
   const labels = obj(document.optionLabels);
   if (str(obj(labels?.agentChip), 'name').length > 0) return AGENT_CHIP_PADDING;
-  // The account's circle is itself the edge that lines up.
-  if (accountRingOf(document) !== null) return 0;
+  if (isTrue(accountBarOf(document), 'button')) return ACCOUNT_BUTTON_PADDING;
   if (isTrue(labels, 'showModel')) return PILL_PADDING;
   if (modelOnly) return 0;
   const merged = obj(document.modelMenu) !== null;
@@ -127,13 +129,14 @@ export function OptionPills({
   // While the chat has the Session details panel its ring in the pill strip is the context meter
   // (`PillsStrip.tsx`), so this one steps aside; a computer that cannot serve the panel keeps it.
   const context = sessionDetailsRingOf(document) === null ? obj(document.contextMeter) : null;
-  const accountRing = accountRingOf(document);
+  const accountBar = accountBarOf(document);
+  const accountButton = isTrue(accountBar, 'button');
   // CDXC:AgentProviders 2026-12-24 DECISION: User: "we moved the number/letters outside of the icon and it's not
-  // nice". The account's letters sit on a larger, faded logo, as in the computer's chat box (account_ring.rs).
+  // nice". The account's letters sit on a larger, faded logo, as in the computer's chat box (account_bar.rs).
   // Supersedes the letters beside the logo of 2026-12-23 (Q2389 A).
   const agentMark =
     AgentIcon === undefined ? null : indicator.length > 0 ? (
-      <View style={accountRing === null ? styles.accountMark : null}>
+      <View style={accountBar === null ? styles.accountMark : null}>
         <LetteredMark
           logo={<AgentIcon size={LETTERED_LOGO_SIZE} color={agentAccent(agentIcon, P.light)} />}
           letters={indicator}
@@ -166,9 +169,9 @@ export function OptionPills({
           </Text>
         </View>
       ) : null}
-      {accountRing !== null ? (
-        <AccountRing
-          ring={accountRing}
+      {accountButton && accountBar !== null ? (
+        <AccountButton
+          bar={accountBar}
           signInNote={str(labels, 'accountSignInNote')}
           mark={agentMark}
           onPress={() => onOpen('account')}
@@ -183,7 +186,9 @@ export function OptionPills({
           onPress={() => onOpen('model')}
           style={({ pressed }) => [styles.pill, merged ? styles.pillMerged : null, pressed ? styles.pressed : null]}
         >
-          {accountRing === null ? agentMark : null}
+          {/* In the account button's room the logo and the name already stand where the button puts them, so its arrival
+              moves nothing. */}
+          {accountButton ? null : accountBar !== null ? <View style={styles.accountRoom}>{agentMark}</View> : agentMark}
           {loadingModel ? (
             <View style={[styles.skeleton, { width: 52 }]} />
           ) : (
@@ -262,7 +267,7 @@ export function ContextRing({ percentage }: { percentage: number }) {
 }
 
 const useStyles = themedStyles((P) => ({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 1, minWidth: 0 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: ROW_GAP, flexShrink: 1, minWidth: 0 },
   agentChip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -277,7 +282,7 @@ const useStyles = themedStyles((P) => ({
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: PILL_GAP,
     height: 30,
     paddingHorizontal: PILL_PADDING,
     borderRadius: 15,
@@ -294,4 +299,9 @@ const useStyles = themedStyles((P) => ({
   skeleton: { height: 10, borderRadius: 5, backgroundColor: P.mutedInk(0.24) },
   ring: { width: 30, height: 30, marginLeft: 4, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   accountMark: { marginRight: 2 },
+  accountRoom: {
+    width: LETTERED_LOGO_SIZE,
+    marginRight: ACCOUNT_BUTTON_PADDING + ROW_GAP + PILL_PADDING - PILL_GAP,
+    alignItems: 'center',
+  },
 }));
