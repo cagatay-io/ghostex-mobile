@@ -1279,6 +1279,7 @@ export function NativeComposer({
         sendWillQueue: document.sendWillQueue,
         ready: model.ready,
         canQueue: document.queue.capabilities.canQueue === true,
+        canStash: document.queue.capabilities.canStash === true,
         hasDraft:
           model.text.trim().length > 0 || (document.pendingAttachments ?? 0) > 0 || model.failedPictures.length > 0,
         hasText: model.text.trim().length > 0,

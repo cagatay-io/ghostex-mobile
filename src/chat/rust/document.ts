@@ -1168,6 +1168,7 @@ export type Queue = {
 export type QueueCapabilities = {
   supported: boolean;
   canQueue: boolean;
+  canStash?: boolean;
   canEdit: boolean;
   canRemove: boolean;
   canReorder: boolean;

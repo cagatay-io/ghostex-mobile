@@ -227,5 +227,6 @@
  "Use login →",
  "Use this computer's login",
  "Uses Claude Code's own sign-in on this computer.",
- "Uses Codex's own sign-in on this computer."
+ "Uses Codex's own sign-in on this computer.",
+ "Side chats can't be stashed. Send the message instead."
 ]
