@@ -1724,9 +1724,10 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   {
     page: 'general',
     section: 'settings:general:gx-air',
-    title: 'Gx Air (beta)',
+    title: 'Bots mode (beta)',
     description: 'A second, much simpler look for this phone.',
-    keywords: ['gx max'],
+    // Its first name, and that of the look beside it.
+    keywords: ['gx air', 'gx max', 'sessions mode'],
   },
 
   // Updates

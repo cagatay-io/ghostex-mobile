@@ -153,7 +153,8 @@ import { AchievementsCopy } from '../../copy/achievements';
 import { GxAirCopy } from '../../copy/gxAir';
 import { CopyPathCopy } from '../../copy/copyPath';
 import { SessionsMenuCopy } from '../../copy/sessionsMenu';
-import { useGxAirShown } from '../../gxAir/store';
+import { useAirFolds, useGxAirShown } from '../../gxAir/store';
+import { foldAllLook } from '../../inbox/foldAll';
 import { useSettingsStore } from '../../settings/store';
 import { openNoProjectFolder } from '../../settings/openOnComputer';
 import { setSidebarSetting } from '../../settingsSync/settingsSync';
@@ -382,6 +383,8 @@ export type SessionsScreenMenusDeps = {
     /** The New GBot sheet of a computer. */
     add: (machineId: string) => void;
   };
+  /** The groups Gx Air's list shows (`AirGroup.key`), for Collapse All. */
+  airGroupKeys: readonly string[];
 };
 
 export function useSessionsScreenMenus({
@@ -412,6 +415,7 @@ export function useSessionsScreenMenus({
   snoozeSession,
   workChipActions,
   gbotsSpace,
+  airGroupKeys,
 }: SessionsScreenMenusDeps) {
   // The one session menu's layout (session-menu/layout.ts): the chat core's, or the bundled copy until it answers.
   const sessionMenuLayout = useSessionMenuLayout();
@@ -494,6 +498,7 @@ export function useSessionsScreenMenus({
   const menuIconColor = appearance.foreground;
   const gxAirEnabled = useSettingsStore((state) => state.settings.gxAirEnabled);
   const gxAirShown = useGxAirShown();
+  const airFolded = useAirFolds((state) => state.folded);
   const dangerIconColor = appearance.danger;
 
   // Session and project menus (desktop sidebar parity) ------------------------
@@ -1898,6 +1903,7 @@ export function useSessionsScreenMenus({
       },
     };
     if (gxAirShown) {
+      const folds = foldAllLook(airGroupKeys.map((key) => ({ key, open: !airFolded.includes(key) })));
       return [
         {
           kind: 'item',
@@ -1918,6 +1924,16 @@ export function useSessionsScreenMenus({
           onPress: () => {
             setOverlay(NONE);
             navigation.navigate('Machines');
+          },
+        },
+        {
+          kind: 'item',
+          key: 'fold-all',
+          label: folds.label,
+          icon: <Glyph name={folds.icon} size={14} color={menuIconColor} />,
+          onPress: () => {
+            setOverlay(NONE);
+            useAirFolds.getState().foldAllGroups(airGroupKeys);
           },
         },
         gxAir,
