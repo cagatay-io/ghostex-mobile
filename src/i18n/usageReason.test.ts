@@ -1,0 +1,41 @@
+import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test';
+
+import german from './locales/de.json';
+import { stringKey } from './stringId';
+
+const words: Record<string, string> = german;
+mock.module('./languageFile', () => ({
+  readLanguageFile: () => Object.fromEntries(Object.entries(words).map(([english, own]) => [stringKey(english), own])),
+  clearLanguageFileStatus: () => undefined,
+  ensureLanguageFile: async () => null,
+}));
+
+const { setLanguage } = await import('./index');
+const { usageReason } = await import('./usageReason');
+
+describe('why usage is old or missing, in the picked language', () => {
+  beforeAll(() => setLanguage('de'));
+  afterAll(() => setLanguage('en'));
+
+  test('a sentence with nothing filled in', () => {
+    const sentence = 'Usage could not be read yet. Ghostex keeps trying.';
+    expect(usageReason(sentence)).toBe(words[sentence]!);
+  });
+
+  test('an age is said in the language too', () => {
+    const own = words['Usage is from {age} ago. It updates when a chat uses this account.']!;
+    const hours = words['{count}h']!.replace('{count}', '3');
+    expect(usageReason('Usage is from 3 hours ago. It updates when a chat uses this account.')).toBe(own.replace('{age}', hours));
+  });
+
+  test('a computer named twice, and a name that looks like a pattern', () => {
+    const said = usageReason("Usage is from 1 day ago, read on Studio (2). It updates when a chat uses this account or Studio (2) is on.");
+    expect(said.split('Studio (2)').length).toBe(3);
+    expect(said).not.toContain('Usage');
+  });
+
+  test('a sentence that is not listed stays as it came', () => {
+    expect(usageReason('something else happened')).toBe('something else happened');
+    expect(usageReason('')).toBe('');
+  });
+});

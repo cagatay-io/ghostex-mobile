@@ -20,6 +20,7 @@ import Chevron from '../components/common/Chevron';
 import ActionSheet from '../components/common/ActionSheet';
 import { NoticeCard } from '../components/common/NoticeCard';
 import { CliProxyCopy } from '../copy';
+import { usageReason } from '../i18n/usageReason';
 import { isMachineEnabled, machineDisplayLabel, useMachinesStore } from '../machines/store';
 import type { RootStackParamList } from '../navigation/types';
 import { machineTargetFor } from '../screens/terminal-screen/session-lookups';
@@ -462,7 +463,7 @@ function HubAccountRow({
             }
           : { label: CliProxyCopy.accountReady, color: goodColor };
 
-  const shownUsageError = useWasmMaskedText(account.usageError);
+  const shownUsageError = useWasmMaskedText(usageReason(account.usageError));
   const shownStatusMessage = useWasmMaskedText(account.statusMessage);
   return (
     <View style={[styles.accountRow, account.status === 'disabled' && styles.dim]}>

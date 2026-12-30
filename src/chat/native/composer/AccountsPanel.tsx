@@ -21,6 +21,7 @@ import { AGENT_ICONS } from '../../../assets/agentIcons.generated';
 import { maskAccountSlot, maskEmail } from '../../../broadcast/mask';
 import { useWasmMaskedText, useWasmMaskedTexts } from '../../../broadcast/wasmMask';
 import { UsageCopy } from '../../../copy';
+import { usageReason } from '../../../i18n/usageReason';
 import { useBroadcastMode } from '../../../settingsSync/broadcastMode';
 import { currentProblem, usageColumns, usageLines, USAGE_COLUMNS, type UsageColumn } from './accountUsage';
 import { Glyph } from './icons';
@@ -138,7 +139,7 @@ function SessionBlocks({
     const values: string[] = [];
     if (problem !== null && problem.message.length > 0) values.push(problem.message);
     for (const row of arr(session.others)) {
-      const rowError = str(row, 'usageError');
+      const rowError = usageReason(str(row, 'usageError'));
       if (rowError.length > 0) values.push(rowError);
     }
     return values;
@@ -213,7 +214,7 @@ function SessionBlocks({
       <Text style={styles.sectionHeading}>{str(session, 'switchHeading')}</Text>
       {arr(session.others).map((row, index) => {
         const ready = isTrue(row, 'ready');
-        const rowError = str(row, 'usageError');
+        const rowError = usageReason(str(row, 'usageError'));
         const record = obj(row) ?? {};
         const rowName = broadcastMode ? maskAccountSlot(index + 1) : str(row, 'name');
         const rowEmail = str(row, 'email');
