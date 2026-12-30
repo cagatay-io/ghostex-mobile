@@ -1212,9 +1212,16 @@ export function NativeComposer({
         globalRef: session.globalRef,
       });
     }
+    // Computers before 15.1 omit `sideChatParentSessionId` from `mobile-summary`, while the live chat frame already
+    // carries `sideChatOf`; merge it here so a side chat's More sheet never offers Make Coordinator on 15.0.2 either.
+    const sideChatOf = obj(document.sideChatOf);
+    const sessionForMenu =
+      session !== null && session.sideChatParentSessionId.length === 0 && sideChatOf !== null
+        ? { ...session, sideChatParentSessionId: str(sideChatOf, 'parentSessionId') || 'side-chat' }
+        : session;
     const places =
-      machineId !== null && session !== null && serves('sessionMenu')
-        ? sessionMenuPlaces(sessionMenuInputFromSummary(summary, session), layout)
+      machineId !== null && sessionForMenu !== null && serves('sessionMenu')
+        ? sessionMenuPlaces(sessionMenuInputFromSummary(summary, sessionForMenu), layout)
         : null;
     const target = { machineId: machineId ?? '', sessionId };
     setMenu({
