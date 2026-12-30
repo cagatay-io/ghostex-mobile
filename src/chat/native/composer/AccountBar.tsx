@@ -2,9 +2,9 @@
  * The account button before the model pill: the agent's logo with a thin bar under it, filled by the account's tightest
  * limit (`optionLabels.accountBar`). A tap opens Switch Account.
  *
- * CDXC:AgentProviders 2026-12-30 SEE-ALSO: the user's decision (the bar under the logo, percent used, always, yellow
- * from 80%, red from 90%) in packages/gx-chat-core/src/menus/account_bar.rs, and the desktop's drawing,
- * apps/desktop/src/app/native_chat/account_bar.rs.
+ * CDXC:AgentProviders 2026-12-30 SEE-ALSO: the user's decisions: the bar under the logo, percent used, always, yellow
+ * from 80%, red from 90% in packages/gx-chat-core/src/menus/account_bar.rs; the permission modes' faint yellow and red in
+ * the desktop's drawing, apps/desktop/src/app/native_chat/account_bar.rs.
  */
 
 import type { ReactNode } from 'react';
@@ -30,19 +30,16 @@ export function accountBarOf(document: ChatDocument): JsonRecord | null {
   return obj(labels?.accountBar);
 }
 
-export function barColor(tone: string, light: boolean, normal: string): string {
-  if (tone === 'full') return light ? '#dc2626' : '#ef4444';
-  if (tone === 'warn') return light ? '#ca8a04' : '#facc15';
-  return normal;
-}
-
 export function AccountButton({
   bar,
+  color,
   signInNote,
   mark,
   onPress,
 }: {
   bar: JsonRecord;
+  /** The filled part's colour. */
+  color: string;
   /** Why sending won't work, while the account is signed out. */
   signInNote: string;
   /** The logo with the account's letters. */
@@ -67,7 +64,7 @@ export function AccountButton({
       <View>{mark}</View>
       {isTrue(bar, 'known') ? (
         <View style={styles.track}>
-          <View style={[styles.used, { width: used, backgroundColor: barColor(str(bar, 'tone'), P.light, P.meterFill) }]} />
+          <View style={[styles.used, { width: used, backgroundColor: color }]} />
         </View>
       ) : null}
     </Pressable>
