@@ -997,6 +997,8 @@ export type ChatDocument = {
   approvalInDock?: 'notice' | 'prompt' | null;
   /** An Inbox row's reply arrow goes straight to the chat box (Settings > Chat > Inbox reply arrow, `chatInboxReplyArrow` set to `chat`); absent from an older core. */
   inboxReplyInChat?: boolean;
+  /** A tapped answer goes into the chat box: a pick-several ask's Send says Put in chat; absent from an older core. */
+  answersGoInChat?: boolean;
   /** What the chat box answers now, not sent yet: the words after its pill by question tag (`Q12`), `''` by form id for a card (gx-chat-core `questions/box_answers.rs`); absent from an older core. */
   answersInBox?: { [tag: string]: string };
   /** A coordinator's worker thread: messages between agents draw as bubbles, thread reports start opened (gx-chat-core `extras::agent_message_bubbles`). */

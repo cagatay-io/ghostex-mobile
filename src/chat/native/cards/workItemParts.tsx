@@ -605,6 +605,7 @@ export function InlineChoices({
 function PickChoices({
   answers,
   ticked,
+  intoChat,
   disabled,
   onToggle,
   onSend,
@@ -612,6 +613,8 @@ function PickChoices({
   answers: JsonRecord[];
   /** By their real words, which are what Send sends (`realStr`). */
   ticked: readonly string[];
+  /** Send puts them in the chat box (`answersGoInChat`). */
+  intoChat: boolean;
   disabled: boolean;
   onToggle: (realLabel: string) => void;
   onSend: () => void;
@@ -619,7 +622,7 @@ function PickChoices({
   const styles = useStyles();
   const P = useTranscriptTheme();
   const count = answers.filter((answer) => ticked.includes(realStr(answer, 'label'))).length;
-  const sendLabel = count > 0 ? `Send ${count}` : 'Send';
+  const sendLabel = intoChat ? coreText('Put in chat') : count > 0 ? `Send ${count}` : 'Send';
   return (
     <View>
       {answers.map((answer, index) => {
@@ -804,7 +807,7 @@ export function WorkAnswerLine({
   const guard = useAnswerGuard(card, words);
   const inView = useChatInView();
   // The answer that waits in the chat box, not sent yet (gx-chat-core `questions/box_answers.rs`).
-  const { answersInBox } = useTranscriptFlags();
+  const { answersInBox, answersGoInChat } = useTranscriptFlags();
   const boxTag = answers
     .map((choice) => obj(choice.command))
     .find((command) => command !== null && str(command, 'ask').length > 0);
@@ -1111,6 +1114,7 @@ export function WorkAnswerLine({
           <PickChoices
             answers={answers.filter((choice) => isTrue(choice, 'multiple'))}
             ticked={ticked}
+            intoChat={answersGoInChat}
             disabled={busy || locked}
             onToggle={(label) => togglePick(label, by)}
             onSend={() => sendPicks(by)}
