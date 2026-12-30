@@ -328,7 +328,7 @@ function AutomaticRow({ selected, onPress }: { selected: boolean; onPress: () =>
 }
 
 const local = StyleSheet.create({
-  standIn: { minHeight: 36, paddingHorizontal: 16, fontSize: 13, lineHeight: 18 },
+  standIn: { minHeight: 36, paddingHorizontal: 12, fontSize: 13, lineHeight: 18 },
   value: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '45%', marginLeft: 8 },
   valueText: { flexShrink: 1 },
   automatic: {
