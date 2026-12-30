@@ -221,6 +221,7 @@ export function TranscriptScope({ chat, main, children }: { chat: RustChat; main
           obj(document.coordinatorBoard)?.itemTitles,
           document.replyCards,
           document.answersInBox,
+          document.answersGoInChat,
           document.chatLook,
         ]);
   const flags = useMemo(() => transcriptFlags(document), [flagsSignature]); // eslint-disable-line react-hooks/exhaustive-deps
