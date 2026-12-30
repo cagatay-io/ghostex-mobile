@@ -57,7 +57,13 @@ function notSent(reason: string | null | undefined): string {
 const queueRows = (document: ChatDocument): QueuedPrompt[] =>
   document.queue.capabilities.supported ? document.queue.prompts.filter((prompt) => prompt.startupSend !== true) : [];
 
-/** How tall each row on screen is, by its prompt's id: rows grow with their words. */
+/**
+ * What a row is known by from the frame its message is queued in: `id` changes when gxserver answers for it, and a
+ * finger may be on its buttons then. A core from before `key` has only the id.
+ */
+const rowKey = (prompt: QueuedPrompt): string => prompt.key ?? prompt.id;
+
+/** How tall each row on screen is, by its `rowKey`: rows grow with their words. */
 const useRowHeights = create<Readonly<Record<string, number>>>(() => ({}));
 
 function setRowHeight(id: string, height: number | null): void {
@@ -71,7 +77,7 @@ export function useQueueListHeight(document: ChatDocument | null): number {
   const heights = useRowHeights();
   const rows = document === null ? [] : queueRows(document);
   if (rows.length === 0) return 0;
-  const tall = rows.reduce((sum, { id }) => sum + (heights[id] ?? ROW_HEIGHT) + ROW_GAP, LIST_FOOT - ROW_GAP);
+  const tall = rows.reduce((sum, row) => sum + (heights[rowKey(row)] ?? ROW_HEIGHT) + ROW_GAP, LIST_FOOT - ROW_GAP);
   return Math.min(LIST_MOST, tall) + LIST_GAP;
 }
 
@@ -106,7 +112,7 @@ export function QueueList({
     let left = Math.abs(dy);
     let to = from;
     for (let next = prompts[to + way]; way !== 0 && next !== undefined; next = prompts[to + way]) {
-      const step = (heights[next.id] ?? ROW_HEIGHT) + ROW_GAP;
+      const step = (heights[rowKey(next)] ?? ROW_HEIGHT) + ROW_GAP;
       if (left < step / 2) break;
       left -= step;
       to += way;
@@ -124,7 +130,7 @@ export function QueueList({
       >
         {prompts.map((prompt, index) => (
           <QueueRow
-            key={prompt.id}
+            key={rowKey(prompt)}
             prompt={prompt}
             index={index}
             dropAt={dropAt}
@@ -323,10 +329,13 @@ function QueueRow({
   // is known by the suggestion.
   const opens = !prompt.id.startsWith('queueing:') || (prompt.suggestions ?? []).length > 0;
   const offset = useRef(new Animated.Value(0)).current;
-  const movable = canDrag && !busy;
+  // gxserver has not answered for it yet: its buttons work, only its place is not known.
+  const arriving = prompt.arriving === true;
+  const movable = canDrag && !busy && !arriving;
   const latest = useRef({ index, dropAt, onMove, onDragging });
   latest.current = { index, dropAt, onMove, onDragging };
-  useEffect(() => () => setRowHeight(prompt.id, null), [prompt.id]);
+  const key = rowKey(prompt);
+  useEffect(() => () => setRowHeight(key, null), [key]);
   // A row that goes out or gets busy under the finger never hears the finger lift, so it lets go here.
   useEffect(() => {
     if (!movable) return;
@@ -395,7 +404,7 @@ function QueueRow({
 
   return (
     <Animated.View
-      onLayout={(event) => setRowHeight(prompt.id, event.nativeEvent.layout.height)}
+      onLayout={(event) => setRowHeight(key, event.nativeEvent.layout.height)}
       style={[
         styles.row,
         paused ? styles.rowPaused : null,
@@ -414,8 +423,8 @@ function QueueRow({
             <Glyph name="grip-vertical" size={15} color={P.muted} strokeWidth={1.8} />
           </View>
         ) : (
-          <View style={[styles.grip, busy ? null : styles.gripInert]}>
-            {busy ? (
+          <View style={[styles.grip, busy || arriving ? null : styles.gripInert]}>
+            {busy || arriving ? (
               <ActivityIndicator size="small" color={P.muted} />
             ) : (
               <Glyph name="grip-vertical" size={15} color={P.muted} strokeWidth={1.8} />
