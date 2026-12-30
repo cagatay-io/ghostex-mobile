@@ -242,8 +242,27 @@ const anotherChangeWaits = ({ machine, pageId, change }: PendingAnswers): boolea
       other.machine.id === machine.id,
   );
 
+/**
+ * Whether the page is still open once gxserver has these answers: they name the questions that wait for their Live
+ * page (`open`, server/src/visual_pages/cards.rs `send_but`; the desktop's `page_stays_open`).
+ */
+export function pageStaysOpen(body: string): boolean {
+  try {
+    const parsed: unknown = JSON.parse(body);
+    return isRecord(parsed) && Array.isArray(parsed.open) && parsed.open.length > 0;
+  } catch {
+    return false;
+  }
+}
+
 function notifySettled(entry: PendingAnswers): void {
   if (anotherChangeWaits(entry)) return;
+  if (!entry.change && pageStaysOpen(entry.body)) {
+    // Sent, and back in the Inbox with what is left on it.
+    noteInbox(entry.machine.id, entry.pageId, 'notSent', false);
+    notifyPageSubmit(entry.machine.id, { type: 'pageSubmitFailed', pageId: entry.pageId, error: '' });
+    return;
+  }
   const { machine, pageId, body, change } = entry;
   noteInbox(machine.id, pageId, 'taken', change !== undefined);
   if (change) notifyPageSubmit(machine.id, { type: 'pageChangeSettled', pageId });
