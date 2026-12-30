@@ -211,40 +211,52 @@ function SessionBlocks({
         ) : null}
       </View>
       <Text style={styles.sectionHeading}>{str(session, 'switchHeading')}</Text>
-      {arr(session.others).map((row, index) => {
-        const ready = isTrue(row, 'ready');
-        const rowError = str(row, 'usageError');
-        const record = obj(row) ?? {};
-        const rowName = broadcastMode ? maskAccountSlot(index + 1) : str(row, 'name');
-        const rowEmail = str(row, 'email');
-        const displayRowEmail = broadcastMode ? (rowEmail.length > 0 ? maskEmail(rowEmail) : '') : rowEmail;
-        return (
-          <Pressable
-            key={`${index}:${str(row, 'id')}`}
-            accessibilityRole="button"
-            accessibilityLabel={`${rowName} ${str(row, 'action')}`}
-            disabled={busy}
-            onPress={() =>
-              onCommand(
-                ready
-                  ? { type: 'accounts', request: { operation: 'select', accountId: record.id ?? null } }
-                  : { type: 'openAccountsSettings', accountId: record.id ?? null },
-                false,
-              )
-            }
-            style={({ pressed }) => [styles.account, pressed ? styles.pressed : null, busy ? styles.dim : null]}
-          >
-            <NameLine account={record} name={rowName} email={displayRowEmail}>
-              <Text style={styles.accountAction}>{str(row, 'action')}</Text>
-            </NameLine>
-            {rowError.length > 0 ? (
-              <Text style={styles.paragraph}>{maskText(rowError)}</Text>
-            ) : broadcastMode ? null : (
-              <UsageRow columns={usageColumns(record.usage)} resets={false} appearance={P} />
-            )}
-          </Pressable>
-        );
-      })}
+      {(() => {
+        let savedSlot = 0;
+        return arr(session.others).map((row, index) => {
+          const useOwnLogin = isTrue(row, 'useOwnLogin');
+          const ready = isTrue(row, 'ready');
+          const rowError = str(row, 'usageError');
+          const record = obj(row) ?? {};
+          const slotNumber = useOwnLogin ? 0 : ++savedSlot;
+          const rowName = useOwnLogin
+            ? str(row, 'name')
+            : broadcastMode
+              ? maskAccountSlot(slotNumber)
+              : str(row, 'name');
+          const rowEmail = str(row, 'email');
+          const displayRowEmail = broadcastMode ? (rowEmail.length > 0 ? maskEmail(rowEmail) : '') : rowEmail;
+          const subtitle = rowError.length > 0 ? maskText(rowError) : useOwnLogin ? str(row, 'detail') : '';
+          return (
+            <Pressable
+              key={`${index}:${useOwnLogin ? 'own-login' : str(row, 'id')}`}
+              accessibilityRole="button"
+              accessibilityLabel={`${rowName} ${str(row, 'action')}`}
+              disabled={busy}
+              onPress={() =>
+                onCommand(
+                  useOwnLogin
+                    ? { type: 'accounts', request: { operation: 'select', useOwnLogin: true } }
+                    : ready
+                      ? { type: 'accounts', request: { operation: 'select', accountId: record.id ?? null } }
+                      : { type: 'openAccountsSettings', accountId: record.id ?? null },
+                  false,
+                )
+              }
+              style={({ pressed }) => [styles.account, pressed ? styles.pressed : null, busy ? styles.dim : null]}
+            >
+              <NameLine account={record} name={rowName} email={displayRowEmail}>
+                <Text style={styles.accountAction}>{str(row, 'action')}</Text>
+              </NameLine>
+              {subtitle.length > 0 ? (
+                <Text style={styles.paragraph}>{subtitle}</Text>
+              ) : broadcastMode ? null : (
+                <UsageRow columns={usageColumns(record.usage)} resets={false} appearance={P} />
+              )}
+            </Pressable>
+          );
+        });
+      })()}
       {otherUsage}
       <View style={styles.divider} />
       <View style={styles.header}>
