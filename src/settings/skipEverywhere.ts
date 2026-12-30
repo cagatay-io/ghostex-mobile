@@ -22,25 +22,28 @@ export async function skipPermissionsEverywhere(
 ): Promise<string | null> {
   const now = await readPermissionLevel(machine);
   if (now.kind !== 'values') return now.message;
+  let sent = false;
+  let refused: string | null = null;
   try {
-    const refused = await savePermissionLevel(
+    refused = await savePermissionLevel(
       machine,
       'skip-permissions',
       `${PermissionsCopy.notice.reason} (${machineNameById(machine.id)})`,
       now.serverId,
-      stillWanted,
+      () => (sent = stillWanted()),
     );
-    if (refused !== null) return refused;
   } catch (thrown) {
-    // Face ID or the fingerprint was cancelled or failed: nothing was sent.
-    return `Nothing was changed: ${thrown instanceof Error ? thrown.message : String(thrown)}`;
+    refused = thrown instanceof Error ? thrown.message : String(thrown);
   }
+  // Face ID or the fingerprint was cancelled or failed, or the request ended meanwhile.
+  if (!sent) return refused?.startsWith('Nothing was changed') ? refused : `Nothing was changed: ${refused ?? ''}`;
+  // Also after an error: the link may have broken after the computer saved the level.
   for (let look = 0; look < LOOKS; look += 1) {
     const saved = await readPermissionLevel(machine);
     if (saved.kind === 'values' && saved.level === 'skip-permissions') return null;
     await new Promise((done) => setTimeout(done, LOOK_EVERY_MS));
   }
-  return 'The computer did not say yet that it is on Skip permissions. Try again in a moment.';
+  return refused ?? 'The computer did not say yet that it is on Skip permissions. Try again in a moment.';
 }
 
 /** Whether `document` holds an open "In all chats" notice that waits for the prompt, for the request `id`. */
