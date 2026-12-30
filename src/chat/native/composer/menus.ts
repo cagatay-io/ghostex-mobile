@@ -204,11 +204,14 @@ function skillsRow(document: ChatDocument): MenuRow {
 export function sendChoiceRows({
   ready,
   canQueue,
+  canStash = false,
   working = true,
   compact = false,
 }: {
   ready: boolean;
   canQueue: boolean;
+  /** Stash (queue paused, Q3826) shows when the chat's computer supports it. */
+  canStash?: boolean;
   /** Interrupt & Send shows only while the agent works. */
   working?: boolean;
   /** Compact & Send shows while there is text to send. */
@@ -239,6 +242,14 @@ export function sendChoiceRows({
     disabled: !(ready && canQueue),
     command: { type: 'submit', mode: 'queue' },
   });
+  if (canStash) {
+    rows.push({
+      label: 'Stash',
+      iconPath: 'titlebar/player-pause.svg',
+      disabled: !ready,
+      command: { type: 'submit', mode: 'stash' },
+    });
+  }
   return rows;
 }
 
@@ -281,6 +292,7 @@ export function sendMenuRows({
   sendWillQueue,
   ready,
   canQueue,
+  canStash = false,
   hasDraft,
   hasText,
   working,
@@ -288,6 +300,7 @@ export function sendMenuRows({
   ready: boolean;
   sendWillQueue?: boolean;
   canQueue: boolean;
+  canStash?: boolean;
   hasDraft: boolean;
   /** The draft has text, which Compact & Send needs. */
   hasText: boolean;
@@ -304,7 +317,7 @@ export function sendMenuRows({
       command: { type: 'submit', mode: 'sendNow' },
     });
   }
-  return [...rows, ...sendChoiceRows({ ready, canQueue, working, compact: hasText })];
+  return [...rows, ...sendChoiceRows({ ready, canQueue, canStash, working, compact: hasText })];
 }
 
 /**
