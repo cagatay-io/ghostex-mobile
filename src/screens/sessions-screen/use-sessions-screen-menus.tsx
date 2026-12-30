@@ -29,7 +29,7 @@ import { type ContextMenuItem, type MenuAnchor } from '../../components/sessions
 import type { WorkChipActions } from '../../components/sessions/WorkChips';
 import { NewSessionProjectRow } from '../../components/sessions/NewSessionPlace';
 import { blockedDetail } from '../../components/sessions/sessionStatus';
-import { hasBusyThreads } from './inactive-sessions';
+import { hasBusyThreads, isThreadOf } from './inactive-sessions';
 import { noteNewSessionIn, projectChoicesNow, repoKeyOfProject } from './new-session-place';
 import { ShareNewChatCopy } from '../../copy/share';
 import type { NewChatOpener } from './newChatOpener';
@@ -1106,11 +1106,7 @@ export function useSessionsScreenMenus({
         customTags: summaryFor(ctx.machine.id)?.customSessionTags ?? EMPTY_CUSTOM_SESSION_TAGS,
         below: sessionsBelow(ctx),
         threads: ctx.item.session.isCoordinator
-          ? (summaryFor(ctx.machine.id)?.sessions ?? []).filter(
-              (thread) =>
-                thread.coordinatorProjectId === ctx.item.session.projectId &&
-                thread.coordinatorSessionId === ctx.item.session.sessionId,
-            )
+          ? (summaryFor(ctx.machine.id)?.sessions ?? []).filter((thread) => isThreadOf(thread, ctx.item.session))
           : [],
         project:
           summaryFor(ctx.machine.id)?.projects.find((project) => project.projectId === ctx.item.session.projectId) ??
