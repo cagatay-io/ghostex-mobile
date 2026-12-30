@@ -58,6 +58,7 @@ import {
   prefetchCoordinatorDetails,
   prefetchCoordinatorPlaybook,
 } from '../../../coordinators/coordinatorCache';
+import { useCoordinatorControlPanelOn } from '../../../coordinators/controlPanelSwitch';
 import { sessionMenuInputFromSummary, sessionMenuPlaces } from '../../../screens/sessions-screen/sidebar-menus';
 import { useOnlyChatView } from '../../../sessions/agentsInTerminalSwitch';
 import { delayedSendOnIn } from '../../../sessions/delayedActionsSwitch';
@@ -423,6 +424,7 @@ export function NativeComposer({
   const controlMachine = draftCoordinatorMode && pendingTarget && pendingTarget.machineId !== chat.machine?.id
     ? machineTargetFor(pendingTarget.machineId)
     : chat.machine;
+  const controlPanelOn = useCoordinatorControlPanelOn(controlMachine?.id);
   const effectiveProjectId = pendingTarget?.projectId ?? projectId;
   const isHome = pendingTarget !== null ? pendingTarget.isMainHub : chat.machine !== null && isHomeProject(chat.machine.id, projectId);
   const previousSessionId = useRef(sessionId);
@@ -1524,7 +1526,9 @@ export function NativeComposer({
         }
       : null;
   const controlPanel =
-    controlMachine && (document?.coordinatorControl || document?.firstMessageCard || draftCoordinatorMode) ? (
+    controlPanelOn &&
+    controlMachine &&
+    (document?.coordinatorControl || document?.firstMessageCard || draftCoordinatorMode) ? (
       <CoordinatorControl
         key={sessionId + controlMachine.id}
         machine={controlMachine}
