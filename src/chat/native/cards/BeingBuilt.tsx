@@ -213,7 +213,7 @@ function Entry({ entry, send }: { entry: JsonRecord; send: (command: JsonRecord 
             <Text style={styles.stateLabel}>{str(entry, 'stateLabel')}</Text>
           </View>
         ) : null}
-        {age !== null && (age.length > 0 || agent.length > 0) ? (
+        {age !== null && (age.length > 0 || agent.length > 0 || claudeCloud) ? (
           <View style={styles.age}>
             {agent.length > 0 ? <AgentMark icon={agent} size={12} /> : null}
             {claudeCloud ? <AgentMark icon="claude-cloud" size={12} /> : null}
