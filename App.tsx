@@ -156,6 +156,7 @@ import {
   SettingsCopy,
   WebPreviewCopy,
 } from './src/copy';
+import { LibraryCopy } from './src/copy/library';
 import { LivePagesCopy } from './src/copy/livePages';
 import { AchievementsCopy } from './src/copy/achievements';
 import { MeshCopy } from './src/copy/mesh';
@@ -562,6 +563,11 @@ function AppContent() {
                     name="LivePages"
                     getComponent={() => require('./src/screens/LivePagesScreen').default}
                     options={{ title: LivePagesCopy.title }}
+                  />
+                  <Stack.Screen
+                    name="Library"
+                    getComponent={() => require('./src/screens/LibraryScreen').default}
+                    options={{ title: LibraryCopy.title }}
                   />
                   <Stack.Screen
                     name="MediaGen"
