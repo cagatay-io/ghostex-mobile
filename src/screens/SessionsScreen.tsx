@@ -2022,7 +2022,7 @@ export default function SessionsScreen({ navigation }: Props) {
       coordinatorBadge={chat.coordinatorBadge}
       workActions={blockActions.workChipActions(chat.machineId, chat)}
       voiceCall={voiceCallSessionKey === `${chat.machineId}:${chat.session.sessionId}`}
-      openerTag={openedByChief(chat) ? 'Chief' : undefined}
+      gbotChat={openedByChief(chat) ? 'byGhostexAi' : 'own'}
       machineId={chat.machineId}
       onPress={() => blockActions.openSession(chat.machineId, chat)}
       onMenu={(anchor) => blockActions.sessionMenu(chat.machineId, chat, anchor)}

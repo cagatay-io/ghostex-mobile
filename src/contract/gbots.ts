@@ -14,7 +14,7 @@
  * 2026-12-25), and nothing of this shows while GBots are off. Rows are friendly like a chat app ("show next run in tooltip and other details like
  * that": on the phone the next run heads the long-press menu); faces are a ghost in the bot's colour, an emoji or a
  * picture; "1 main conversation basically which can be cleared if i want but i still want other sub sessions with
- * him": a row opens the bot's main chat (`gbotsChat.main`, the oldest chat from an older computer), Clear Chat starts it
+ * him": a row opens the bot's main chat (`gbotsChat.main`, else the oldest you opened), Clear Chat starts it
  * fresh, its other chats fold under the row. "when i start a new bot it should send me a message": New GBot asks only
  * for a name ("just name is enough"), and the new bot says hello in its main chat, which opens.
  *
@@ -107,7 +107,7 @@ export type GbotRowModel = {
   projectId: string;
   /** The fold key of its other chats (its folder's project key, `id:<projectId>`), open while it is in the expanded projects. */
   projectKey: string;
-  /** The chat a tap opens: the one the computer marks main, else (an older computer) its oldest. Null with none open. */
+  /** The chat a tap opens: the one the computer marks main, else the oldest you opened. Null with neither. */
   main: GbotChatItem | null;
   /** Its other chats, newest first, folded under the row. */
   others: GbotChatItem[];
@@ -157,11 +157,19 @@ function chatLatestMs(session: GhostexSession): number {
   return session.gbotsChat?.lastMessage?.at ?? epochMs(session.lastInteractionAt);
 }
 
-/** The main chat: the one marked main, else the oldest (an older computer marks none). */
+/**
+ * The main chat: the one marked main, else the oldest you opened, as the computer picks it
+ * (server/src/gbots/look.rs `main_chat`). Never one Ghostex AI, a routine or another bot opened: with only those the bot
+ * has none, and a tap opens one (`openMain`).
+ */
 function mainChat(own: readonly GhostexSession[]): GhostexSession | null {
   const marked = own.find((session) => session.gbotsChat?.main === true);
   if (marked !== undefined) return marked;
-  return own.length === 0 ? null : [...own].sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+  return (
+    own
+      .filter((session) => (session.gbotsChat?.openedBy ?? 'user') === 'user')
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0] ?? null
+  );
 }
 
 /** The chat a tap on a GBot opens; null while it has none. */
@@ -288,7 +296,7 @@ export function gbotsSpace(input: {
   return { bots, pinned, loose, departments };
 }
 
-/** Whether a chat was opened by Chief of Staff (its row's small "Chief" tag). */
+/** Whether Ghostex AI opened a GBot's chat (its row wears Ghostex AI's flower). */
 export function openedByChief(chat: Pick<GbotChatItem, 'openedBy'>): boolean {
   return chat.openedBy === 'chief';
 }
