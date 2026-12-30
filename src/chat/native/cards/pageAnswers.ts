@@ -242,22 +242,10 @@ const anotherChangeWaits = ({ machine, pageId, change }: PendingAnswers): boolea
       other.machine.id === machine.id,
   );
 
-/**
- * Whether the page is still open once gxserver has these answers: they name the questions that wait for their Live
- * page (`open`, server/src/visual_pages/cards.rs `send_but`; the desktop's `page_stays_open`).
- */
-export function pageStaysOpen(body: string): boolean {
-  try {
-    const parsed: unknown = JSON.parse(body);
-    return isRecord(parsed) && Array.isArray(parsed.open) && parsed.open.length > 0;
-  } catch {
-    return false;
-  }
-}
-
-function notifySettled(entry: PendingAnswers): void {
+/** `leftOpen`: gxserver says the page is open again, with the cards that wait for their Live page (visual_pages/cards.rs). */
+function notifySettled(entry: PendingAnswers, leftOpen: boolean): void {
   if (anotherChangeWaits(entry)) return;
-  if (!entry.change && pageStaysOpen(entry.body)) {
+  if (!entry.change && leftOpen) {
     // Sent, and back in the Inbox with what is left on it.
     noteInbox(entry.machine.id, entry.pageId, 'notSent', false);
     notifyPageSubmit(entry.machine.id, { type: 'pageSubmitFailed', pageId: entry.pageId, error: '' });
@@ -427,6 +415,7 @@ async function deliver(id: string): Promise<void> {
       let error = '';
       let kept = false;
       let unchanged = false;
+      let leftOpen = false;
       try {
         const { localPort } = await openComputerForward(entry.machine, entry.page);
         const route = entry.change ? 'request-changes' : 'answers';
@@ -437,6 +426,7 @@ async function deliver(id: string): Promise<void> {
         if (isRecord(answer) && typeof answer.error === 'string') error = answer.error;
         kept = isRecord(answer) && answer.kept === true;
         unchanged = isRecord(answer) && answer.unchanged === true;
+        leftOpen = response.ok && isRecord(answer) && answer.leftOpen === true;
       } catch {
         status = null;
       }
@@ -447,7 +437,7 @@ async function deliver(id: string): Promise<void> {
         // Cancelled while this try was on its way, and the computer had taken it by then.
         if (taken && !pending.has(id)) {
           if (entry.change) forgetCancelledChange(entry.machine.id, entry.pageId);
-          notifySettled(entry);
+          notifySettled(entry, leftOpen);
           showToast(PageAnswersCopy.alreadySent(machineNameById(entry.machine.id)), {
             title: PageAnswersCopy.alreadySentTitle,
             kind: 'info',
@@ -459,7 +449,7 @@ async function deliver(id: string): Promise<void> {
       }
       if (taken) {
         remove(entry);
-        notifySettled(entry);
+        notifySettled(entry, leftOpen);
         if (unchanged) {
           // Its answer was taken back and sent again as it was: the agent was told nothing.
           pageSent({ machineId: entry.machine.id, pageId: entry.pageId, state: 'unchanged' });
@@ -675,7 +665,7 @@ async function dropCopy(entry: PendingAnswers): Promise<void> {
     if (isRecord(answer)) {
       if (answer.sent !== true) return;
       if (entry.change) forgetCancelledChange(entry.machine.id, entry.pageId);
-      notifySettled(entry);
+      notifySettled(entry, answer.leftOpen === true);
       sayTooLate();
       return;
     }

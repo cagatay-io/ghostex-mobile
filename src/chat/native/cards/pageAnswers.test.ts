@@ -48,9 +48,11 @@ const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(
 
 /** A page on its computer. The reply to the first try is lost after the computer took it. */
 function computer(knowsOpen: boolean) {
-  const page = { answered: false, agentGot: [] as Body['answers'][], posts: [] as string[] };
+  const page = { answered: false, cardSentElsewhere: false, agentGot: [] as Body['answers'][], posts: [] as string[] };
   const sends = new Set<string>();
   const take = (body: Body): [number, unknown] => {
+    // Another device sent the card that waited: nothing is open any more, and the page is answered as a whole.
+    if (knowsOpen && page.cardSentElsewhere) delete body.open;
     if (page.answered) return [409, { ok: false, error: 'These answers were already sent.' }];
     if (knowsOpen && body.open !== undefined && body.sendId !== undefined) {
       if (!sends.has(body.sendId)) page.agentGot.push(body.answers);
@@ -108,4 +110,14 @@ test('a page with a card that waits for its Live page is sent once and is open a
   const last = chat[chat.length - 1];
   expect([last?.type, last?.error]).toEqual(['pageSubmitFailed', '']);
   expect(chat.some(({ type }) => type === 'pageSubmitSettled')).toBe(false);
+}, 10_000);
+
+test('a page whose waiting card was sent on another device meanwhile is over', async () => {
+  const page = computer(true);
+  page.cardSentElsewhere = true;
+  await sendFrom(page, '4'.repeat(32), { answers: { '#1': 'Yes', '#2': 'Yes' }, open: ['#1'], sendId: 'one press' });
+  expect(page.agentGot.length).toBe(1);
+  expect(page.answered).toBe(true);
+  expect(inbox[inbox.length - 1]).toBe('taken');
+  expect(chat[chat.length - 1]?.type).toBe('pageSubmitSettled');
 }, 10_000);
