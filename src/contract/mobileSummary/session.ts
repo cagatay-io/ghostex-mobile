@@ -192,6 +192,11 @@ export type GhostexSession = {
    */
   coordinatorStandsIn?: true;
   /**
+   * Set by the phone alone, on the workers left behind by a coordinator it is closing: the lists leave them out until
+   * the computer says which coordinator takes them (inventory/optimistic.ts `awaitNextPlace`).
+   */
+  waitsForPlace?: true;
+  /**
    * Started as a coordinator's thread, also by a coordinator on another computer (which leaves the
    * coordinator fields above empty here). Absent otherwise and from an older computer.
    */
@@ -578,6 +583,7 @@ export type GhostexMobileSummary = {
 export function visibleSessions<
   T extends {
     sideChatParentSessionId?: string;
+    waitsForPlace?: true;
     isSubworker?: true;
     coordinatorSessionId?: string;
     leadSessionId?: string;
@@ -586,6 +592,7 @@ export function visibleSessions<
   return sessions.filter(
     (session) =>
       !session.sideChatParentSessionId &&
+      !session.waitsForPlace &&
       !(session.isSubworker && !session.coordinatorSessionId && !session.leadSessionId),
   );
 }
