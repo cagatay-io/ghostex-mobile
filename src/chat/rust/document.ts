@@ -1172,6 +1172,10 @@ export type QueueCapabilities = {
 
 export type QueuedPrompt = {
   id: string;
+  /** What a row is known by from the frame its message is queued in; `id` changes when gxserver answers for it. */
+  key?: string;
+  /** gxserver has not answered for the row yet. Its buttons work; it can't be dragged. */
+  arriving?: boolean;
   /** A normal send held during startup: drawn in the transcript, not above the composer. */
   startupSend?: boolean | null;
   text: string;
