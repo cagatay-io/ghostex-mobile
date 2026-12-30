@@ -38,6 +38,7 @@ import { ratingWords } from '../../../inbox/rating';
 import { SidebarPalette } from '../../../theme/palette';
 import { runSnoozeChoice } from '../../../components/common/dialog/pickSnoozeEnd';
 import { ANSWER_TOUCH, useAnswerGuard, type AnswerGuard } from './AnswerGuard';
+import { coreText } from '../../../i18n/coreText';
 import { AgentMark } from './agentMark';
 import { Glyph, type GlyphName } from './icons';
 import { arr, isTrue, obj, realStr, str, type JsonRecord } from './json';
@@ -1028,7 +1029,7 @@ export function WorkAnswerLine({
         chosen={inBox === index}
         trailing={inBox === index ? undefined : trailing}
         accessibilityLabel={
-          inBox === index ? `${label}, ${IN_CHAT_BOX}` : recommended ? spokenAnswer(str(choice, 'label'), true) : undefined
+          inBox === index ? `${label}, ${coreText(IN_CHAT_BOX)}` : recommended ? spokenAnswer(str(choice, 'label'), true) : undefined
         }
         disabled={(busy || locked) && !picked}
         onPress={() => (command !== null ? answer(command) : undefined)}

@@ -12,6 +12,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
 import { useTranscriptEnv, useTranscriptFlags } from '../context';
+import { coreText } from '../../../../i18n/coreText';
 import { arr, obj, str, type JsonRecord } from '../json';
 import { QuestionFlashFrame } from '../OpenQuestions';
 import { useQuestionFormState } from '../QuestionForm';
@@ -124,7 +125,7 @@ export function InlineAnswers({ mark }: { mark: JsonRecord }) {
 
   let status: { text: string; link: string | null } | null = null;
   if (withdrawn) status = { text: 'Withdrawn', link: null };
-  else if (inBox) status = { text: IN_CHAT_BOX, link: null };
+  else if (inBox) status = { text: coreText(IN_CHAT_BOX), link: null };
   else if (changing) status = { text: 'Pick another answer ·', link: 'Cancel' };
   else if (askedAgain) status = { text: 'Asked again below', link: null };
   else if (phase === 'sending') status = { text: `Sending${words}…`, link: null };

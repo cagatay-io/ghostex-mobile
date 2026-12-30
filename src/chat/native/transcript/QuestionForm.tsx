@@ -44,6 +44,7 @@ import { MenuSheet, type MenuRow } from '../composer/MenuSheet';
 import { questionLink } from '../referenceLabel';
 import { AskCard, AskHead, AskOption, PrimaryButton, SoftButton, answeredColor, askColor } from '../cards/askCard';
 import { useAnswerSlide } from '../cards/askPiece';
+import { coreText } from '../../../i18n/coreText';
 import { arr, obj, str, type JsonRecord } from './json';
 import { SingleLinePill, SingleLineTile } from './singleLineCard';
 import { MONO_FONT, useTranscriptTheme } from './theme';
@@ -315,9 +316,9 @@ export function QuestionFormCard({
             : sendError.length > 0
               ? sendError
               : typeof form.inBox === 'string'
-                ? IN_CHAT_BOX
+                ? coreText(IN_CHAT_BOX)
                 : '';
-  const sendLabel = phase === 'answered' ? 'Sent' : phase === 'queued' ? 'Queued' : str(form, 'submit');
+  const sendLabel = phase === 'answered' ? 'Sent' : phase === 'queued' ? 'Queued' : coreText(str(form, 'submit'));
   const footer = (
     <>
       {status.length > 0 ? (

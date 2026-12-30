@@ -63,6 +63,7 @@ import { nextOptimisticToggle, reconcileOptimisticToggle, type OptimisticToggle 
 import { usePageCountRefresh } from './pageCounts';
 import { ToneButton } from './ToneCard';
 import { RecommendedStar, spokenAnswer } from './askCard';
+import { coreText } from '../../../i18n/coreText';
 import { AgentMark } from './agentMark';
 import { AutopilotLine, hasAutopilotLine, type AutopilotLeave } from './AutopilotLine';
 import { BoardRelayButtons } from './RelayedApprovalCard';
@@ -2068,7 +2069,7 @@ function DockRow({
   // The opened sheet keeps its full-width title. In the list, chips go below
   // the title so neither a source count nor an answer can displace it.
   // A snoozed row with buttons says when it is back beside them instead (`snoozedAge`).
-  const age = snoozedAge.length > 0 && answerButtons !== null && !autopilotButtons ? '' : shortAge(str(row, 'age'));
+  const age = snoozedAge.length > 0 && answerButtons !== null && !autopilotButtons ? '' : isTrue(row, 'inBox') ? coreText(str(row, 'age')) : shortAge(str(row, 'age'));
   const titleLine = (
     <Pressable
       accessibilityRole={tapRow || showMenu ? 'button' : 'text'}
