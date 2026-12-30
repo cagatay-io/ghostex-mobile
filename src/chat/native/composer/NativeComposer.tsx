@@ -29,6 +29,7 @@ import {
   type LayoutChangeEvent,
   type ViewInstance,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { UserAction } from '../../rust/actions';
 import type { ChatDocument } from '../../rust/document';
@@ -122,7 +123,8 @@ import { WorktreeTray } from './WorktreeTray';
 import { useOptionalNativeChatUi } from '../transcript/context';
 import { useChatGlassFills } from '../transcript/glassFills';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
-import { LIST_GAP, QueueList } from './QueueList';
+import { LIST_GAP, QueueLine, QueueList, QueuePanelList, queueRows } from './QueueList';
+import { useQueuePanel } from './useQueuePanel';
 import { createDraftReferenceParser, type ComposerReference } from './references';
 import { SendControl } from './SendControl';
 import { StatusLine, statusLineReserved } from './StatusLine';
@@ -380,6 +382,7 @@ export function NativeComposer({
   const styles = useStyles();
   const P = useTranscriptTheme();
   const glassFills = useChatGlassFills(P);
+  const insets = useSafeAreaInsets();
   // A chat in a pane slot: the compact form (see the head of this file).
   const compact = useChatPlacement().inPane;
   const serves = useCallback(
@@ -616,6 +619,13 @@ export function NativeComposer({
     );
   }, []);
   const field = useRef<ComposerInputHandle>(null);
+  const focusField = useCallback(() => field.current?.focus(), []);
+  // A Live page's own box has no queue of its own to fold.
+  const queuePanel = useQueuePanel({
+    messages: document === null || pageBox ? 0 : queueRows(document).length,
+    chat: `${projectId}:${sessionId}`,
+    focusField,
+  });
   const chatEnterSends = useChatEnterSends();
   const chatAutoList = useChatAutoList();
   const chatMinLines = useSettingsStore((state) => state.settings.chatComposerMinLines);
@@ -1657,7 +1667,7 @@ export function NativeComposer({
       : strip;
 
   return (
-    <KeyboardLiftedView style={styles.root} padBelow={false} floating>
+    <KeyboardLiftedView style={styles.root} padBelow={false} floating standsOn={queuePanel.height}>
       {(bottom) => (
         <>
           {/* A draft saved elsewhere is offered by the Saved draft pill in the box's pill strip (`cards/SavedDraftPill.tsx`). */}
@@ -1900,7 +1910,11 @@ export function NativeComposer({
                       onDropFailed={chat.dropFailedPicture}
                     />
                   ) : null}
-                  {document !== null ? <QueueList document={document} dispatch={dispatch} /> : null}
+                  {document === null ? null : queuePanel.folds ? (
+                    <QueueLine document={document} open={queuePanel.open} onPress={queuePanel.toggle} />
+                  ) : (
+                    <QueueList document={document} dispatch={dispatch} />
+                  )}
                   <View style={[styles.editorRow, oneRow ? styles.oneRowEditor : null]}>
                         <View
                           ref={fieldRef}
@@ -1914,6 +1928,7 @@ export function NativeComposer({
                               ...input,
                               focused: () => {
                                 setFocused(true);
+                                queuePanel.focused();
                                 if (machineId !== null) chatBoxFocused(attachSessionKey(machineId, sessionId));
                                 onFocusChange?.(true);
                                 input.focused();
@@ -2071,6 +2086,20 @@ export function NativeComposer({
               </View>
             ) : null}
           </View>
+          {document !== null && queuePanel.height > 0 ? (
+            <View style={styles.queuePanel}>
+              <QueuePanelList
+                document={document}
+                dispatch={(action) => {
+                  dispatch(action);
+                  // Its words go into the box, to be changed there.
+                  if (action.type === 'removeQueue' && action.edit === true) focusField();
+                }}
+                height={queuePanel.height}
+                bottomInset={insets.bottom}
+              />
+            </View>
+          ) : null}
           <MenuSheet
             rows={menu?.kind === 'rows' ? menu.rows : null}
             {...(menu?.kind === 'rows' && menu.title !== undefined ? { title: menu.title } : {})}
@@ -2199,6 +2228,7 @@ const useStyles = themedStyles((P) => ({
     overflow: 'hidden',
   },
   dockFocused: { borderColor: P.ring },
+  queuePanel: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   card: { overflow: 'hidden' },
   statusLine: { paddingHorizontal: 10, paddingBottom: 4 },
   /** The box's content under the strip. */

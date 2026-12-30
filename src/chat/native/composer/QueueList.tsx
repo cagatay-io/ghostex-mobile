@@ -1,23 +1,18 @@
 /**
- * Ghostex's own prompt queue above the input (`queue.rs`, React's `session-chat-queue-rows.tsx`):
- * a row per prompt, a queued suggestion being one too, with its grip, preview, and Retry / Edit / Pause /
- * Send now / Delete. Why a message was not sent stands whole under it. A phone has no
- * hover, so the controls stay on screen (React's `@media (hover: none)` rule). Dragging the grip
- * moves a row (`moveQueue`, the drop desktop sends).
+ * Ghostex's own prompt queue (`queue.rs` on the computer): a message, a queued suggestion being one too, has its words
+ * on one row and its state with Edit / Pause / Send now / Delete on the row under them. Why a message was not sent
+ * stands whole under it. A phone has no hover, so the buttons stay on screen. Holding a message, then dragging, moves
+ * it (`moveQueue`, the drop desktop sends).
+ *
+ * One or two stand in the chat box (`QueueList`); from three on the box has one line (`QueueLine`) and the messages
+ * open in the keyboard's place (`QueuePanelList`, `useQueuePanel.ts` with the user's words).
  */
 
 import { coreText } from '../../../i18n/coreText';
+import { t } from '../../../i18n';
+import { fill } from '../../../i18n/fill';
 import { useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Animated,
-  PanResponder,
-  Pressable,
-  ScrollView,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Animated, PanResponder, Pressable, ScrollView, Text, View } from 'react-native';
 import { create } from 'zustand';
 
 import type { UserAction } from '../../rust/actions';
@@ -27,33 +22,32 @@ import { Glyph as CardGlyph } from '../cards/icons';
 import { suggestionIcon } from '../cards/InboxStatuses';
 import { PictureTile } from './AttachmentPreviews';
 import { Markdown } from '../transcript/markdown/Markdown';
+import { queueFolds } from './queuePanelPhase';
 import { Sheet } from './Sheet';
 import { useDispatchWithAnswerCancel } from '../transcript/context';
 import { PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { GhostexUiScale, colorWithOpacity } from '../../../theme/palette';
 
-/** A row with one line of words, and what one counts as until it is drawn. */
-const ROW_HEIGHT = 34;
-/** Its inside, between the borders: the grip, the words and the buttons share it. */
-const LINE_HEIGHT = ROW_HEIGHT - 2;
+/** A message in the chat box, and what one counts as until it is drawn. */
+const ROW_HEIGHT = 62;
 const ROW_GAP = 4;
 const LIST_FOOT = 6;
-/** The least the words get beside the row's status and buttons, which go under them otherwise. */
-const WORDS_ROOM = 150;
 /** What the chat box puts under the list (`NativeComposer.tsx` `cardBody`). */
 export const LIST_GAP = 6;
-const LIST_MOST = 5 * (ROW_HEIGHT + ROW_GAP);
+/** The rows scroll past this, so the box never covers the chat. */
+const LIST_MOST = 190;
+/** The folded queue's one line. */
+const FOLDED_HEIGHT = 38;
+/** A finger that rests this long on a message holds it, and can move it. */
+const HOLD_MS = 350;
 const SUGGESTION_LINE = Math.round(PROSE_SIZE * 1.45);
 
 /**
- * A failed row's line, in the chat's one wording for a message that did not go out (core `composer/delivery_card.rs`
- * `plain_reason`): the reason without the instructions written into it, since the row's buttons say what to do.
+ * Why a message did not go out, in the chat's one wording for it (core `composer/delivery_card.rs` `plain_reason`):
+ * without "Not sent", which the row's state says, and without the instructions its buttons stand for.
  */
-function notSent(reason: string | null | undefined): string {
-  let text = (reason ?? '').trim();
-  for (const lead of ['Not sent.', 'Not sent:', 'Not delivered:']) {
-    if (text.startsWith(lead)) text = text.slice(lead.length).trimStart();
-  }
+function whyNotSent(reason: string | null | undefined): string {
+  let text = (reason ?? '').trim().replace(/^Not (sent[.:]|delivered:)\s*/u, '');
   for (const tail of [
     ' Retry, or open Terminal view to check it.',
     ' Open Terminal view to check it.',
@@ -61,11 +55,11 @@ function notSent(reason: string | null | undefined): string {
   ]) {
     if (text.endsWith(tail)) text = text.slice(0, -tail.length).trimEnd();
   }
-  return text.length > 0 ? `${coreText('Not sent')}. ${coreText(text)}` : coreText('Not sent');
+  return text === 'Not sent' ? '' : coreText(text);
 }
 
 /** The messages the list draws: a send held during startup is drawn in the transcript. */
-const queueRows = (document: ChatDocument): QueuedPrompt[] =>
+export const queueRows = (document: ChatDocument): QueuedPrompt[] =>
   document.queue.capabilities.supported ? document.queue.prompts.filter((prompt) => prompt.startupSend !== true) : [];
 
 /**
@@ -88,24 +82,92 @@ export function useQueueListHeight(document: ChatDocument | null): number {
   const heights = useRowHeights();
   const rows = document === null ? [] : queueRows(document);
   if (rows.length === 0) return 0;
+  if (queueFolds(rows.length)) return FOLDED_HEIGHT + LIST_GAP;
   const tall = rows.reduce((sum, row) => sum + (heights[rowKey(row)] ?? ROW_HEIGHT) + ROW_GAP, LIST_FOOT - ROW_GAP);
   return Math.min(LIST_MOST, tall) + LIST_GAP;
+}
+
+/** The folded queue: how many messages wait, how many of them are paused, and how many were not sent. */
+export function QueueLine({ document, open, onPress }: { document: ChatDocument; open: boolean; onPress: () => void }) {
+  const styles = useStyles();
+  const P = useTranscriptTheme();
+  const prompts = queueRows(document);
+  const paused = prompts.filter((prompt) => prompt.paused === true).length;
+  const failed = prompts.filter((prompt) => prompt.state === 'failed').length;
+  const parts = [
+    fill('{count} queued', { count: prompts.length }),
+    paused > 0 ? fill('{count} paused', { count: paused }) : '',
+    failed > 0 ? fill('{count} not sent', { count: failed }) : '',
+  ];
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={parts.filter((part) => part.length > 0).join(', ')}
+      accessibilityState={{ expanded: open }}
+      hitSlop={{ bottom: 4 }}
+      onPress={onPress}
+      style={({ pressed }) => [styles.folded, pressed ? styles.actionPressed : null]}
+    >
+      <Glyph name="stack-push" size={16} color={P.muted} />
+      <Text style={styles.foldedCount} numberOfLines={1}>
+        {parts[0]}
+      </Text>
+      {paused > 0 ? (
+        <Text style={styles.foldedPart} numberOfLines={1}>
+          {parts[1]}
+        </Text>
+      ) : null}
+      {failed > 0 ? (
+        <Text style={[styles.foldedPart, styles.foldedFailed]} numberOfLines={1}>
+          {parts[2]}
+        </Text>
+      ) : null}
+      <View style={styles.foldedChevron}>
+        <Glyph name={open ? 'chevron-down' : 'chevron-up'} size={17} color={P.muted} />
+      </View>
+    </Pressable>
+  );
+}
+
+/** The whole queue in the keyboard's place, under the chat box. */
+export function QueuePanelList({
+  document,
+  dispatch,
+  height,
+  bottomInset,
+}: {
+  document: ChatDocument;
+  dispatch: (action: UserAction) => void;
+  height: number;
+  /** The gesture bar's or home indicator's room, which the last message scrolls clear of. */
+  bottomInset: number;
+}) {
+  const styles = useStyles();
+  return (
+    <View style={[styles.panel, { height }]}>
+      <QueueList document={document} dispatch={dispatch} panelInset={bottomInset} />
+    </View>
+  );
 }
 
 export function QueueList({
   document,
   dispatch: rawDispatch,
+  panelInset,
 }: {
   document: ChatDocument;
   dispatch: (action: UserAction) => void;
+  /** In the keyboard's place: the rows fill it, with larger buttons, and end this far above its bottom. */
+  panelInset?: number;
 }) {
+  const inPanel = panelInset !== undefined;
   const styles = useStyles();
   const dispatch = useDispatchWithAnswerCancel(rawDispatch);
   // The row whose status chip was tapped or held: its full sentence shows under the list.
   const [shown, setShown] = useState<{ id: string; part: RowDetail } | null>(null);
   // The row whose message shows in the sheet (a tap on the row).
   const [opened, setOpened] = useState<string | null>(null);
-  // The row a finger holds by its grip. The list keeps still meanwhile: iOS scrolls it along with the drag otherwise.
+  // The row a finger holds. The list keeps still meanwhile: iOS scrolls it along with the drag otherwise.
   const [dragged, setDragged] = useState<string | null>(null);
   const prompts = queueRows(document);
   const capabilities = document.queue.capabilities;
@@ -131,10 +193,16 @@ export function QueueList({
     return to;
   };
   return (
-    <View style={styles.list} accessibilityLabel="Queued prompts">
+    <View
+      style={[styles.list, inPanel ? styles.fill : null]}
+      accessibilityLabel={fill('{count} queued', { count: prompts.length })}
+    >
       <ScrollView
-        style={styles.rows}
-        contentContainerStyle={styles.rowsContent}
+        style={inPanel ? styles.fill : styles.rows}
+        contentContainerStyle={[
+          styles.rowsContent,
+          inPanel ? [styles.panelRows, { paddingBottom: 12 + panelInset }] : null,
+        ]}
         nestedScrollEnabled
         scrollEnabled={dragged === null}
         keyboardShouldPersistTaps="always"
@@ -146,6 +214,7 @@ export function QueueList({
             index={index}
             dropAt={dropAt}
             canDrag={canDrag}
+            inPanel={inPanel}
             dragging={dragged === prompt.id}
             onDragging={(on) => setDragged((current) => (on ? prompt.id : current === prompt.id ? null : current))}
             blocked={blocked}
@@ -168,7 +237,10 @@ export function QueueList({
         ))}
       </ScrollView>
       {detail.length > 0 ? (
-        <Text style={styles.waitReason} accessibilityRole="text">
+        <Text
+          style={[styles.waitReason, inPanel ? [styles.panelReason, { paddingBottom: 8 + panelInset }] : null]}
+          accessibilityRole="text"
+        >
           {detail}
         </Text>
       ) : null}
@@ -200,12 +272,17 @@ function QueuedMessageSheet({
   const marked = prompt?.detailMarkdown ?? '';
   const images = (marked.length > 0 ? prompt?.detailImages : prompt?.images) ?? [];
   const words = (prompt?.detailText ?? '').length > 0 ? (prompt?.detailText ?? '') : (prompt?.text ?? '');
-  const status = prompt === undefined ? '' : prompt.state === 'failed' ? coreText('Not sent') : coreText((prompt.waitLabel ?? '').trim());
+  const status =
+    prompt === undefined
+      ? ''
+      : prompt.state === 'failed'
+        ? coreText('Not sent')
+        : coreText((prompt.waitLabel ?? '').trim());
   return (
     <Sheet
       visible={prompt !== undefined}
       onClose={onClose}
-      title={(prompt?.detailTitle ?? '').length > 0 ? prompt?.detailTitle : 'Queued message'}
+      title={(prompt?.detailTitle ?? '').length > 0 ? prompt?.detailTitle : t('Queued message')}
       subtitle={status.length > 0 ? status : undefined}
       maxHeight="85%"
     >
@@ -294,6 +371,7 @@ function QueueRow({
   index,
   dropAt,
   canDrag,
+  inPanel,
   dragging,
   onDragging,
   blocked,
@@ -309,7 +387,8 @@ function QueueRow({
   index: number;
   dropAt: (from: number, dy: number) => number;
   canDrag: boolean;
-  /** A finger holds this row by its grip. */
+  inPanel: boolean;
+  /** A finger holds this row. */
   dragging: boolean;
   onDragging: (on: boolean) => void;
   blocked: boolean;
@@ -331,7 +410,9 @@ function QueueRow({
   const failed = prompt.state === 'failed';
   const paused = prompt.paused === true;
   const reason = waitReason(prompt);
-  const label = coreText((prompt.waitLabel ?? '').trim());
+  const label =
+    coreText((prompt.waitLabel ?? '').trim()) ||
+    coreText(failed ? 'Not sent' : paused ? 'Paused' : prompt.state === 'sending' ? 'Sending' : 'Waiting');
   const moreLines = prompt.moreLines ?? '';
   const fullText = prompt.fullText ?? '';
   const pictures = prompt.images?.length ?? 0;
@@ -343,8 +424,6 @@ function QueueRow({
   // gxserver has not answered for it yet: its buttons work, only its place is not known.
   const arriving = prompt.arriving === true;
   const movable = canDrag && !busy && !arriving;
-  const { width: windowWidth, fontScale } = useWindowDimensions();
-  const wordsRoom = Math.min(WORDS_ROOM * fontScale, windowWidth / 2);
   const latest = useRef({ index, dropAt, onMove, onDragging });
   latest.current = { index, dropAt, onMove, onDragging };
   const key = rowKey(prompt);
@@ -357,33 +436,40 @@ function QueueRow({
       latest.current.onDragging(false);
     };
   }, [movable, offset]);
+  /** The finger rested on the message: the drag that follows moves it. */
+  const held = useRef(false);
+  const moving = useRef(false);
+  const letGo = () => {
+    held.current = false;
+    moving.current = false;
+    offset.setValue(0);
+    latest.current.onDragging(false);
+  };
   const responder = useRef(
     PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponderCapture: () => held.current,
       onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: () => latest.current.onDragging(true),
+      onPanResponderGrant: () => {
+        moving.current = true;
+      },
       onPanResponderMove: (_, gesture) => offset.setValue(gesture.dy),
       onPanResponderRelease: (_, gesture) => {
         const { index: from, dropAt: placeFor, onMove: move } = latest.current;
-        offset.setValue(0);
-        latest.current.onDragging(false);
+        letGo();
         move(placeFor(from, gesture.dy));
       },
-      onPanResponderTerminate: () => {
-        offset.setValue(0);
-        latest.current.onDragging(false);
-      },
+      onPanResponderTerminate: letGo,
     }),
   ).current;
 
   // A row on its way to the agent can't be changed any more, so it has no buttons (desktop native_chat/queue.rs).
-  const actions: { glyph: GlyphName; label: string; action: UserAction; show: boolean }[] = [
+  const actions: { glyph: GlyphName; label: string; action: UserAction; show: boolean; words?: boolean }[] = [
     {
       glyph: 'refresh',
       label: 'Retry',
       action: { type: 'retryQueue', promptId: prompt.id },
       show: capabilities.canRetry && failed && !onCard && !blocked,
+      words: true,
     },
     {
       glyph: 'pencil',
@@ -399,6 +485,7 @@ function QueueRow({
       label: paused ? 'Resume' : 'Pause',
       action: { type: 'pauseQueue', promptId: prompt.id, paused: !paused },
       show: prompt.canPause === true,
+      words: true,
     },
     {
       glyph: 'arrow-up',
@@ -415,89 +502,82 @@ function QueueRow({
     },
   ];
 
+  const why = failed ? whyNotSent(prompt.errorMessage) : '';
   return (
     <Animated.View
+      {...responder.panHandlers}
       onLayout={(event) => setRowHeight(key, event.nativeEvent.layout.height)}
       style={[
         styles.row,
+        inPanel ? styles.rowInPanel : null,
         paused ? styles.rowPaused : null,
         dragging ? styles.rowDragging : null,
         { transform: [{ translateY: offset }], zIndex: dragging ? 2 : 0 },
       ]}
     >
-      <View style={styles.line}>
-        {movable ? (
-          <View
-            {...responder.panHandlers}
-            style={styles.grip}
-            accessibilityRole="adjustable"
-            accessibilityLabel="Reorder queued prompt"
-          >
-            <Glyph name="grip-vertical" size={15} color={P.muted} strokeWidth={1.8} />
-          </View>
-        ) : (
-          <View style={[styles.grip, busy || arriving ? null : styles.gripInert]}>
-            {busy || arriving ? (
-              <ActivityIndicator size="small" color={P.muted} />
-            ) : (
-              <Glyph name="grip-vertical" size={15} color={P.muted} strokeWidth={1.8} />
-            )}
-          </View>
-        )}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${prompt.preview}. Show the whole message`}
-          disabled={opens === false}
-          onPress={onOpen}
-          style={({ pressed }) => [styles.body, { minWidth: wordsRoom }, pressed ? styles.bodyPressed : null]}
-        >
-          <Text
-            style={[
-              styles.text,
-              failed ? styles.textFailed : null,
-              prompt.state === 'sending' ? styles.textSending : null,
-            ]}
-            // The rest is a tap away: the row opens the whole message.
-            numberOfLines={2}
-          >
-            {prompt.preview}
-          </Text>
-        </Pressable>
-        <Pressable accessible={false} disabled={opens === false} onPress={onOpen} style={styles.side}>
+      {/* CDXC:SessionChat 2026-11-29 DECISION: User (Q5373) wants a tap anywhere on the row to open the message. */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${prompt.preview}. Show the whole message`}
+        disabled={opens === false && !movable}
+        delayLongPress={HOLD_MS}
+        onPress={() => {
+          if (opens) onOpen();
+        }}
+        onLongPress={() => {
+          if (!movable) return;
+          held.current = true;
+          onDragging(true);
+        }}
+        onPressOut={() => {
+          // Lifted without a drag. One that has started took the touch over and lets go itself.
+          if (!held.current) return;
+          setTimeout(() => {
+            if (!moving.current) letGo();
+          }, 0);
+        }}
+        style={({ pressed }) => (pressed ? styles.bodyPressed : null)}
+      >
+        <Text style={[styles.text, prompt.state === 'sending' ? styles.textSending : null]} numberOfLines={1}>
+          {prompt.preview}
+        </Text>
+        {/* The words' row and this one never share a line, so no state, number or button can lie over the words. */}
+        <View style={styles.under}>
           <View style={styles.facts}>
+            {/* CDXC:SessionChat 2026-11-25 DECISION: User (Q4865): the state is short, worded by gxserver (`waitLabel`,
+              wait_reason.rs) as on the desktop, and its sentence shows on a tap (the desktop's tooltip). */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={reason.length > 0 ? reason : label}
+              accessibilityState={{ expanded: shownPart === 'wait' }}
+              disabled={reason.length === 0}
+              hitSlop={6}
+              onPress={() => onDetailPress('wait', false)}
+              style={styles.state}
+            >
+              {busy || arriving ? (
+                <ActivityIndicator size="small" color={P.muted} style={styles.spinner} />
+              ) : (
+                <Glyph
+                  name={failed ? 'alert-triangle' : paused ? 'mode-pause' : 'clock'}
+                  size={13}
+                  color={failed ? P.error : P.muted}
+                />
+              )}
+              <Text style={[styles.stateText, failed ? styles.foldedFailed : null]} numberOfLines={1}>
+                {label}
+              </Text>
+            </Pressable>
+            {pictures > 0 ? (
+              <View style={styles.pictures} accessibilityLabel={prompt.picturesLabel}>
+                <Glyph name="photo" size={13} color={P.muted} />
+                <Text style={styles.stateText}>{pictures}</Text>
+              </View>
+            ) : null}
             {moreLines.length > 0 && fullText.length > 0 ? (
-              // CDXC:SessionChat 2026-11-29 DECISION: supersedes Q4866's tap on "+N lines" showing the message under
-              // the list: User (Q5373) wants a tap anywhere on the row to open the message, so the count is plain words
-              // in the row and the whole message is in the sheet (desktop keeps the hover tooltip).
               <Text style={styles.moreLinesText} numberOfLines={1}>
                 {moreLines}
               </Text>
-            ) : null}
-            {pictures > 0 ? (
-              <View style={styles.pictureChip} accessibilityLabel={prompt.picturesLabel}>
-                <Glyph name="photo" size={11} color={P.muted} />
-                <Text style={styles.waitChipText}>{pictures}</Text>
-              </View>
-            ) : null}
-            {reason.length > 0 && label.length > 0 ? (
-              // CDXC:SessionChat 2026-11-25 DECISION: User (Q4865, "chip"): the status is a short chip on
-              // the row's right, worded by gxserver (`waitLabel`, wait_reason.rs) as on the desktop, and
-              // "the full text on hovering on that status pill": a phone has no hover, so a tap or a hold
-              // on the chip shows the sentence, as the (i) of a background task does (WorkingStrip.tsx).
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={reason}
-                accessibilityState={{ expanded: shownPart === 'wait' }}
-                hitSlop={6}
-                onPress={() => onDetailPress('wait', false)}
-                onLongPress={() => onDetailPress('wait', true)}
-                style={({ pressed }) => [styles.waitChip, pressed ? styles.actionPressed : null]}
-              >
-                <Glyph name={paused ? 'mode-pause' : 'clock'} size={11} color={P.muted} />
-                <Text style={styles.waitChipText} numberOfLines={1}>
-                  {label}
-                </Text>
-              </Pressable>
             ) : null}
           </View>
           <View style={styles.actions}>
@@ -505,91 +585,96 @@ function QueueRow({
               .filter((entry) => entry.show && !busy)
               .map((entry) => (
                 <Pressable
-                  key={entry.label}
+                  key={entry.glyph === 'player-play' ? 'mode-pause' : entry.glyph}
                   accessibilityRole="button"
-                  accessibilityLabel={entry.label}
-                  hitSlop={4}
+                  accessibilityLabel={t(entry.label)}
+                  hitSlop={{ top: 4, bottom: 4 }}
                   onPress={() => dispatch(entry.action)}
-                  style={({ pressed }) => [styles.action, pressed ? styles.actionPressed : null]}
+                  style={({ pressed }) => [
+                    styles.action,
+                    inPanel ? styles.actionInPanel : null,
+                    pressed ? styles.actionPressed : null,
+                  ]}
                 >
-                  <Glyph name={entry.glyph} size={15} color={P.muted} />
+                  <Glyph name={entry.glyph} size={inPanel ? 17 : 15} color={P.muted} />
+                  {inPanel && entry.words === true ? (
+                    <Text style={styles.actionText} numberOfLines={1}>
+                      {t(entry.label)}
+                    </Text>
+                  ) : null}
                 </Pressable>
               ))}
           </View>
-        </Pressable>
-      </View>
-      {failed ? (
-        <View style={styles.error}>
-          <View style={styles.errorIcon}>
-            <Glyph name="alert-triangle" size={13} color={P.error} />
-          </View>
-          <Text style={styles.errorText}>{notSent(prompt.errorMessage)}</Text>
         </View>
-      ) : null}
+      </Pressable>
+      {why.length > 0 ? <Text style={styles.errorText}>{why}</Text> : null}
     </Animated.View>
   );
 }
 
 const useStyles = themedStyles((P) => ({
+  /** From edge to edge of the box, right under its strip (`cardBody`'s own padding taken back). */
+  folded: {
+    minHeight: FOLDED_HEIGHT,
+    marginTop: -10,
+    marginHorizontal: -14,
+    paddingLeft: 16,
+    paddingRight: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: P.border,
+  },
+  foldedCount: { flexShrink: 1, color: P.foreground, fontSize: 13.5, fontWeight: '500' },
+  foldedPart: { flexShrink: 1, color: P.muted, fontSize: 13.5 },
+  foldedFailed: { color: P.error },
+  foldedChevron: { marginLeft: 'auto' },
+  panel: { backgroundColor: P.cardPanel },
+  panelRows: { paddingTop: 10, paddingHorizontal: 12, gap: 6 },
+  panelReason: { paddingHorizontal: 24, paddingTop: 4 },
+  fill: { flex: 1 },
   list: { gap: ROW_GAP },
-  /** The rows scroll past the room of five one-line ones, so the box never covers the chat. */
   rows: { flexGrow: 0, flexShrink: 0, maxHeight: LIST_MOST },
   rowsContent: { gap: ROW_GAP, paddingBottom: LIST_FOOT },
   row: {
-    minHeight: ROW_HEIGHT,
-    borderRadius: GhostexUiScale.chat,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: 'transparent',
-    paddingRight: 2,
+    paddingLeft: 11,
+    paddingRight: 4,
+    paddingTop: 6,
     backgroundColor: P.panel,
   },
-  /**
-   * The words with their status and buttons, which go under them where both don't fit. Nothing in here may keep a
-   * width of its own beside the words: "+1 line" did, and lay under the "Paused" chip on a phone (30 Dec 2026).
-   */
-  line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: 4 },
-  side: {
-    maxWidth: '100%',
-    marginLeft: 'auto',
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'flex-end',
-    columnGap: 4,
-  },
-  facts: { maxWidth: '100%', flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
-  actions: { flexDirection: 'row', gap: 4 },
-  rowPaused: { opacity: 0.55, borderStyle: 'dashed', borderColor: P.border },
-  rowDragging: { backgroundColor: P.cardPanel, opacity: 0.9 },
-  grip: { width: 26, height: LINE_HEIGHT, alignItems: 'center', justifyContent: 'center' },
-  gripInert: { opacity: 0.35 },
-  body: {
-    flex: 1,
-    minHeight: LINE_HEIGHT,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 4,
-    borderRadius: 6,
-  },
-  bodyPressed: { backgroundColor: P.controlPressed },
-  text: {
-    flex: 1,
-    minWidth: 0,
-    paddingVertical: (LINE_HEIGHT - 18) / 2,
-    color: P.muted,
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  pictureChip: {
-    marginTop: (LINE_HEIGHT - 22) / 2,
+  rowInPanel: { paddingTop: 8, paddingBottom: 2 },
+  rowPaused: { borderStyle: 'dashed', borderColor: P.border, backgroundColor: 'transparent' },
+  rowDragging: { backgroundColor: P.cardPanel, borderColor: P.border, opacity: 0.95 },
+  bodyPressed: { opacity: 0.7 },
+  text: { paddingRight: 7, color: P.foreground, fontSize: 14, lineHeight: 20 },
+  textSending: { opacity: 0.7 },
+  /** The state on the left, the buttons on the right; they take a row each where both don't fit. */
+  under: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8 },
+  facts: { flexGrow: 1, flexShrink: 1, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 10 },
+  state: { flexShrink: 1, minHeight: 28, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  stateText: { flexShrink: 1, color: P.muted, fontSize: 12 },
+  spinner: { width: 13, height: 13, transform: [{ scale: 0.65 }] },
+  pictures: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  moreLinesText: { flexShrink: 1, color: P.muted, fontSize: 12 },
+  actions: { marginLeft: 'auto', maxWidth: '100%', flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end' },
+  action: {
+    minWidth: 36,
+    height: 32,
+    borderRadius: 8,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    flexShrink: 0,
-    height: 22,
-    paddingHorizontal: 8,
-    borderRadius: 11,
-    backgroundColor: colorWithOpacity(P.foreground, 6),
+    justifyContent: 'center',
+    gap: 5,
   },
+  actionInPanel: { minWidth: 40, minHeight: 36, height: undefined, paddingHorizontal: 9 },
+  actionText: { flexShrink: 1, color: P.muted, fontSize: 13 },
+  actionPressed: { backgroundColor: P.controlPressed },
+  errorText: { paddingRight: 8, paddingBottom: 8, color: P.cardMuted, fontSize: 12, lineHeight: 16 },
+  waitReason: { color: P.muted, fontSize: 11.5, paddingHorizontal: 11 },
   sheetScroll: { flexGrow: 0 },
   sheetContent: { paddingHorizontal: 16, paddingBottom: 12, gap: 12 },
   sheetText: { color: P.foreground, fontSize: PROSE_SIZE, lineHeight: Math.round(PROSE_SIZE * 1.45) },
@@ -605,42 +690,4 @@ const useStyles = themedStyles((P) => ({
   },
   suggestionBack: { width: 40, height: 40, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   sheetPictures: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  textFailed: { color: P.muted },
-  textSending: { opacity: 0.7 },
-  /** Under the message, in line with its words past the grip. */
-  error: { flexDirection: 'row', gap: 5, paddingLeft: 26 + 4, paddingRight: 10, paddingBottom: 8 },
-  errorIcon: { height: 16, justifyContent: 'center' },
-  errorText: { flex: 1, minWidth: 0, color: P.cardMuted, fontSize: 11.5, lineHeight: 16 },
-  waitReason: { color: P.muted, fontSize: 11.5, paddingLeft: 26, paddingRight: 8 },
-  waitChip: {
-    marginTop: (LINE_HEIGHT - 22) / 2,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    flexShrink: 1,
-    minWidth: 0,
-    height: 22,
-    paddingHorizontal: 8,
-    marginLeft: 2,
-    borderRadius: 11,
-    backgroundColor: colorWithOpacity(P.foreground, 6),
-  },
-  waitChipText: { flexShrink: 1, color: P.muted, fontSize: 11.5 },
-  moreLinesText: {
-    flexShrink: 0,
-    paddingHorizontal: 4,
-    paddingVertical: (LINE_HEIGHT - 18) / 2,
-    lineHeight: 18,
-    color: colorWithOpacity(P.muted, 75),
-    fontSize: 11.5,
-  },
-  action: {
-    width: 30,
-    height: 30,
-    marginTop: (LINE_HEIGHT - 30) / 2,
-    borderRadius: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionPressed: { backgroundColor: P.controlPressed },
 }));
