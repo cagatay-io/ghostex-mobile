@@ -1115,6 +1115,12 @@ export function NativeComposer({
         setMenu({ kind: 'model' });
         return;
       }
+      if (kind === 'account') {
+        if (obj(document.accountPanel) !== null) {
+          setMenu({ kind: 'rows', rows: [{ accounts: document.accountPanel }] });
+        }
+        return;
+      }
       if (kind === 'context') {
         setMenu({ kind: 'rows', rows: [{ context: document.contextMeter }] });
         return;

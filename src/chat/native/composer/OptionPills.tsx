@@ -13,13 +13,14 @@ import Svg, { Circle } from 'react-native-svg';
 import { LETTERED_LOGO_SIZE, LetteredMark } from '../../../components/common/LetteredMark';
 import { AGENT_ICONS } from '../../../assets/agentIcons.generated';
 import type { ChatDocument } from '../../rust/document';
+import { AccountRing, accountRingOf } from './AccountRing';
 import { agentAccent } from './agentColors';
 import { Glyph } from './icons';
 import { arr, isTrue, num, obj, str, type JsonRecord } from './json';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { sessionDetailsRingOf } from '../cards/SessionDetailsSheet';
 
-export type PillKind = 'model' | 'options' | 'context';
+export type PillKind = 'account' | 'model' | 'options' | 'context';
 
 /** Codex's permission modes take the colour of the Claude mode closest to them (`option_pills.rs`). */
 const MODE_COLORS: Record<string, [mode: 'advance' | 'pause', color: string]> = {
@@ -78,6 +79,8 @@ const AGENT_CHIP_PADDING = 8;
 export function optionPillsLeadIn(document: ChatDocument, modelOnly = false): number {
   const labels = obj(document.optionLabels);
   if (str(obj(labels?.agentChip), 'name').length > 0) return AGENT_CHIP_PADDING;
+  // The account's circle is itself the edge that lines up.
+  if (accountRingOf(document) !== null) return 0;
   if (isTrue(labels, 'showModel')) return PILL_PADDING;
   if (modelOnly) return 0;
   const merged = obj(document.modelMenu) !== null;
@@ -124,6 +127,22 @@ export function OptionPills({
   // While the chat has the Session details panel its ring in the pill strip is the context meter
   // (`PillsStrip.tsx`), so this one steps aside; a computer that cannot serve the panel keeps it.
   const context = sessionDetailsRingOf(document) === null ? obj(document.contextMeter) : null;
+  const accountRing = accountRingOf(document);
+  // CDXC:AgentProviders 2026-12-24 DECISION: User: "we moved the number/letters outside of the icon and it's not
+  // nice". The account's letters sit on a larger, faded logo, as in the computer's chat box (account_ring.rs).
+  // Supersedes the letters beside the logo of 2026-12-23 (Q2389 A).
+  const agentMark =
+    AgentIcon === undefined ? null : indicator.length > 0 ? (
+      <View style={accountRing === null ? styles.accountMark : null}>
+        <LetteredMark
+          logo={<AgentIcon size={LETTERED_LOGO_SIZE} color={agentAccent(agentIcon, P.light)} />}
+          letters={indicator}
+          color={agentIcon === 'codex' ? '#7db8fb' : P.muted}
+        />
+      </View>
+    ) : (
+      <AgentIcon size={14} color={agentAccent(agentIcon, P.light)} />
+    );
   const badges = (
     <>
       {isTrue(labels, 'fast') ? <Glyph name="bolt" size={13} color={P.primary} /> : null}
@@ -147,6 +166,14 @@ export function OptionPills({
           </Text>
         </View>
       ) : null}
+      {accountRing !== null ? (
+        <AccountRing
+          ring={accountRing}
+          signInNote={str(labels, 'accountSignInNote')}
+          mark={agentMark}
+          onPress={() => onOpen('account')}
+        />
+      ) : null}
       {isTrue(labels, 'showModel') ? (
         <Pressable
           accessibilityRole="button"
@@ -156,22 +183,7 @@ export function OptionPills({
           onPress={() => onOpen('model')}
           style={({ pressed }) => [styles.pill, merged ? styles.pillMerged : null, pressed ? styles.pressed : null]}
         >
-          {/* CDXC:AgentProviders 2026-12-24 DECISION: User: "we moved the number/letters outside of the icon and it's not
-              nice". The account's letters sit on a larger, faded logo, as in the computer's chat box (option_pills.rs).
-              Supersedes the letters beside the logo of 2026-12-23 (Q2389 A). */}
-          {AgentIcon !== undefined ? (
-            indicator.length > 0 ? (
-              <View style={styles.accountMark}>
-                <LetteredMark
-                  logo={<AgentIcon size={LETTERED_LOGO_SIZE} color={agentAccent(agentIcon, P.light)} />}
-                  letters={indicator}
-                  color={agentIcon === 'codex' ? '#7db8fb' : P.muted}
-                />
-              </View>
-            ) : (
-              <AgentIcon size={14} color={agentAccent(agentIcon, P.light)} />
-            )
-          ) : null}
+          {accountRing === null ? agentMark : null}
           {loadingModel ? (
             <View style={[styles.skeleton, { width: 52 }]} />
           ) : (
