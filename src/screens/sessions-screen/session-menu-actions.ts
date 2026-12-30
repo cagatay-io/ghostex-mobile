@@ -60,15 +60,29 @@ async function cliStep(
   }
 }
 
-/** Make Coordinator: gxserver promotes the session in place; its running turn is never touched. */
-export function makeCoordinator(machine: MachineRecord, session: GhostexSession, feedback: SessionMenuFeedback) {
-  return cliStep(
-    machine,
-    promoteCoordinatorCommand(session.globalRef),
-    'Making it a coordinator…',
-    () => 'Now a coordinator',
-    feedback,
-  );
+/**
+ * Make Coordinator: gxserver promotes the session in place; its running turn is never touched. The answer is why it
+ * could not, for the dialog that asked (./MakeCoordinatorDialog.tsx), or null once it is one.
+ */
+export async function makeCoordinator(
+  machine: MachineRecord,
+  session: GhostexSession,
+  goal: string,
+  feedback: SessionMenuFeedback,
+): Promise<string | null> {
+  feedback.setProgress('Making it a coordinator…');
+  try {
+    const { json } = await runGhostexCli(machine, promoteCoordinatorCommand(session.globalRef, goal));
+    // The role is saved before its message is sent, so a message that failed leaves a coordinator without its playbook.
+    if (json?.playbookQueued === false) {
+      feedback.notify('Now a coordinator, but the message with its role was not sent. Ask it to run: ghostex coordinator guide', true);
+    } else feedback.notify('Now a coordinator', false);
+    return null;
+  } catch (error) {
+    return errorText(error);
+  } finally {
+    feedback.setProgress(null);
+  }
 }
 
 /**

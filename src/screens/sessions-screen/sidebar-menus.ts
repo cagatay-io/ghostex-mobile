@@ -407,11 +407,13 @@ function sessionCapabilities(session: GhostexSession): SessionCapabilities {
     canFullReload: terminal && !draft && supportsFullReload(session, agentIcon),
     // gx-core `full_menu` shows Make Coordinator on the same sessions gxserver can promote: an
     // orchestrator agent (`isCoordinatorAgent`), not a draft, not in a box, and not already a coordinator or a coordinator's thread.
+    // Nor a side chat, as on the desktop: no session list shows one, so its crown and its threads would be nowhere to see.
     canMakeCoordinator:
       terminal &&
       !draft &&
       hasProject &&
       session.agentbox === undefined &&
+      session.sideChatParentSessionId.length === 0 &&
       !session.isCoordinator &&
       (session.coordinatorSessionId ?? '').length === 0 &&
       isCoordinatorAgent(agentIcon),
