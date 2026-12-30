@@ -15,20 +15,66 @@
  * the Live page, the countdown beside the message.
  */
 
-import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
 
-import { CountdownRing } from '../../../components/common/CountdownRing';
 import { t } from '../../../i18n';
 import { setUnsendOn } from '../../../settingsSync/unsend';
+import { GhostexUiScale } from '../../../theme/palette';
 import { useTranscriptEnv, type UnsendingMessage } from './context';
 import { Glyph } from './icons';
 import { openMessageActionsMenu, type MessageMenuAction } from './transcriptMenuStore';
+
+const RING = 20;
+const STROKE = 1.5;
+const RADIUS = (RING - STROKE) / 2;
+const AROUND = 2 * Math.PI * RADIUS;
+const FRAME_MS = 50;
 
 export const turnOffUnsend = (): MessageMenuAction => ({
   label: t('Turn off Unsend'),
   icon: 'circle-off',
   run: () => setUnsendOn(false),
 });
+
+function Countdown({ waiting }: { waiting: UnsendingMessage }) {
+  const { theme } = useTranscriptEnv();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), FRAME_MS);
+    return () => clearInterval(timer);
+  }, []);
+  const left = Math.max(0, waiting.dueMs - now);
+  const share = Math.min(1, left / Math.max(1, waiting.waitMs));
+  return (
+    <View style={styles.ring}>
+      <Svg width={RING} height={RING} style={styles.turned}>
+        <Circle
+          cx={RING / 2}
+          cy={RING / 2}
+          r={RADIUS}
+          stroke={theme.border}
+          strokeWidth={STROKE}
+          fill="none"
+        />
+        <Circle
+          cx={RING / 2}
+          cy={RING / 2}
+          r={RADIUS}
+          stroke={theme.muted}
+          strokeWidth={STROKE}
+          fill="none"
+          strokeDasharray={[AROUND, AROUND]}
+          strokeDashoffset={-AROUND * (1 - share)}
+        />
+      </Svg>
+      <Text style={[styles.seconds, { color: theme.muted }]} allowFontScaling={false}>
+        {Math.max(1, Math.ceil(left / 1000))}
+      </Text>
+    </View>
+  );
+}
 
 /** `start`: beside a message on the left, whose controls stand on its right, so the order is mirrored. */
 export function UnsendControls({
@@ -76,11 +122,7 @@ export function UnsendControls({
         accessibilityLabel={t('Send now')}
         onPress={() => dispatch({ type: 'sendWaitingNow', messageId: waiting.id })}
       >
-        <CountdownRing
-          time={{ untilMs: waiting.dueMs, waitMs: waiting.waitMs }}
-          track={theme.border}
-          color={theme.muted}
-        />
+        <Countdown waiting={waiting} />
         <Glyph name="arrow-up" size={14} color={theme.foreground} strokeWidth={2.4} />
       </Pressable>
     );
@@ -118,4 +160,7 @@ const styles = StyleSheet.create({
   // Apart from Unsend, on the side away from the message.
   sendNowEnd: { marginLeft: 7 },
   sendNowStart: { marginRight: 7 },
+  ring: { width: RING, height: RING, alignItems: 'center', justifyContent: 'center' },
+  turned: { position: 'absolute', transform: [{ rotate: '-90deg' }] },
+  seconds: { fontSize: GhostexUiScale.textMin, lineHeight: 13, fontVariant: ['tabular-nums'] },
 });

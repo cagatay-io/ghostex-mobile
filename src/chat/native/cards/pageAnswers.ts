@@ -37,7 +37,7 @@ import { create } from 'zustand';
 
 import { GhostexNative } from '../../../../modules/ghostex-native/src';
 import { clearToast, showToast } from '../../../components/common/appToast';
-import type { UndoTime } from '../../../components/common/CountdownRing';
+import type { UndoTime } from '../../../components/common/CountdownBar';
 import { showAlert } from '../../../components/common/dialog/alert';
 import { InboxCopy, PageAnswersCopy } from '../../../copy';
 import { pageInRun, pageSent, type PageSend } from '../../../inbox/pageSent';

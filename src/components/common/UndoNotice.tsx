@@ -12,7 +12,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Glyph } from '../../chat/native/cards/icons';
 import { GhostexUiScale } from '../../theme/palette';
 import { useAppearance } from '../../theme/useAppearance';
-import { CountdownRing, type UndoTime } from './CountdownRing';
+import { CountdownBar, type UndoTime } from './CountdownBar';
 import { TOAST_DOT_SIZE, toastCardColors, toastDotColor } from './toastLook';
 
 export function UndoNotice({
@@ -61,9 +61,9 @@ export function UndoNotice({
         onPress={onUndo}
         style={({ pressed }) => [styles.action, pressed && { backgroundColor: colors.pressed }]}
       >
-        {time === null ? null : <CountdownRing time={time} track={colors.divider} color={colors.detail} />}
         <Text style={[styles.actionText, { color: colors.title }]}>{undo}</Text>
       </Pressable>
+      {time === null ? null : <CountdownBar time={time} track={colors.countdownTrack} color={colors.countdown} />}
     </View>
   );
 }
@@ -71,7 +71,7 @@ export function UndoNotice({
 const styles = StyleSheet.create({
   // The same height either way: what stands under it never moves when the time is over.
   line: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 46, paddingLeft: 14, paddingRight: 6 },
-  card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: GhostexUiScale.chat },
+  card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: GhostexUiScale.chat, overflow: 'hidden' },
   quiet: { flex: 1, minWidth: 0, fontSize: 13 },
   dot: { width: TOAST_DOT_SIZE, height: TOAST_DOT_SIZE, borderRadius: TOAST_DOT_SIZE / 2 },
   words: { flex: 1, minWidth: 0, fontSize: 14, fontWeight: '600' },
@@ -80,8 +80,6 @@ const styles = StyleSheet.create({
     minHeight: 44,
     minWidth: 48,
     paddingHorizontal: 10,
-    flexDirection: 'row',
-    gap: 6,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 14,

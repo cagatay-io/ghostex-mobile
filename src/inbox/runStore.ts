@@ -9,7 +9,7 @@ import type * as DeepLinksModule from '../app/deepLinks';
 import { pageUndoTime, showUndo, undoPage } from '../chat/native/cards/pageAnswers';
 import { randomUuid } from '../chat/rust/host-records';
 import { clearToast, showToast } from '../components/common/appToast';
-import type { UndoTime } from '../components/common/CountdownRing';
+import type { UndoTime } from '../components/common/CountdownBar';
 import { InboxCopy } from '../copy';
 import { ownerAnswer } from './approvals';
 import { inboxItemKey, itemsOf, type InboxItem } from './list';
