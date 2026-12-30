@@ -689,14 +689,20 @@ export const RemoteScreenMiscCopy = localized({
   stepRemoteOnReady: (computer: string) => `Remote screen is on for ${computer}.`,
   stepRemoteOnMissing: (computer: string) => `On ${computer}, open Settings › Devices and turn on Remote screen.`,
   // These rows are used only when an older computer sends no steps of its own; a newer one names
-  // each row as its own macOS does (server switch.rs). So they name both: macOS 15 renamed Screen
-  // Recording, and macOS 27 renamed Accessibility.
+  // each row as its own macOS does (server switch.rs). macOS 15 renamed Screen Recording, so that
+  // row has both names.
   stepScreenRecordingTitle: 'Screen & System Audio Recording (Screen Recording before macOS 15)',
   stepScreenRecordingReady: (computer: string) => `Allowed for GhostexScreen on ${computer}.`,
   stepScreenRecordingMissing: (computer: string) =>
     `On ${computer}, turn on GhostexScreen in System Settings › Privacy & Security › Screen & System Audio Recording (Screen Recording before macOS 15).`,
   stepAccessibilityTitle: 'Accessibility (mouse & keyboard)',
   stepAccessibilityReady: (computer: string) => `Allowed for GhostexScreen on ${computer}.`,
-  stepAccessibilityMissing: (computer: string) =>
-    `On ${computer}, turn on GhostexScreen in System Settings › Privacy & Security › Accessibility (Device Control and Data Access on macOS 27) to control the screen.`,
+  stepAccessibilityMissing: (computer: string, row: string) =>
+    `On ${computer}, turn on GhostexScreen in System Settings › Privacy & Security › ${row} to control the screen.`,
+  // That row as each macOS names it (remoteScreen/entryModel.ts `macInputRow`).
+  inputRowBefore27: 'Accessibility',
+  inputRowBefore27_3: 'Device Control and Data Access',
+  inputRow: 'System & App Protection Override',
+  inputRowOfAnyMac:
+    'Accessibility (Device Control and Data Access on macOS 27, System & App Protection Override since 27.3)',
 } as const);
