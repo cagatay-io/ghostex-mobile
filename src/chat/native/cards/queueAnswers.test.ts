@@ -1,6 +1,9 @@
-import { describe, expect, test } from 'bun:test';
-
 import { inCardOrder, queueAnswersPerLine } from './queueAnswers';
+
+// The globals `bun test` gives a test file, typed here for `bunx tsc --noEmit` (the repo has no test types).
+declare const describe: (name: string, body: () => void) => void;
+declare const test: (name: string, body: () => void) => void;
+declare const expect: (value: unknown) => { toBe(expected: unknown): void; toEqual(expected: unknown): void };
 
 type Answer = { label: string; queues?: boolean };
 const queues = (answer: Answer) => answer.queues === true;
