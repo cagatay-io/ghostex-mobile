@@ -56,6 +56,7 @@ import { SentHistoryPill, SentHistorySheet } from './SentHistorySheet';
 import { BranchSheet, WherePill, WhereSheet } from './WherePill';
 import { AirDetails, type AirBoxActions, type AirDetailsProps } from '../../../gxAir/AirDetails';
 import { VISUAL, type ArmedAction } from './WorkingStrip';
+import { PILL_RADIUS } from './pillShape';
 
 /** The new-chat "No project" and "Coordinator" toggle pills, shown at the strip's left end while a draft is idle. */
 export type DraftStripToggles = {
@@ -753,7 +754,7 @@ const useStyles = themedStyles((P) => ({
     gap: 5,
     paddingLeft: 8,
     paddingRight: 6,
-    borderRadius: 13,
+    borderRadius: PILL_RADIUS,
     backgroundColor: P.ink(0.04),
   },
   chipPressed: {
@@ -792,7 +793,7 @@ const useStyles = themedStyles((P) => ({
     justifyContent: 'center',
     flexShrink: 0,
     paddingHorizontal: 7,
-    borderRadius: 999,
+    borderRadius: PILL_RADIUS,
     borderWidth: 1,
     borderColor: P.ink(0.1),
   },
@@ -806,7 +807,7 @@ const useStyles = themedStyles((P) => ({
     flexShrink: 0,
     gap: 5,
     paddingHorizontal: 8,
-    borderRadius: 999,
+    borderRadius: PILL_RADIUS,
     borderWidth: 1,
     borderColor: P.ink(0.1),
   },
