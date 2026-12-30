@@ -139,7 +139,7 @@ import {
   RestMark,
 } from './InboxStatuses';
 import { SuggestionReports } from './SuggestionReports';
-import { InboxHoldArea, heldKeys, holdRows, onlyDrawn, type InboxHold } from './InboxHold';
+import { InboxHoldArea, heldKeys, holdRows, mergesDrawn, onlyDrawn, type InboxHold } from './InboxHold';
 import {
   CatchUpButton,
   CatchUpSheet,
@@ -929,7 +929,7 @@ export function WorkDock({
                   {pings !== null ? (
                     <DockStick>
                       <PingsHeader
-                        value={pings}
+                        value={heldPings.waiting > 0 ? mergesDrawn(pings, heldPings.rows) : pings}
                         dispatch={dispatch}
                         openOverride={showPings}
                         onToggle={togglePings}

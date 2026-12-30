@@ -411,7 +411,7 @@ function useItemGuard(item: JsonRecord | null, phase = '', inSight = true): Answ
   );
 }
 
-/** The answers of an ask, Approve on what is for review, and on the last card what finished: one under another right above the bar (side by side in a low window), each with what picking it means
+/** The answers of an ask, Seen or Merge on what is for review, and on the last card what finished: one under another right above the bar (side by side in a low window), each with what picking it means
  * (desktop inbox_catch_up/answers.rs, which numbers them for its keys). */
 function Answers({
   of: ask,
@@ -767,7 +767,7 @@ function itemsLeft(value: JsonRecord): number {
     .filter((item) => str(obj(item), 'state') === 'left').length;
 }
 
-/** What clears everything finished, while the run is at a finished item. Approve all is only in the Inbox's Review ⋯. */
+/** What clears everything finished, while the run is at a finished item. Mark all seen is only in the Inbox's Review ⋯. */
 function clearAllOf(value: JsonRecord): JsonRecord | null {
   if (obj(obj(value.card)?.review) !== null) return null;
   const finished = arr(obj(value.listView)?.sections)

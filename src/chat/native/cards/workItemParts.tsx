@@ -691,7 +691,7 @@ export function askIdentity(key: string, title: string, answers: JsonRecord[]): 
 /**
  * What a row's button can send that answers nothing (Open thread, Seen, Retry, Pick model): it goes at once. Anything
  * else among a row's answers waits (`useAnswerGuard`), so a new kind of answer is never let through by mistake. Review's
- * Approve is Seen's command with `approve`: the agent goes ahead on it, so it waits too.
+ * Merge is Seen's command with `approve`: the agent goes ahead on it, so it waits too.
  */
 const ANSWER_NOTHING = ['openCoordinatorThread', 'markAllInboxRead', 'computerRetry', 'hostAction'];
 export const answersNothing = (command: JsonRecord | null) =>
@@ -1427,7 +1427,7 @@ export function WorkMenuList({
     ({ local }) =>
       (local?.run !== 'shareLink' || pageRows.shares) && (local?.run !== 'sendToClaude' || pageRows.claude),
   );
-  // Review's Approve waits from when the rows show, the menu open meanwhile; the other rows answer nothing.
+  // Review's Merge waits from when the rows show, the menu open meanwhile; the other rows answer nothing.
   const guard = useAnswerGuard(JSON.stringify([snoozing !== null, inside?.label ?? '']), []);
   if (snoozing !== null) {
     return (

@@ -711,8 +711,10 @@ export default function InboxScreen({ navigation }: Props) {
     if (item.removable) items.push(row('remove', InboxCopy.removeAnswer, () => removeAnswers([{ project, item }])));
     return items;
   }, [flipAll, flipped, sections, machines, menu, more, inbox, masked, muted, navigation, severalComputers]);
-  // Approve and a ping's answers wait from when they show in the open menu, also again; its other rows answer nothing.
-  const answers = (entry: ContextMenuItem) => menu?.kind === 'item' && /^(approve$|answer-)/u.test(entry.key);
+  // Merge, a ping's answers and Merge everything wait from when they show in the open menu, also again; its other rows
+  // answer nothing.
+  const answers = (entry: ContextMenuItem) =>
+    (menu?.kind === 'item' && /^(approve$|answer-)/u.test(entry.key)) || entry.key.startsWith('merge-all:');
   const guard = useAnswerGuard(JSON.stringify(menuItems.filter(answers).map((one) => one.key)), [], menu !== null);
   const guardedItems = menuItems.map((entry) =>
     entry.kind === 'item' && answers(entry) ? { ...entry, onPress: guard.press(entry.onPress) } : entry,
