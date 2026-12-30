@@ -25,6 +25,20 @@ describe('the light in a running call', () => {
       }
   });
 
+  test('words that change are covered while the row still stands where the old ones put it', () => {
+    const ratio = 2.625;
+    for (const before of [40, 80, 300])
+      for (const after of [40, 80, 300]) {
+        const old = sweepLayout(before, SLICES, ratio);
+        const now = sweepLayout(after, SLICES, ratio, Math.max(before, after));
+        for (let elapsed = 0; elapsed <= SWEEP_MS; elapsed += 7) {
+          const at = trackOffset(elapsed, before, old.side, old.band, ratio);
+          expect(at).toBeLessThanOrEqual(0);
+          expect(at + now.side * 2 + now.band).toBeGreaterThanOrEqual(after);
+        }
+      }
+  });
+
   test('a sweep starts and ends with the band off the words', () => {
     const { side, band } = sweepLayout(200, SLICES, 3);
     expect(trackOffset(0, 200, side, band, 3) + side + band).toBeCloseTo(0, 0);

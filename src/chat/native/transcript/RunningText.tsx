@@ -27,7 +27,7 @@ import {
   type ViewInstance,
   type ViewStyle,
 } from 'react-native';
-import Animated, { useAnimatedStyle, useFrameCallback, useSharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useFrameCallback, useSharedValue, type FrameInfo } from 'react-native-reanimated';
 
 import { useReduceMotion } from '../../../components/common/reduceMotion';
 import { useChatShown } from '../chatShown';
@@ -63,20 +63,23 @@ export function RunningText({
   boxStyle?: StyleProp<ViewStyle>;
   style: StyleProp<TextStyle>;
   numberOfLines?: number;
-  children: ReactNode;
+  /** The words; as a function when a part of them has a colour of its own, which it must leave out while `lit`. */
+  children: ReactNode | ((lit: boolean) => ReactNode);
 }) {
   // With the system's Reduce Motion on the words stand still in their own colour, as on the desktop.
   const still = useReduceMotion();
+  const lit = running && !still;
+  const words = typeof children === 'function' ? children(lit) : children;
   return (
     <View style={[styles.box, boxStyle]}>
-      {running && !still ? (
+      {lit ? (
         <LitWords style={style} numberOfLines={numberOfLines}>
-          {children}
+          {words}
         </LitWords>
       ) : (
         <View style={styles.words}>
           <Text numberOfLines={numberOfLines} style={[style, styles.text]}>
-            {children}
+            {words}
           </Text>
         </View>
       )}
@@ -137,13 +140,20 @@ function Slices({
   children: ReactNode;
 }) {
   const ratio = PixelRatio.get();
-  const layout = sweepLayout(width, tones.slices.length, ratio);
-  const { side, slice, band } = layout;
-  // Counts from the call's start and goes on when its words change, so the band never jumps back.
+  const [widest, setWidest] = useState(width);
+  if (width > widest) setWidest(width);
+  const { side, slice, band } = sweepLayout(width, tones.slices.length, ratio, widest);
+  // Counts from the call's start and goes on when its words change. One steady callback: a new one would be registered
+  // again and count from 0, and the band would jump back on every redraw.
   const elapsed = useSharedValue(0);
-  useFrameCallback((frame) => {
-    elapsed.value = frame.timeSinceFirstFrame;
-  });
+  const count = useCallback(
+    (frame: FrameInfo) => {
+      'worklet';
+      elapsed.value = frame.timeSinceFirstFrame;
+    },
+    [elapsed],
+  );
+  useFrameCallback(count);
   const track = useAnimatedStyle(
     () => ({ transform: [{ translateX: trackOffset(elapsed.value, width, side, band, ratio) }] }),
     [width, side, band, ratio],
