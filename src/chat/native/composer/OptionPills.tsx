@@ -2,8 +2,8 @@
  * The pills under the composer (`option_pills.rs`): the agent chip naming the bot a Hermes chat
  * talks to, the model pill (with the agent's mark and, for the merged picker, the reasoning suffix),
  * the options pill, and the context meter ring. Each pill opens its menu; the menus are the document's
- * rows. The permission mode is a row of the model list (`ModelMenuSheet`, or the rows sheet's Mode
- * submenu). A chat in a pane slot (`modelOnly`) shows the agent chip and the model pill alone, the
+ * rows. The permission mode has a button of its own after the model pill in a chat that asks, and is otherwise a row of
+ * the model list (`ModelMenuSheet`, or the rows sheet's Mode submenu). A chat in a pane slot (`modelOnly`) shows the agent chip and the model pill alone, the
  * panes mockup's agent and model button; the rest is in the full chat view.
  */
 
@@ -19,7 +19,7 @@ import { arr, isTrue, num, obj, str, type JsonRecord } from './json';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { sessionDetailsRingOf } from '../cards/SessionDetailsSheet';
 
-export type PillKind = 'model' | 'options' | 'context';
+export type PillKind = 'model' | 'mode' | 'options' | 'context';
 
 /** Codex's permission modes take the colour of the Claude mode closest to them (`option_pills.rs`). */
 const MODE_COLORS: Record<string, [mode: 'advance' | 'pause', color: string]> = {
@@ -60,9 +60,14 @@ export function modeName(labels: JsonRecord | null): string {
   return label.slice(0, -note.length).replace(/ · $/, '');
 }
 
-/** Whether the model list carries the Mode row: the agent has modes, in the full chat box and in a pane's. */
+/** Whether the mode has its own button after the model pill: a chat that asks (the core's `optionLabels.modeButton`). */
+export function hasModeButton(document: ChatDocument): boolean {
+  return isTrue(obj(document.optionLabels), 'modeButton');
+}
+
+/** Whether the model list carries the Mode row: the agent has modes and they have no button of their own. */
 export function hasModeRow(document: ChatDocument): boolean {
-  return isTrue(obj(document.optionLabels), 'showModel') && arr(obj(document.optionMenus)?.mode).length > 0;
+  return !hasModeButton(document) && isTrue(obj(document.optionLabels), 'showModel') && arr(obj(document.optionMenus)?.mode).length > 0;
 }
 
 /** A pill's inner padding (its pressed fill) before its icon or label, per leading pill. */
@@ -91,7 +96,8 @@ export function optionPillsLeadIn(document: ChatDocument, modelOnly = false): nu
  * CDXC:SessionChat 2026-12-23 DECISION:
  * User, of the permission mode's glyph in the chat box: "Move the mode into the model list". The pill shows the model
  * and its effort only ("we have to keep effort shown please always": the name is cut first), and the mode is the model
- * list's Mode row. Supersedes the glyph inside the model pill (layout A, 2026-11-12, Q2727).
+ * list's Mode row. Supersedes the glyph inside the model pill (layout A, 2026-11-12, Q2727). Since 2026-12-30 a chat that
+ * asks has the mode's glyph as a button after the model pill instead (`shows_mode_button` in gx-chat-core menus/options.rs).
  */
 export function OptionPills({
   document,
@@ -121,6 +127,7 @@ export function OptionPills({
   const chipIcon = str(agentChip, 'icon');
   const indicator = str(labels, 'accountIndicator');
   const optionsLabel = str(labels, 'options');
+  const modeGlyph = modeLook(str(labels, 'modeValue'), P.light);
   // While the chat has the Session details panel its ring in the pill strip is the context meter
   // (`PillsStrip.tsx`), so this one steps aside; a computer that cannot serve the panel keeps it.
   const context = sessionDetailsRingOf(document) === null ? obj(document.contextMeter) : null;
@@ -187,6 +194,17 @@ export function OptionPills({
             </>
           )}
           {merged && !loadingModel ? badges : null}
+          <Glyph name="chevron-down" size={12} color={P.primary} />
+        </Pressable>
+      ) : null}
+      {hasModeButton(document) ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`When it asks you: ${modeName(labels)}`}
+          onPress={() => onOpen('mode')}
+          style={({ pressed }) => [styles.pill, styles.modePill, pressed ? styles.pressed : null]}
+        >
+          <Glyph name={modeGlyph.mode === 'advance' ? 'mode-advance' : 'mode-pause'} size={15} color={modeGlyph.color} />
           <Glyph name="chevron-down" size={12} color={P.primary} />
         </Pressable>
       ) : null}
@@ -275,6 +293,7 @@ const useStyles = themedStyles((P) => ({
   },
   // The merged pill's cap on desktop (`option_pills.rs`), so the suffix gives way at the same width.
   pillMerged: { maxWidth: 248 },
+  modePill: { paddingHorizontal: 7, flexShrink: 0 },
   pressed: { backgroundColor: P.border },
   pillText: { color: P.primary, fontSize: 13, flexShrink: 1 },
   /** The effort never gives way: the model's name is cut before it. */

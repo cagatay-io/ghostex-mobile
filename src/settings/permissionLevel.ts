@@ -201,8 +201,8 @@ export function raises(from: PermissionLevel, to: PermissionLevel): boolean {
  * Sets the computer's level. Skip permissions asks for Face ID or the fingerprint here first, through the
  * approver key's own prompt, as "Never stop for approvals" does (security/approvals.ts `setNeverStop`); the
  * caller has already shown the notice. `setsFolderTrust` is the reading's answer the choices were drawn from: a phone
- * that got its own token since then still leaves folder trust as its card said. Returns an error message, or null when
- * saved.
+ * that got its own token since then still leaves folder trust as its card said. `stillWanted` is asked after that
+ * prompt, before anything is sent. Returns an error message, or null when saved.
  */
 export async function savePermissionLevel(
   machine: MachineConnectionTarget,
@@ -210,12 +210,14 @@ export async function savePermissionLevel(
   reason: string,
   setsFolderTrust: boolean,
   expectedServerId?: string,
+  stillWanted?: () => boolean,
 ): Promise<string | null> {
   if (level === 'skip-permissions') {
     // The key is made on first use; a phone that never approved anything has none yet.
     await approverKeyPublic();
     await approverKeySign(`ghostex-skip-permissions\n${Date.now()}`, reason);
   }
+  if (stillWanted?.() === false) return 'Nothing was changed: the request ended meanwhile.';
   const link = chatMachineLink(machine);
   await link.route();
   const trusts = setsFolderTrust && (await hasDeviceToken(machine.id));
