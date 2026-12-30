@@ -96,11 +96,14 @@ import {
   pageSleepGuardScript,
   reloadShowingScript,
   changeBoxScript,
+  isHandOffInTime,
   pageIdOfPath,
   readPageMessage,
   resendScript,
   setThemeScript,
   setWaitingScript,
+  tookScript,
+  type HandedAt,
 } from './pageSheetScript';
 import { AlertOutlet, closeOrCancelAlert } from '../../../components/common/dialog/AlertHost';
 import { showAlert } from '../../../components/common/dialog/alert';
@@ -777,17 +780,22 @@ export function PageSheet({
 
   /**
    * The page's Send or Archive, or its request for a change: it goes to the phone's queue
-   * (pageAnswers.ts) and the sheet closes now. What the page was still saving goes with it.
+   * (pageAnswers.ts) and the sheet closes now. What the page was still saving goes with it. The page hears
+   * whether the phone has it, and posts it itself when not.
    */
   const handOff = useCallback(
     (
       path: string,
       body: string,
       pageTitle: string,
+      handed: HandedAt,
       change: { id: string; note: string } | null,
       typed: PageTyped | null,
     ) => {
-      if (page === null || pageId === null || pageIdOfPath(path) !== pageId) return;
+      const took = page !== null && pageId !== null && pageIdOfPath(path) === pageId && isHandOffInTime(handed);
+      const said = tookScript(handed, took);
+      if (said !== null) webviewRef.current?.injectJavaScript(said);
+      if (!took) return;
       setPictures(null);
       sendingRef.current = null;
       const shown = title.length > 0 ? title : pageTitle;
@@ -1024,9 +1032,16 @@ export function PageSheet({
       else if (message.type === 'sendEnded') sendingRef.current = null;
       else if (message.type === 'submit') {
         const { draft, editedAt } = message;
-        handOff(message.path, message.body, message.title, null, draft === null ? null : { draft, editedAt });
+        handOff(message.path, message.body, message.title, message.handed, null, draft === null ? null : { draft, editedAt });
       } else if (message.type === 'change')
-        handOff(message.path, message.body, message.title, { id: message.changeId, note: message.note }, null);
+        handOff(
+          message.path,
+          message.body,
+          message.title,
+          message.handed,
+          { id: message.changeId, note: message.note },
+          null,
+        );
       else if (message.type === 'askChanges' || message.type === 'askChangesAnswers') changeBoxAsked(message);
       else if (message.type === 'askPlace') setAskInPage(message.inBar);
       else if (message.type === 'dictate') askDictation(message.action);

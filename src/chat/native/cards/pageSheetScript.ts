@@ -45,24 +45,27 @@ export const PAGE_SCRIPT = `(() => {
   // sheet closes on the tap (pageAnswers.ts; \`handOff\` in server/src/visual_pages/theme.rs). Answers
   // larger than gxserver takes (1 MiB) stay with the page, which posts them and shows the refusal.
   // \`__ghostexHostChange\` takes "Ask for changes" the same way (\`requestChanges\` there); its body
-  // may bring pictures the page had not saved yet, so it has room for a few.
-  const offer = (name, limit, take) =>
-    Object.defineProperty(window, name, {
-      value: (message) => {
-        if (window.__gxWaiting) {
-          send({ type: 'waitingBlocked' });
-          return false;
-        }
-        try {
-          const parsed = JSON.parse(message);
-          if (!parsed || typeof parsed.body !== 'string' || new Blob([parsed.body]).size > limit) return false;
-          take({ path: String(parsed.path || ''), body: parsed.body, title: String(parsed.title || '') }, parsed);
-          return true;
-        } catch (_) {
-          return false;
-        }
-      },
-    });
+  // may bring pictures the page had not saved yet, so it has room for a few. \`confirms\`: the page waits
+  // for the app's own word (tookScript) before it shows anything as sent, and posts it itself without one.
+  const offer = (name, limit, take) => {
+    const value = (message) => {
+      if (window.__gxWaiting) {
+        send({ type: 'waitingBlocked' });
+        return false;
+      }
+      try {
+        const parsed = JSON.parse(message);
+        if (!parsed || typeof parsed.body !== 'string' || new Blob([parsed.body]).size > limit) return false;
+        const { reply, at } = parsed;
+        take({ path: String(parsed.path || ''), body: parsed.body, title: String(parsed.title || ''), reply, at }, parsed);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    };
+    value.confirms = true;
+    Object.defineProperty(window, name, { value: Object.freeze(value) });
+  };
   // What was typed last goes along, for the page when the send is cancelled (Cancel in PageAnswersWaiting.tsx).
   offer('__ghostexHostSubmit', 1024 * 1024, (sent) => {
     let draft = null;
@@ -259,12 +262,13 @@ export type PageMessage =
       path: string;
       body: string;
       title: string;
+      handed: HandedAt;
       /** What it had not saved on its computer yet, and the time of its last edit. */
       draft: Record<string, unknown> | null;
       editedAt: number | null;
     }
   /** The page handed over a request for a change (`__ghostexHostChange`): `body` is what it would post to `/request-changes`. */
-  | { type: 'change'; path: string; body: string; title: string; changeId: string; note: string }
+  | { type: 'change'; path: string; body: string; title: string; handed: HandedAt; changeId: string; note: string }
   /**
    * "Ask for changes" was pressed (`toggle`: with the page's own button, which also closes the box), or the reader's
    * answers changed since; `answers` is what goes along with the request.
@@ -369,6 +373,41 @@ true;`;
 const record = (value: unknown): Record<string, unknown> | null =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 
+/**
+ * When the page handed something over, and what it calls that. Both null from a page that does not wait for
+ * the app's word (an older gxserver's).
+ */
+export type HandedAt = { reply: string | null; at: number | null };
+
+const handedAt = ({ reply, at }: Record<string, unknown>): HandedAt => ({
+  reply: typeof reply === 'string' && /^[a-z0-9]{1,64}$/i.test(reply) ? reply : null,
+  at: typeof at === 'number' && Number.isFinite(at) ? at : null,
+});
+
+/**
+ * How old a hand-over may be when the app reads it. The page waits a little longer for the app's word and then
+ * posts it itself (`HAND_OFF_WAIT_MS` in server/src/visual_pages/theme.rs), so one read too late is left to it.
+ */
+const HAND_OFF_MAX_AGE_MS = 3_000;
+
+export const isHandOffInTime = ({ at }: HandedAt): boolean => at === null || Date.now() - at <= HAND_OFF_MAX_AGE_MS;
+
+/**
+ * Tells the page whether the app took what it handed over.
+ *
+ * CDXC:PendingActions 2026-12-30 DECISION:
+ * User: "I tried to send it by clicking Submit ... The button went away ... but I still can't submit. The page stays
+ * in my view." and "whatever I sent, I have to send it again. It didn't send, which sucks." What the sheet did not
+ * take (another page than the one it was opened on) was dropped while the page said it was on its way; now the page
+ * hears it and sends it itself.
+ * SEE-ALSO: apps/desktop/src/app/pending_actions.rs `answer_hand_off` in the Ghostex repo.
+ */
+export function tookScript({ reply }: HandedAt, took: boolean): string | null {
+  if (reply === null) return null;
+  const detail = JSON.stringify({ reply, took });
+  return `window.dispatchEvent(new CustomEvent('ghostexHostTook', { detail: ${detail} }));true;`;
+}
+
 /** One message from the page's script; anything else the page sends is ignored. */
 export function readPageMessage(payload: string): PageMessage | null {
   let message: Record<string, unknown> | null;
@@ -424,6 +463,7 @@ export function readPageMessage(payload: string): PageMessage | null {
       path: message.path,
       body: message.body,
       title: typeof message.title === 'string' ? message.title : '',
+      handed: handedAt(message),
       draft: record(message.draft),
       editedAt: typeof message.editedAt === 'number' && Number.isFinite(message.editedAt) ? message.editedAt : null,
     };
@@ -436,6 +476,7 @@ export function readPageMessage(payload: string): PageMessage | null {
       path: message.path,
       body: message.body,
       title: typeof message.title === 'string' ? message.title : '',
+      handed: handedAt(message),
       changeId: message.changeId,
       note: typeof message.note === 'string' ? message.note : '',
     };
