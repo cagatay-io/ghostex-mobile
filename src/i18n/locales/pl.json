@@ -2603,6 +2603,7 @@
  "Pause phone push notifications while you are typing, clicking or focusing Ghostex on this or any connected computer. Phone pushes resume after 2 minutes away. Approval requests, alerts to check an action was you, and the Lock Screen Live Activity still go through.": "Wstrzymuj powiadomienia push na telefonie, gdy piszesz, klikasz lub masz Ghostex na pierwszym planie na tym lub innym połączonym komputerze. Powiadomienia wracają 2 minuty po odejściu. Prośby o zatwierdzenie, alerty z pytaniem, czy to Twoje działanie, i Aktywność na żywo na ekranie blokady nadal docierają.",
  "Pause phone push notifications while you are typing, clicking or focusing Ghostex on this or any connected computer. Phone pushes resume after 2 minutes away. Security alerts and the Lock Screen Live Activity still go through.": "Wstrzymuj powiadomienia push na telefonie, gdy piszesz, klikasz lub masz Ghostex na pierwszym planie na tym lub innym połączonym komputerze. Powiadomienia wracają 2 minuty po odejściu. Alerty bezpieczeństwa i Aktywność na żywo na ekranie blokady nadal docierają.",
  "Paused": "Wstrzymano",
+ "Side chats can't be stashed. Send the message instead.": "Czatów bocznych nie można odłożyć. Zamiast tego wyślij wiadomość.",
  "Queued message": "Wiadomość w kolejce",
  "{count} queued": "W kolejce: {count}",
  "{count} paused": "Wstrzymane: {count}",

@@ -2603,6 +2603,7 @@
  "Pause phone push notifications while you are typing, clicking or focusing Ghostex on this or any connected computer. Phone pushes resume after 2 minutes away. Approval requests, alerts to check an action was you, and the Lock Screen Live Activity still go through.": "当你在这台电脑或任何已连接的电脑上输入、点击或聚焦 Ghostex 时，暂停手机推送通知。离开 2 分钟后恢复手机推送。审批请求、确认操作是否为你本人的提醒，以及锁定屏幕上的实时活动仍会送达。",
  "Pause phone push notifications while you are typing, clicking or focusing Ghostex on this or any connected computer. Phone pushes resume after 2 minutes away. Security alerts and the Lock Screen Live Activity still go through.": "当你在此电脑或任何已连接的电脑上于 Ghostex 中输入、点击或聚焦时，暂停手机推送通知。离开 2 分钟后恢复推送。安全警报和锁定屏幕的实时活动仍会送达。",
  "Paused": "已暂停",
+ "Side chats can't be stashed. Send the message instead.": "侧边聊天无法暂存。请直接发送这条消息。",
  "Queued message": "排队中的消息",
  "{count} queued": "{count} 条排队中",
  "{count} paused": "{count} 条已暂停",
