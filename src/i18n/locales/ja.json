@@ -5200,5 +5200,20 @@
  "Enable leads for this project": "このプロジェクトでリードを有効にする",
  "Normal": "通常",
  "Show this screen on my other devices": "ほかのデバイスにこの画面を表示",
- "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "「要約」は古い返信をそれぞれ1行に折りたたみます。「通常」はすべての返信を表示します。「詳細」は返信の間のすべての作業も表示します。チャットの「その他の操作 > 表示」で、そのチャットの表示を選べます。"
+ "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "「要約」は古い返信をそれぞれ1行に折りたたみます。「通常」はすべての返信を表示します。「詳細」は返信の間のすべての作業も表示します。チャットの「その他の操作 > 表示」で、そのチャットの表示を選べます。",
+ "Make {name} your main computer?": "{name} をメインのコンピューターにしますか？",
+ "Use {computer}": "{computer}を使う",
+ "1 setting on {computer} changes.": "{computer}で1件の設定が変わります。",
+ "{count} settings on {computers} change.": "{computers}で{count}件の設定が変わります。",
+ "Nothing changes on the computers Ghostex knows about.": "Ghostexが把握しているコンピューターでは何も変わりません。",
+ "Your other computers and phones will use {computer}'s settings for what syncs.": "ほかのコンピューターとスマートフォンは、同期する項目で{computer}の設定を使います。",
+ "{categories}: what your computers have is put together. Where two differ, {computer}'s is used.": "{categories}: 各コンピューターの内容をまとめます。違いがある場合は{computer}のものを使います。",
+ "{computer} has an older Ghostex or hasn't been on lately, so what changes isn't known yet. Update Ghostex there first to see it.": "{computer}のGhostexが古いか、最近オンになっていないため、何が変わるかまだわかりません。確認するには、先にそちらのGhostexを更新してください。",
+ "{computer} hasn't sent its settings for this yet, so what changes isn't known. Cancel and try again in a moment to see it.": "{computer}がこの項目の設定をまだ送っていないため、何が変わるかわかりません。確認するには、キャンセルして少し後にもう一度お試しください。",
+ "Not known yet for {computers}: an older Ghostex, or not on lately. Update Ghostex there first to see what changes.": "{computers}についてはまだわかりません。Ghostexが古いか、最近オンになっていません。変更内容を見るには、先にそちらのGhostexを更新してください。",
+ "Show the setting": "設定を表示",
+ "Show the {count} settings": "{count}件の設定を表示",
+ "Hide the list": "リストを非表示",
+ "Each computer keeps a copy of its own first, and Go back in Settings > Sync on that computer brings it back.": "各コンピューターは先に自分の設定のコピーを残し、そのコンピューターの設定 > 同期の「戻る」で戻せます。",
+ "This phone can't reach your computers right now, so what changes isn't known. Cancel and try again once one of them is connected to see it.": "このスマートフォンは今コンピューターに接続できないため、何が変わるかわかりません。確認するには、キャンセルして、どれかが接続されてからもう一度お試しください。"
 }

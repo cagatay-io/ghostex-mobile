@@ -5200,5 +5200,20 @@
  "Enable leads for this project": "Bu proje için liderleri etkinleştir",
  "Normal": "Normal",
  "Show this screen on my other devices": "Bu ekranı diğer cihazlarımda göster",
- "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "Özet, eski yanıtların her birini tek satıra katlar. Normal tüm yanıtları gösterir. Ayrıntılı, yanıtlar arasındaki tüm işi de gösterir. Bir sohbette Diğer eylemler > Görünüm, o sohbetin görünümünü seçer."
+ "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "Özet, eski yanıtların her birini tek satıra katlar. Normal tüm yanıtları gösterir. Ayrıntılı, yanıtlar arasındaki tüm işi de gösterir. Bir sohbette Diğer eylemler > Görünüm, o sohbetin görünümünü seçer.",
+ "Make {name} your main computer?": "{name} ana bilgisayarınız olsun mu?",
+ "Use {computer}": "{computer} kullan",
+ "1 setting on {computer} changes.": "{computer} bilgisayarında 1 ayar değişecek.",
+ "{count} settings on {computers} change.": "{computers} bilgisayarlarında {count} ayar değişecek.",
+ "Nothing changes on the computers Ghostex knows about.": "Ghostex'in bildiği bilgisayarlarda hiçbir şey değişmiyor.",
+ "Your other computers and phones will use {computer}'s settings for what syncs.": "Diğer bilgisayarlarınız ve telefonlarınız eşitlenenler için {computer} ayarlarını kullanacak.",
+ "{categories}: what your computers have is put together. Where two differ, {computer}'s is used.": "{categories}: bilgisayarlarınızdakiler birleştirilir. Farklı olanlarda {computer} bilgisayarındaki kullanılır.",
+ "{computer} has an older Ghostex or hasn't been on lately, so what changes isn't known yet. Update Ghostex there first to see it.": "{computer} eski bir Ghostex kullanıyor ya da son zamanlarda açılmadı, bu yüzden nelerin değişeceği henüz bilinmiyor. Görmek için önce orada Ghostex'i güncelleyin.",
+ "{computer} hasn't sent its settings for this yet, so what changes isn't known. Cancel and try again in a moment to see it.": "{computer} bunun için ayarlarını henüz göndermedi, bu yüzden neyin değişeceği bilinmiyor. Görmek için iptal edip birazdan yeniden deneyin.",
+ "Not known yet for {computers}: an older Ghostex, or not on lately. Update Ghostex there first to see what changes.": "{computers} için henüz bilinmiyor: eski bir Ghostex ya da son zamanlarda açılmamış. Nelerin değişeceğini görmek için önce orada Ghostex'i güncelleyin.",
+ "Show the setting": "Ayarı göster",
+ "Show the {count} settings": "{count} ayarı göster",
+ "Hide the list": "Listeyi gizle",
+ "Each computer keeps a copy of its own first, and Go back in Settings > Sync on that computer brings it back.": "Her bilgisayar önce kendi ayarlarının bir kopyasını saklar; o bilgisayarda Ayarlar > Eşitle içindeki Geri git onları geri getirir.",
+ "This phone can't reach your computers right now, so what changes isn't known. Cancel and try again once one of them is connected to see it.": "Bu telefon şu anda bilgisayarlarınıza ulaşamıyor, bu yüzden neyin değişeceği bilinmiyor. Görmek için iptal edip biri bağlandığında yeniden deneyin."
 }

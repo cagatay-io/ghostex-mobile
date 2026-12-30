@@ -5199,5 +5199,20 @@
  "Enable leads for this project": "Leads für dieses Projekt aktivieren",
  "Normal": "Normal",
  "Show this screen on my other devices": "Diesen Bildschirm auf meinen anderen Geräten zeigen",
- "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "Zusammenfassung klappt ältere Antworten auf je eine Zeile zu. Normal zeigt jede Antwort. Detailliert zeigt auch die gesamte Arbeit zwischen den Antworten. Weitere Aktionen > Ansicht in einem Chat wählt die Ansicht für diesen Chat."
+ "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "Zusammenfassung klappt ältere Antworten auf je eine Zeile zu. Normal zeigt jede Antwort. Detailliert zeigt auch die gesamte Arbeit zwischen den Antworten. Weitere Aktionen > Ansicht in einem Chat wählt die Ansicht für diesen Chat.",
+ "Make {name} your main computer?": "{name} zum Hauptcomputer machen?",
+ "Use {computer}": "{computer} verwenden",
+ "1 setting on {computer} changes.": "1 Einstellung auf {computer} ändert sich.",
+ "{count} settings on {computers} change.": "{count} Einstellungen auf {computers} ändern sich.",
+ "Nothing changes on the computers Ghostex knows about.": "Auf den Computern, die Ghostex kennt, ändert sich nichts.",
+ "Your other computers and phones will use {computer}'s settings for what syncs.": "Ihre anderen Computer und Telefone verwenden dann die Einstellungen von {computer} für alles, was synchronisiert wird.",
+ "{categories}: what your computers have is put together. Where two differ, {computer}'s is used.": "{categories}: Was Ihre Computer haben, wird zusammengeführt. Wo sich zwei unterscheiden, gilt das von {computer}.",
+ "{computer} has an older Ghostex or hasn't been on lately, so what changes isn't known yet. Update Ghostex there first to see it.": "{computer} hat ein älteres Ghostex oder war länger nicht an, daher ist noch nicht bekannt, was sich ändert. Aktualisieren Sie Ghostex dort zuerst, um es zu sehen.",
+ "{computer} hasn't sent its settings for this yet, so what changes isn't known. Cancel and try again in a moment to see it.": "{computer} hat seine Einstellungen dafür noch nicht geschickt, daher ist nicht bekannt, was sich ändert. Brechen Sie ab und versuchen Sie es gleich noch einmal, um es zu sehen.",
+ "Not known yet for {computers}: an older Ghostex, or not on lately. Update Ghostex there first to see what changes.": "Für {computers} noch nicht bekannt: ein älteres Ghostex oder länger nicht an. Aktualisieren Sie Ghostex dort zuerst, um zu sehen, was sich ändert.",
+ "Show the setting": "Einstellung anzeigen",
+ "Show the {count} settings": "Die {count} Einstellungen anzeigen",
+ "Hide the list": "Die Liste ausblenden",
+ "Each computer keeps a copy of its own first, and Go back in Settings > Sync on that computer brings it back.": "Jeder Computer behält zuerst eine Kopie seiner eigenen, und „Zurück“ unter Einstellungen > Sync auf diesem Computer holt sie wieder.",
+ "This phone can't reach your computers right now, so what changes isn't known. Cancel and try again once one of them is connected to see it.": "Dieses Telefon erreicht Ihre Computer gerade nicht, daher ist nicht bekannt, was sich ändert. Brechen Sie ab und versuchen Sie es noch einmal, sobald einer verbunden ist, um es zu sehen."
 }

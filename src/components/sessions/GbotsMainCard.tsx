@@ -16,6 +16,8 @@ import { Pressable, StyleSheet, Text, View, type ViewInstance } from 'react-nati
 import { ANSWER_TOUCH, useAnswerGuard } from '../../chat/native/cards/AnswerGuard';
 import type { MachineRecord } from '../../machines/store';
 import { gbotsOp } from '../../screens/sessions-screen/gbotLook';
+import { MainComputerCopy } from '../../copy/mainComputer';
+import { askMainComputer, forgetMainComputerAsk, useMainComputerAsk } from '../../settingsSync/askMainComputer';
 import { useSyncedEntriesStore } from '../../settingsSync/syncedEntries';
 import { measureInWindow } from '../common/measureInWindow';
 import { useReportedWidth } from '../common/verticalBar/VerticalBarArea';
@@ -105,6 +107,8 @@ export function useGbotsMain(
   const machineRef = useRef(machine);
   machineRef.current = machine;
   const machineId = machine?.id ?? null;
+  const statusRef = useRef(status);
+  statusRef.current = status;
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
 
@@ -124,6 +128,9 @@ export function useGbotsMain(
     setStatus(null);
   }, [machineId]);
 
+  // Another computer's list, or none: a question that still waits for its answer doesn't come any more.
+  useEffect(() => (shown ? forgetMainComputerAsk : undefined), [machineId, shown]);
+
   const moving = status?.move !== null && status?.move !== undefined;
   useEffect(() => {
     if (!shown || machineId === null) return undefined;
@@ -136,13 +143,20 @@ export function useGbotsMain(
     async (params: Record<string, unknown>): Promise<void> => {
       const target = machineRef.current;
       if (target === null) return;
-      try {
-        const answer = await gbotsOp(target, params);
-        setStatus(parseGbotsMainStatus(answer));
-      } catch (error) {
-        onErrorRef.current('GBots not moved', error instanceof Error ? error.message : String(error));
-        void read();
-      }
+      const send = async (): Promise<void> => {
+        try {
+          const answer = await gbotsOp(target, params);
+          setStatus(parseGbotsMainStatus(answer));
+        } catch (error) {
+          onErrorRef.current('GBots not moved', error instanceof Error ? error.message : String(error));
+          void read();
+        }
+      };
+      if (params.op !== 'mainPick') return send();
+      // The same pick as in Settings › Sync: the other computers' settings follow, so what changes is shown first.
+      const serverId = str(params.serverId);
+      const picked = statusRef.current?.computers.find((computer) => computer.serverId === serverId);
+      return askMainComputer({ serverId, name: picked?.name ?? serverId }, () => void send(), target);
     },
     [read],
   );
@@ -197,6 +211,7 @@ export function GbotsMainPill({
   const ink = useSidebarInk();
   const styles = mainInkStyles(ink);
   const [menu, setMenu] = useState<MenuAnchor | null>(null);
+  const checking = useMainComputerAsk((state) => state.reading !== null);
   const pillRef = useRef<ViewInstance>(null);
   const mainMachine = useMachineOfServer(status?.main?.serverId ?? null);
   const shown = status !== null && status.computers.length >= 2;
@@ -238,7 +253,11 @@ export function GbotsMainPill({
         style={({ pressed }) => [styles.pill, { maxWidth }, pressed ? styles.pressed : null]}
       >
         <Text style={styles.pillText} numberOfLines={1}>
-          {status.main === null ? 'Pick main computer' : `On ${status.main.name}`}
+          {checking
+            ? MainComputerCopy.checking
+            : status.main === null
+              ? 'Pick main computer'
+              : `On ${status.main.name}`}
         </Text>
         <ChevronRightGlyph size={10} color={ink.muted} rotated />
       </Pressable>

@@ -5200,5 +5200,20 @@
  "Enable leads for this project": "Aktifkan pemimpin untuk proyek ini",
  "Normal": "Normal",
  "Show this screen on my other devices": "Tampilkan layar ini di perangkat saya yang lain",
- "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "Ringkasan melipat setiap balasan lama menjadi satu baris. Normal menampilkan semua balasan. Terperinci juga menampilkan semua pekerjaan di antara balasan. Aksi lainnya > Tampilan di chat memilih tampilan untuk chat itu."
+ "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "Ringkasan melipat setiap balasan lama menjadi satu baris. Normal menampilkan semua balasan. Terperinci juga menampilkan semua pekerjaan di antara balasan. Aksi lainnya > Tampilan di chat memilih tampilan untuk chat itu.",
+ "Make {name} your main computer?": "Jadikan {name} komputer utama Anda?",
+ "Use {computer}": "Pakai {computer}",
+ "1 setting on {computer} changes.": "1 pengaturan di {computer} berubah.",
+ "{count} settings on {computers} change.": "{count} pengaturan di {computers} berubah.",
+ "Nothing changes on the computers Ghostex knows about.": "Tidak ada yang berubah di komputer yang dikenal Ghostex.",
+ "Your other computers and phones will use {computer}'s settings for what syncs.": "Komputer dan ponsel Anda yang lain akan memakai pengaturan {computer} untuk yang disinkronkan.",
+ "{categories}: what your computers have is put together. Where two differ, {computer}'s is used.": "{categories}: yang ada di komputer Anda digabungkan. Jika ada yang berbeda, milik {computer} yang dipakai.",
+ "{computer} has an older Ghostex or hasn't been on lately, so what changes isn't known yet. Update Ghostex there first to see it.": "{computer} memakai Ghostex versi lama atau belum menyala belakangan ini, jadi belum diketahui apa yang berubah. Perbarui Ghostex di sana dulu untuk melihatnya.",
+ "{computer} hasn't sent its settings for this yet, so what changes isn't known. Cancel and try again in a moment to see it.": "{computer} belum mengirim pengaturannya untuk ini, jadi belum diketahui apa yang berubah. Batalkan dan coba lagi sebentar lagi untuk melihatnya.",
+ "Not known yet for {computers}: an older Ghostex, or not on lately. Update Ghostex there first to see what changes.": "Belum diketahui untuk {computers}: Ghostex versi lama, atau belum menyala belakangan ini. Perbarui Ghostex di sana dulu untuk melihat apa yang berubah.",
+ "Show the setting": "Tampilkan pengaturan",
+ "Show the {count} settings": "Tampilkan {count} pengaturan",
+ "Hide the list": "Sembunyikan daftar",
+ "Each computer keeps a copy of its own first, and Go back in Settings > Sync on that computer brings it back.": "Setiap komputer menyimpan salinan miliknya dulu, dan Kembali di Pengaturan > Sinkronkan di komputer itu memulihkannya.",
+ "This phone can't reach your computers right now, so what changes isn't known. Cancel and try again once one of them is connected to see it.": "Ponsel ini sedang tidak dapat menjangkau komputer Anda, jadi belum diketahui apa yang berubah. Batalkan dan coba lagi setelah salah satunya terhubung untuk melihatnya."
 }

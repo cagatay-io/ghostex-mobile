@@ -124,6 +124,7 @@ import AutomationsScreen from './src/screens/AutomationsScreen';
 import SshPairingNotices from './src/components/security/SshPairingNotices';
 import EasyConnectFallbackAsk from './src/components/security/EasyConnectFallbackAsk';
 import GroupComputersAsk from './src/components/security/GroupComputersAsk';
+import MainComputerAsk from './src/components/security/MainComputerAsk';
 import ApprovalAlerts from './src/components/security/ApprovalAlerts';
 import BroadcastIndicator from './src/components/common/BroadcastIndicator';
 import { WindowPages } from './src/components/common/AppModal';
@@ -661,6 +662,8 @@ function AppContent() {
         {/* Whether a Tailscale computer falls back to Easy Connect: asked once per computer. */}
         <EasyConnectFallbackAsk />
         <GroupComputersAsk />
+        {/* What picking another main computer changes, before it happens (src/settingsSync/askMainComputer.ts). */}
+        <MainComputerAsk />
         {/* A connected computer's approval request, live (src/security/approvalAlerts.ts). */}
         <ApprovalAlerts />
         {/* Agent switch requests shown as clickable toasts instead of switching automatically. */}
