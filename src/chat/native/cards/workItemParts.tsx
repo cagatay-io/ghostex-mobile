@@ -1029,7 +1029,11 @@ export function WorkAnswerLine({
         chosen={inBox === index}
         trailing={inBox === index ? undefined : trailing}
         accessibilityLabel={
-          inBox === index ? `${label}, ${coreText(IN_CHAT_BOX)}` : recommended ? spokenAnswer(str(choice, 'label'), true) : undefined
+          inBox === index
+            ? `${label}, ${coreText(IN_CHAT_BOX)}`
+            : recommended
+              ? spokenAnswer(str(choice, 'label'), true)
+              : undefined
         }
         disabled={(busy || locked) && !picked}
         onPress={() => (command !== null ? answer(command) : undefined)}
