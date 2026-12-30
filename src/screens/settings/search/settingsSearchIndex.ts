@@ -1385,6 +1385,22 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     catalog: 'connectorsStartWhenUsed',
   },
 
+  // Apps outside Ghostex, listed only while a computer knows them
+  {
+    page: 'outsideApps',
+    section: 'settings:outsideApps:apps',
+    title: 'Connect an app',
+    description: 'Use Ghostex in Claude, ChatGPT, Grok Bot and other apps.',
+    keywords: ['mcp', 'claude', 'chatgpt', 'grok', 'poke', 'muse', 'instinct', 'openclaw', 'hermes', 'other apps'],
+  },
+  {
+    page: 'outsideApps',
+    section: 'settings:outsideApps:way',
+    title: 'Let other apps in',
+    description: 'Off closes the address for all of them. On again, they come back by themselves.',
+    keywords: ['mcp', 'tunnel', 'address'],
+  },
+
   // Coordinators
   {
     page: 'coordinators',
