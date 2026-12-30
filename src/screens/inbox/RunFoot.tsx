@@ -199,7 +199,7 @@ export default function RunFoot({
   const queue = comment && choices.length === 1 && choices[0]?.queues === true ? choices[0] : null;
   const perLine =
     queue !== null
-      ? queueAnswersPerLine([InboxCopy.commentAndQueue, coreText(queue.label)], Math.min(width, RUN_COLUMN), fontScale)
+      ? queueAnswersPerLine([InboxCopy.replyAndHandle, coreText(queue.label)], Math.min(width, RUN_COLUMN), fontScale)
       : low
         ? answersPerLine(short)
         : shortAnswersPerLine(short, fontScale);
@@ -252,7 +252,7 @@ export default function RunFoot({
         (answer) => answer !== 'comment' && answer.queues === true,
       ).map((answer) => {
         if (answer === 'comment') {
-          return answerRow('comment', InboxCopy.commentAndQueue, '', onComment, undefined, false, 'message-plus');
+          return answerRow('comment', InboxCopy.replyAndHandle, '', onComment, undefined, false, 'message-plus');
         }
         const place = choices.indexOf(answer);
         return answerRow(
@@ -338,7 +338,7 @@ export default function RunFoot({
           <View style={styles.replyButtons}>
             <RunButton label={InboxCopy.cancel} appearance={appearance} onPress={() => onReply(null)} />
             <RunButton
-              label={comments ? InboxCopy.commentAndQueue : InboxCopy.send}
+              label={comments ? InboxCopy.replyAndHandle : InboxCopy.send}
               primary
               disabled={!comments && words.length === 0 && ticks.size === 0}
               appearance={appearance}

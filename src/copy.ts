@@ -2531,10 +2531,10 @@ export const InboxCopy = localized({
   pingsRead: (count: number) => plural(count, 'ping marked as read', 'pings marked as read'),
   pingsNotRead: 'Pings not marked as read',
   snoozed: (count: number) => `${count} snoozed`,
-  /** After Queue it: the suggestion waits at the chat box of `chat`, which is not on the screen. */
+  /** After Handle it: the suggestion waits at the chat box of `chat`, which is not on the screen. */
   queuedIn: (chat: string) => (chat.length > 0 ? `Queued in ${chat}` : 'Queued'),
-  /** Beside Queue it: it goes into the queue with the user's words, and what its box asks. */
-  commentAndQueue: 'Comment + queue',
+  /** Beside Handle it: the suggestion goes into the queue with the user's words, and what its box asks. */
+  replyAndHandle: 'Reply',
   commentHint: 'Your comment goes to the agent with this suggestion…',
   /** Under a suggestion in the queue that has one. */
   yourComment: 'Your comment: {comment}',
