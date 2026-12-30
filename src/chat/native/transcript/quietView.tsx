@@ -86,6 +86,14 @@ export function useQuietRow(index: number): QuietRowState | null {
   return { line, open, toggle, after, afterOpen, afterToggle, hidden, bottom };
 }
 
+/** The heading over row `index` when it is the first of its day (a coordinator's chat). */
+export function DayHeading({ index, gap }: { index: number; gap: number }) {
+  const { theme } = useTranscriptEnv();
+  const day = useContext(QuietLinesContext)?.days.get(index);
+  if (day === undefined) return null;
+  return <Text style={[styles.day, { color: theme.muted, marginBottom: gap }]}>{day}</Text>;
+}
+
 /** A transcript item, with an answers card drawn shut as its own line under Quiet View. */
 export function QuietItem({ item }: { item: TranscriptItem }) {
   const lines = useContext(QuietLinesContext);
@@ -349,5 +357,6 @@ const styles = chatTextSheet({
     lineHeight: SINGLE_LINE_CARD.pill.lineHeight,
   },
   column: { minWidth: 0 },
+  day: { textAlign: 'center', fontSize: 12, lineHeight: 18, fontWeight: '600' },
   openPage: { width: 22, height: 22, borderRadius: 5, alignItems: 'center', justifyContent: 'center', marginLeft: 2 },
 });

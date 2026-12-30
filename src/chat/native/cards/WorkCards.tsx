@@ -107,7 +107,7 @@ import {
 import { runSnoozeChoice } from '../../../components/common/dialog/pickSnoozeEnd';
 import { HoldHint, workActions } from './workActions';
 import { STACK_GAP } from './NativeChatCards';
-import { closeReplyCard, useReplyCardStore } from '../transcript/replyCardStore';
+import { closeReplyCard, registerInboxItems, useReplyCardStore } from '../transcript/replyCardStore';
 import { RecentAllRow, RecentRow, RecentSheet, pressRecentRow, type RecentView } from './RecentAnswers';
 import { loadReplyDrafts, pruneReplyDrafts, registerReplyDraftScope, type ReplyDraftScope } from './replyDrafts';
 import { FoldChevron } from '../transcript/foldChevron';
@@ -846,6 +846,24 @@ export function WorkDock({
     sheetKey === null
       ? null
       : ([...rows, ...statusRows, ...snoozed, ...recent].find((row) => str(row, 'key') === sheetKey) ?? null);
+  // A card in the chat opens the row of what it is about (`InboxDelivery.tsx`).
+  const openable = useRef<JsonRecord[]>([]);
+  useEffect(() => {
+    openable.current = [...rows, ...statusRows, ...snoozed, ...recent];
+  });
+  useEffect(
+    () =>
+      registerInboxItems(dispatch, (item) => {
+        const wanted = item.toLowerCase();
+        const row = openable.current.find((candidate) =>
+          [str(candidate, 'statusId'), str(obj(candidate.markUnread), 'statusId'), str(candidate, 'tag')].some(
+            (known) => known.toLowerCase() === wanted,
+          ),
+        );
+        return wanted.length > 0 && row !== undefined ? str(row, 'key') : null;
+      }),
+    [dispatch],
+  );
   const swipeSnoozeChoices =
     swipeSnoozeRow === null
       ? []

@@ -82,7 +82,7 @@ import { chatLookOf } from './context';
 import { rowGapOf, useRowGap } from './messageSpacing';
 import { StatusTail, statusTailShown } from '../cards/WorkingCard';
 import { foldsKeyOf, quietLinesOf } from './quietLines';
-import { QuietItem, QuietLinesContext, QuietRow, useQuietRow } from './quietView';
+import { DayHeading, QuietItem, QuietLinesContext, QuietRow, useQuietRow } from './quietView';
 import { ReplyFoldsProvider, SmallPageCardsProvider, useAboveNewestReply } from './replyFolds';
 import {
   clearActiveTranscriptOffset,
@@ -979,6 +979,7 @@ const TranscriptRowFrame = memo(function TranscriptRowFrame({
       >
         <RowFindContext.Provider value={find}>
           <SmallPageCardsProvider value={smallPageCards}>
+            <DayHeading index={index} gap={rowGap} />
             {quiet !== null ? (
               <QuietRow item={item} index={index} state={quiet} rowGap={rowGap} />
             ) : (

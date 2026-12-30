@@ -438,6 +438,8 @@ export type QuietViewDocument = {
   defaultOn: boolean;
   stretches?: QuietStretch[];
   answers?: QuietAnswers[];
+  /** The heading over the first row of each day, in a coordinator's chat. */
+  days?: { row: number; text: string }[];
 };
 
 /** A kind this build does not know, kept verbatim so one new row cannot drop the list. Draw
@@ -556,6 +558,8 @@ export type ProjectedMessage = {
   sideQuestion?: Json;
   /** A system card (compaction, errors, agent messages...), or null. Desktop: `system_cards.rs`. */
   systemCard?: Json;
+  /** The thread a delivery or a Live page came from: `{reference, title, time, card}` (`InboxDelivery.tsx`). */
+  delivered?: Json;
   /** A failed API call the agent recorded: `{kind, title, detail, icon}`, or null. Desktop: `api_error_card.rs`. */
   apiError?: Json;
   /** File change rows. Desktop: `file_change_card.rs`, `file_change_rows` in the core. */

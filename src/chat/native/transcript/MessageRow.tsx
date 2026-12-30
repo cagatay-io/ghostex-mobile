@@ -61,6 +61,7 @@ import { InterAgentCard, SentAgentMessageCards } from './AgentMessageCards';
 import { WorkflowCards } from './WorkflowCard';
 import { PlanCards } from './PlanCard';
 import { GbotCards, shownGbotCards } from './GbotCard';
+import { Delivered } from './InboxDelivery';
 import { MediaFiles } from './MediaFiles';
 import { Sounds } from './Sounds';
 import { estimatedLines, StartupDelivery, SuppressedRow, SystemCard } from './SystemRows';
@@ -108,6 +109,15 @@ function thinkingTone(theme: TranscriptTheme, mutedThinking: boolean): string {
 }
 
 export const MessageRow = memo(function MessageRow({ message }: { message: ProjectedMessage }) {
+  if (obj(message.delivered) === null) return <MessageRowBody message={message} />;
+  return (
+    <Delivered message={message}>
+      <MessageRowBody message={message} />
+    </Delivered>
+  );
+});
+
+function MessageRowBody({ message }: { message: ProjectedMessage }) {
   const { theme } = useTranscriptEnv();
   if (message.pending === true) return <PendingRow user={message.role === 'user'} />;
   if (message.role === 'user' && obj(message.interAgentMessage) !== null) return <InterAgentCard message={message} />;
@@ -134,7 +144,7 @@ export const MessageRow = memo(function MessageRow({ message }: { message: Proje
       <AgentMessageWithWork message={message} proseColor={theme.prose} />
     </FoldedReply>
   );
-});
+}
 
 /**
  * An agent's message, with the coordinator's work item cards that sit under it (`workCards`,
