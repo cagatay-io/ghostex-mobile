@@ -76,7 +76,6 @@ function Countdown({ waiting }: { waiting: UnsendingMessage }) {
   );
 }
 
-/** `start`: beside a message on the left, whose controls stand on its right, so the order is mirrored. */
 /**
  * Beside answers from the chat box, drawn as a card as wide as the chat: under the card, or under the line it is
  * folded to in Quiet View (desktop unsend.rs `answers_unsend_line`).
@@ -88,6 +87,7 @@ export function AnswersUnsend({ messageId }: { messageId: string }) {
   return <UnsendControls waiting={waiting} style={styles.underAnswers} />;
 }
 
+/** `start`: beside a message on the left, whose controls stand on its right, so the order is mirrored. */
 export function UnsendControls({
   waiting,
   start = false,
