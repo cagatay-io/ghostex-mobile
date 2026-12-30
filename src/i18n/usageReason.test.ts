@@ -34,6 +34,13 @@ describe('why usage is old or missing, in the picked language', () => {
     expect(said).not.toContain('Usage');
   });
 
+  test('a login that ended, and a sentence that starts with a name', () => {
+    const ended = 'This account needs to sign in again. Reconnect it.';
+    expect(usageReason(ended)).toBe(words[ended]!);
+    const own = words['{tool} did not finish reading your accounts. Try refreshing.']!;
+    expect(usageReason('Claude Swap did not finish reading your accounts. Try refreshing.')).toBe(own.replace('{tool}', 'Claude Swap'));
+  });
+
   test('a sentence that is not listed stays as it came', () => {
     expect(usageReason('something else happened')).toBe('something else happened');
     expect(usageReason('')).toBe('');
