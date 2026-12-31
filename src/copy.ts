@@ -2547,7 +2547,7 @@ export const InboxCopy = localized({
       : counted(t('Tells the agents to merge the {count} that wait for your yes. You can undo it.'), count),
   seeAll: 'Mark All in Review as Seen',
   queueSuggestions: 'Queue All',
-  dismissSuggestions: 'Dismiss All',
+  dismissSuggestions: 'Discard All',
   removeAnswers: 'Remove All Answers Not Sent',
   removeAnswer: 'Remove',
   finishedCleared: (count: number) => `${count} finished cleared`,
@@ -2559,9 +2559,9 @@ export const InboxCopy = localized({
   suggestionsQueued: (count: number) => plural(count, 'suggestion queued', 'suggestions queued'),
   suggestionsNotQueued: (count: number) =>
     count === 1 ? '1 suggestion was not queued' : `${count} suggestions were not queued`,
-  suggestionsDismissed: (count: number) => plural(count, 'suggestion dismissed', 'suggestions dismissed'),
+  suggestionsDismissed: (count: number) => plural(count, 'suggestion discarded', 'suggestions discarded'),
   suggestionsNotDismissed: (count: number) =>
-    count === 1 ? '1 suggestion was not dismissed' : `${count} suggestions were not dismissed`,
+    count === 1 ? '1 suggestion was not discarded' : `${count} suggestions were not discarded`,
   answersRemoved: (count: number) => plural(count, 'answer removed', 'answers removed'),
   answersNotRemoved: (count: number) =>
     count === 1 ? '1 answer was not removed' : `${count} answers were not removed`,
@@ -2581,7 +2581,7 @@ export const InboxCopy = localized({
   mutedMark: 'Muted',
   mute: 'Mute Project',
   /** In a project's menu for its own pings, and under the projects for those of every one shown. */
-  dismissAll: 'Dismiss All Pings',
+  dismissAll: 'Discard All Pings',
   /** This note and `readAllPingsNote` are the desktop's hover words (gx-chat-core `inbox_hints`). */
   dismissAllNote: 'They go away without an answer, except permissions and secrets. You can undo it.',
   pingsDismissed: (dismissed: number, permissions: number, secrets: number, others: number) => {
@@ -2589,15 +2589,15 @@ export const InboxCopy = localized({
       permissions > 0 ? plural(permissions, 'permission', 'permissions') : '',
       secrets > 0 ? plural(secrets, 'secret', 'secrets') : '',
     ].filter((part) => part.length > 0);
-    const words = [plural(dismissed, 'ping dismissed', 'pings dismissed')];
+    const words = [plural(dismissed, 'ping discarded', 'pings discarded')];
     if (wait.length > 0) {
       words.push(`${wait.join(' and ')} still ${permissions + secrets === 1 ? 'waits' : 'wait'} for your answer.`);
     }
-    if (others > 0) words.push(`${others} can't be dismissed.`);
+    if (others > 0) words.push(`${others} can't be discarded.`);
     return words.length > 1 ? `${words[0]}. ${words.slice(1).join(' ')}` : words[0];
   },
   pingsNotDismissed: (count: number) =>
-    count === 1 ? '1 ping was not dismissed' : `${count} pings were not dismissed`,
+    count === 1 ? '1 ping was not discarded' : `${count} pings were not discarded`,
   unmute: 'Unmute',
   /** Beside a muted project. */
   notCounted: (pings: number, finished: number, review: number) => {
@@ -2645,7 +2645,6 @@ export const InboxCopy = localized({
   stop: 'Stop Catch Up',
   showList: 'Show the List',
   place: (at: number, of: number) => `${at} of ${of}`,
-  later: 'Later',
   snooze: 'Snooze',
   snoozedMark: 'Snoozed',
   /** A section's clock and the row of its ⋯ (`inbox/snoozeAll.ts`). */
@@ -2677,6 +2676,8 @@ export const InboxCopy = localized({
   elsewhere: 'This was answered somewhere else.',
   skip: (project: string) => `Skip ${project}`,
   skipShort: 'Skip',
+  /** Last in Snooze's list on finished work. */
+  skipForNow: 'Skip for now',
   skipped: 'Skipped',
   newMark: 'New',
   /** An item with nothing to tap in Catch up: a form of several questions. */
@@ -2690,10 +2691,10 @@ export const InboxCopy = localized({
   goTo: (chat: string) => `Go to ${chat}`,
   /** Also before a finished item's title while it can be taken back, like the two after it. */
   read: 'Seen',
-  dismiss: 'Dismiss',
+  dismiss: 'Discard',
   /** An item's own link, in Catch up's bar. */
   openLink: 'Open',
-  dismissed: 'Dismissed',
+  dismissed: 'Discarded',
   markedAnswered: 'Marked answered',
   /** On work under Review whose pull request is ready, from a computer that doesn't ask it as a ping. */
   merge: 'Merge',

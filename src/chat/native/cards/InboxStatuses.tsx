@@ -652,7 +652,7 @@ export function SuggestionFoot({
 }) {
   const styles = useStyles();
   const owner = useQuestionReplyOwner();
-  // Dismiss for good, Later until tomorrow; a snoozed suggestion has no Later.
+  // Discard for good, Tomorrow until then; a snoozed suggestion has no Tomorrow.
   const quiet = [obj(actions.notNow), obj(actions.later)].filter((action): action is JsonRecord => action !== null);
   const given = obj(actions.reply);
   const reply = given === null ? null : toChat(given);

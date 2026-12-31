@@ -969,7 +969,7 @@ export function WorkDock({
                         );
                       // The swipe says what the row's menu says (gx-chat-core `dismissLabel`, Q4918):
                       // Seen on a page, All seen on a group, Dismiss on the rest.
-                      const rowDismissLabel = str(row, 'dismissLabel') || 'Dismiss';
+                      const rowDismissLabel = str(row, 'dismissLabel') || 'Discard';
                       return (
                         <View
                           key={rowKey}
