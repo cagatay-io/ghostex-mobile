@@ -48,6 +48,8 @@ export type AccountsAnswer<T> = { ok: true; value: T } | { ok: false; unreachabl
 
 /** One saved account on the computer (managed Claude/Codex or usage-only Cursor/Copilot). */
 export type ManagedAccount = UsageAccount & {
+  /** Its number on the computer (gxserver's `selector`, desktop's "Account 3"), or '' for a usage-only account. */
+  readonly number: string;
   /** gxserver's state: `ready`, `loginRequired`, `identityChanged`, `unavailable`, `disabled`… */
   readonly status: string;
   /** The saved login needs a new sign-in (anything but ready, except turned off), as desktop's `needs_sign_in`. */
@@ -208,6 +210,7 @@ export async function readManagedAccounts(
     return {
       id,
       provider,
+      number: usageOnly ? '' : str(row, 'selector'),
       name,
       email: email === name ? '' : email,
       chatCount: Number(obj(row)?.sessionCount ?? 0),

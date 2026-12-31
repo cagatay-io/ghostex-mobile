@@ -1141,6 +1141,8 @@
  "Desktop control": "デスクトップ操作",
  "Desktop site": "デスクトップサイト",
  "Always use this view": "常にこの表示を使う",
+ "Opening your browser…": "ブラウザを開いています…",
+ "Resume sign-in": "サインインを再開",
  "Skip for now": "今はスキップ",
  "Ghostex couldn't save it on this phone, so it does not wait. Please send it again.": "Ghostex はこのスマートフォンにレポートを保存できなかったため、送信待ちになっていません。もう一度送信してください。",
  "Ghostex got no clear answer and stopped trying.": "Ghostex は明確な応答を得られず、再試行をやめました。",
