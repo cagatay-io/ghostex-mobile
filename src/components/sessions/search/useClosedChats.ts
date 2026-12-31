@@ -49,9 +49,9 @@ export function useClosedChats({
   const generation = useRef(0);
   const ids = machines.map((machine) => machine.id).join('\n');
 
-  useEffect(() => {
-    if (!visible) setIdChats((held) => (Object.keys(held).length ? {} : held));
-  }, [visible]);
+  const [shown, setShown] = useState(visible);
+  if (shown !== visible) setShown(visible);
+  if (visible && !shown) setIdChats({});
 
   useEffect(() => {
     if (lookup === false) return;
