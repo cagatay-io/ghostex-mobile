@@ -16,7 +16,10 @@ import {
   forwardRef,
   isValidElement,
   useContext,
+  useEffect,
+  useImperativeHandle,
   useMemo,
+  useRef,
   useState,
   type ComponentProps,
   type ReactNode,
@@ -35,7 +38,7 @@ import { ScreenArtBackdrop, useHasScreenArtBackdrop } from '../../../theme/Scree
 import { useChatGlassFills } from '../transcript/glassFills';
 import { FOLD_MS } from '../transcript/foldMotion';
 import { PROSE_LINE, useTranscriptTheme } from '../transcript/theme';
-import { roomAtEnd } from './dockEnd';
+import { restAtEnd, roomAtEnd } from './dockEnd';
 
 /** Where the list stands in the chat, and the chat's size: what its artwork fills. */
 export type DockArtPlace = { x: number; y: number; width: number; height: number };
@@ -140,8 +143,19 @@ export const StickyDockScroll = forwardRef<
   const [viewport, setViewport] = useState(0);
   /** Where the last row ends, which the room under it doesn't move. */
   const [rowsEnd, setRowsEnd] = useState(0);
+  const list = useRef<ScrollViewInstance>(null);
+  useImperativeHandle(ref, () => list.current!, []);
+  /** Where the list stands, and whether a finger holds it. */
+  const offset = useRef(0);
+  const held = useRef(false);
   const onScroll = useMemo(
-    () => Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true }),
+    () =>
+      Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+        useNativeDriver: true,
+        listener: (event: { nativeEvent: { contentOffset: { y: number } } }) => {
+          offset.current = event.nativeEvent.contentOffset.y;
+        },
+      }),
     [scrollY],
   );
   const items = Children.toArray(children);
@@ -185,13 +199,31 @@ export const StickyDockScroll = forwardRef<
     const [top, height] = [tops[key], heights[key]];
     return top === undefined || height === undefined ? [] : [{ top, height }];
   });
-  const room = roomAtEnd(viewport, rowsEnd + paddingBottom, titles);
+  const content = rowsEnd + paddingBottom;
+  const room = roomAtEnd(viewport, content, titles);
+  // A list that a fold left at its last row goes on into the room under it, once the fold has eased.
+  const settle = useRef<() => void>(() => undefined);
+  settle.current = () => {
+    const to = held.current ? null : restAtEnd(viewport, content, titles, offset.current);
+    if (to !== null) list.current?.scrollTo({ y: to, animated: true });
+  };
+  useEffect(() => {
+    if (room === 0) return;
+    const timer = setTimeout(() => settle.current(), FOLD_MS + 50);
+    return () => clearTimeout(timer);
+  }, [content, room, viewport]);
   return (
     <Animated.ScrollView
       // Bouncing past the end would push the top title out again.
       bounces={false}
       {...props}
-      ref={ref}
+      ref={list}
+      onScrollBeginDrag={() => {
+        held.current = true;
+      }}
+      onScrollEndDrag={() => {
+        held.current = false;
+      }}
       onLayout={(event) => {
         setViewport(event.nativeEvent.layout.height);
         onLayout?.(event);
