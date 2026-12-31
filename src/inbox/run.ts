@@ -11,7 +11,7 @@
  * only what is finished (`InboxRunKind`).
  */
 
-import { inboxItemKey, itemsOf, secretsFirst, type InboxItem, type InboxList, type InboxProject } from './list';
+import { inboxItemKey, byPingOrder, itemsOf, type InboxItem, type InboxList, type InboxProject } from './list';
 import { bySuggestionRating } from './rating';
 
 /** What an item asks for, and the parts the start offers alone. */
@@ -274,7 +274,7 @@ export class InboxRun {
     const urgent = (entry: InboxRunEntry): boolean =>
       entry.urgent && this.entries.length > 1 && !this.isOff(entry.project);
     const sections: InboxRunSection[] = [];
-    const stopped = this.entries.filter(urgent).sort((left, right) => secretsFirst(left.item, right.item));
+    const stopped = this.entries.filter(urgent).sort((left, right) => byPingOrder(left.item, right.item));
     if (stopped.length > 0) sections.push({ group: 'urgent', project: null, entries: stopped });
     const suggestion = (entry: InboxRunEntry): boolean =>
       entry.part === 'suggestion' && !urgent(entry) && !this.isOff(entry.project);
