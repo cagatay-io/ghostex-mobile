@@ -2261,8 +2261,10 @@ export const StarRequestCopy = localized({
   postText: "I've been using Ghostex, a free, open source workspace for coding agents. What I like about it:",
 } as const);
 
+export const CHAT_MENU_TITLE = 'Customize Menu';
+
 export const ChatMenuCopy = localized({
-  title: 'Customize Menu',
+  title: CHAT_MENU_TITLE,
   saveFailed: 'Could not save the change.',
   help: 'Choose the eight shortcuts in the chat box menu for every chat on this phone.',
   guide: 'Tap a tile, then choose a function. Unavailable functions leave a gap in your custom menu.',

@@ -3,7 +3,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
 
 import type { RootStackParamList } from '../../navigation/types';
-import { ChatMenuCopy } from '../../copy';
+import { CHAT_MENU_TITLE, ChatMenuCopy } from '../../copy';
 import {
   CHAT_TEXT_SCALE_MAX,
   CHAT_TEXT_SCALE_MIN,
@@ -151,7 +151,7 @@ export default function ChatPage() {
         <SectionHeader title="Chat box" />
         <SettingsGroup>
           <LinkRow
-            title="Customize Menu"
+            title={CHAT_MENU_TITLE}
             help={ChatMenuCopy.help}
             onPress={() => navigation.navigate('SettingsPage', { page: 'customizeMenu' })}
           />

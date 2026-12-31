@@ -15,6 +15,7 @@ import { Platform } from 'react-native';
 
 import {
   AutomationsCopy,
+  CHAT_MENU_TITLE,
   ChatMenuCopy,
   CommandPadCopy,
   LicencesCopy,
@@ -584,8 +585,8 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     get description() {
       return ChatMenuCopy.help;
     },
-    anchor: row('Customize Menu'),
-    keywords: ['Customize Menu', 'tiles', 'shortcuts'],
+    anchor: row(CHAT_MENU_TITLE),
+    keywords: [CHAT_MENU_TITLE, 'tiles', 'shortcuts'],
   },
   {
     page: 'chat',
