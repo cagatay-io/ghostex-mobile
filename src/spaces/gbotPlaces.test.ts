@@ -205,6 +205,21 @@ test('Ghostex AI is in the star while a chat with any computer’s is recent, th
   expect(star([talked('now', 90), talked('before', 90, before)], [])).toEqual([]);
 });
 
+test('Chats without a project are in the star with every chat of theirs while one of them is recent', () => {
+  const star = (hours: number) => {
+    const sessions = [
+      { projectId: 'chats', sessionId: 'note', lastInteractionAt: ago(hours) },
+      { projectId: 'chats', sessionId: 'older', lastInteractionAt: ago(90) },
+      { projectId: 'shop', sessionId: 'till', lastInteractionAt: ago(1) },
+    ];
+    const summary = computer([chats, project('shop')], {}, sessions);
+    return filterSummaryForActiveProjects(summary, { nowMs: NOW, focusedSessionId: null }, () => undefined)
+      .sessions.map((session) => session.sessionId);
+  };
+  expect(star(1)).toEqual(['note', 'older', 'till']);
+  expect(star(90)).toEqual(['till']);
+});
+
 test('Chats stand under Ghostex AI in every list, whatever place an old order gave them', () => {
   const summary = computer([home, chats, project('shop'), bot('ada', 2)], ordered('shop', 'chats'));
   expect(listed(summary)).toEqual(['ai', 'chats', 'ada', 'shop']);
