@@ -166,7 +166,7 @@ function findSubmenu(rows: readonly MenuRow[], step: SubmenuStep): Page | null {
   if (found === undefined) return null;
   const label = str(found, 'label') || step.label;
   const title = num(found, 'slot') === null ? label : t(label);
-  return { id: str(found, 'id'), title, rows: found.children as MenuRow[] };
+  return { id: str(found, 'id'), title, rows: rowsOf(found.children) };
 }
 
 /**
