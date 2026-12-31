@@ -35,6 +35,7 @@
  * (apps/desktop/src/app/native_chat/inbox_catch_up.rs).
  */
 import { ANSWER_TOUCH, useAnswerGuard, type AnswerGuard } from './AnswerGuard';
+import { cardSwipe } from './cardSwipe';
 import { Masked } from '../../../broadcast/Masked';
 import { type ReactNode, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, Platform, Pressable, Text, useWindowDimensions, View } from 'react-native';
@@ -87,7 +88,8 @@ import { shortAge } from './questionAge';
 
 type Dispatch = (action: never) => void;
 
-const SWIPE_AT = 90;
+/** How long after a swipe a card that did not go comes back. */
+const STAYS_MS = 700;
 /** The bar's width on a tablet. */
 const SEATS_MAX = 560;
 /** What a card has under its last line: its own edge, the cards behind it and the room under them. */
@@ -960,28 +962,32 @@ function StatusCard({
   const note = isTrue(card, 'note') ? obj(card.row) : null;
   const [agentsShown, setAgentsShown] = useState(false);
   const pageId = str(card, 'id') || str(card, 'pageId');
+  // Runs from a swipe on: a card that is still there then comes back into sight.
+  const stays = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => {
     tx.setValue(0);
+    return () => clearTimeout(stays.current);
   }, [pageId, tx]);
   const pan = useMemo(
     () =>
-      PanResponder.create({
-        onMoveShouldSetPanResponder: (_evt, gesture) =>
-          Math.abs(gesture.dx) > 12 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.4,
-        onPanResponderMove: (_evt, gesture) => tx.setValue(gesture.dx),
-        onPanResponderRelease: (_evt, gesture) => {
-          const { read: right, later: left } = actions.current;
-          const command = gesture.dx >= SWIPE_AT ? right : gesture.dx <= -SWIPE_AT ? left : null;
-          if (command === null) {
-            Animated.spring(tx, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
-            return;
-          }
-          Animated.timing(tx, { toValue: gesture.dx > 0 ? 480 : -480, duration: 160, useNativeDriver: true }).start(
-            () => dispatch(command as never),
-          );
-        },
-        onPanResponderTerminate: () => Animated.spring(tx, { toValue: 0, useNativeDriver: true }).start(),
-      }),
+      PanResponder.create(
+        cardSwipe({
+          follow: (dx) => tx.setValue(dx),
+          back: () => Animated.spring(tx, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start(),
+          away: (way) => {
+            const command = way === 'right' ? actions.current.read : actions.current.later;
+            if (command === null) return false;
+            Animated.timing(tx, { toValue: way === 'right' ? 480 : -480, duration: 160, useNativeDriver: true }).start(
+              () => {
+                dispatch(command as never);
+                clearTimeout(stays.current);
+                stays.current = setTimeout(() => tx.setValue(0), STAYS_MS);
+              },
+            );
+            return true;
+          },
+        }),
+      ),
     [dispatch, tx],
   );
   const rotate = tx.interpolate({ inputRange: [-300, 0, 300], outputRange: ['-6deg', '0deg', '6deg'] });
