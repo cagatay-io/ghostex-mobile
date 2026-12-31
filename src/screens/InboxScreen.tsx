@@ -373,6 +373,9 @@ function SuggestionButtons({
   return (
     <View style={styles.rowButtons}>
       {button('playlist-add', queue.label, answer(queue, InboxCopy.queuedIn(chat)))}
+      {item.pause === null
+        ? null
+        : button('player-pause', item.pause.label, answer(item.pause, InboxCopy.queuedIn(chat)))}
       {item.comment === null ? null : button('message-plus', InboxCopy.replyAndHandle, onComment)}
       {dismiss === undefined ? null : button('x', dismiss.label, answer(dismiss, InboxCopy.dismissed))}
     </View>
