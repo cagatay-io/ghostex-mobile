@@ -6,6 +6,7 @@ import { unifiedListOf } from '../contract/unified/fromSummary';
 import { activeProjectIds, filterSummaryForActiveProjects } from './activeProjects';
 import { HOME_SPACE_ID, rowSpaces } from './homeSpace';
 import { OTHER_SIDEBAR_SPACE_ID } from './otherSpace';
+import { filterSummaryForWorkspace } from '../workspaces/workspaceFilter';
 import { filterSummaryForSpace, resolveSelectedSpaceId, spaceRowItems } from './spaceFilter';
 
 declare const test: (name: string, body: () => void) => void;
@@ -251,6 +252,24 @@ test('Show Hidden brings back hidden Spaces and the ones with only what Home has
   expect(resolveSelectedSpaceId(rowSpaces(summary), 'secret')).toBe('work');
   // Its projects stay its own meanwhile, so they are not in Other.
   expect(listed(filterSummaryForSpace(summary, OTHER_SIDEBAR_SPACE_ID)).includes('site')).toBe(false);
+});
+
+test('Another workspace’s Spaces stand where the user dragged them among the own ones, and Hide Here hides one', () => {
+  const of = (workspaceId: string, id: string) => ({ ...space(id, []), workspaceId });
+  const workspaces = {
+    order: ['mine', 'job'],
+    defaultWorkspaceId: 'mine',
+    workspaces: { mine: { name: 'Mine', showSpacesFrom: ['job'], hiddenSpaceIds: ['late'] }, job: { name: 'Job' } },
+  };
+  const summary = computer([project('shop')], {
+    ...spacesOf(of('mine', 'a'), of('job', 'desk'), of('mine', 'b'), of('job', 'late')),
+    sidebarWorkspaces: workspaces,
+  });
+  const row = (id: string, hidden = false) =>
+    spaceRowItems(filterSummaryForWorkspace(summary, id).sidebarSpaces, {}, hidden).map((item) => item.spaceId);
+  expect(row('mine')).toEqual(['a', 'desk', 'b']);
+  expect(row('mine', true)).toEqual(['a', 'desk', 'b', 'late']);
+  expect(row('job')).toEqual(['desk', 'late']);
 });
 
 test('While GBots are off none of their folders is in the list', () => {

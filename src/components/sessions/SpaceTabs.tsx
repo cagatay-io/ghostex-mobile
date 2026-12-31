@@ -31,7 +31,7 @@
  * and long-press menu name the workspace.
  */
 
-import { Fragment, useEffect, useRef, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactElement, type ReactNode } from 'react';
 import {
   Image,
   Pressable,
@@ -126,16 +126,14 @@ function SpaceColorTile({ size, color }: { size: number; color: string }): React
 }
 
 /**
- * The row's tiles in order: Home, the star (while on), the workspace's own Spaces, the Spaces of the other workspaces it
- * shows, then Other. A swipe on the list steps through it (SpaceSwipe.tsx).
+ * The row's tiles in order: Home, the star (while on), the Spaces, then Other. A swipe on the list steps through it
+ * (SpaceSwipe.tsx).
  *
  * CDXC:Spaces 2026-12-31 DECISION:
- * User, of the phone's Spaces beside the computer's: "This doesn't match my PC's one." So the phone has the computer's order (packages/gx-core/src/sidebar_view/assemble.rs), where it had the star before Home and Other before the other workspaces' Spaces.
+ * User, of the phone's Spaces beside the computer's: "This doesn't match my PC's one." So the phone has the computer's order (packages/gx-core/src/sidebar_view/assemble.rs), where it had the star before Home, and the other workspaces' Spaces after a line behind Other.
  */
 export function spaceRowOrder(spaces: readonly SpaceRowItem[], activeProjects: boolean): SpaceRowItem[] {
-  const own = spaces.filter((space) => space.joinedWorkspaceName === undefined);
-  const joined = spaces.filter((space) => space.joinedWorkspaceName !== undefined);
-  return [HOME_ROW_ITEM, ...(activeProjects ? [ACTIVE_ROW_ITEM] : []), ...own, ...joined, OTHER_ROW_ITEM];
+  return [HOME_ROW_ITEM, ...(activeProjects ? [ACTIVE_ROW_ITEM] : []), ...spaces, OTHER_ROW_ITEM];
 }
 
 export default function SpaceTabs({
@@ -217,11 +215,8 @@ export default function SpaceTabs({
         ) : null}
         {autopilot !== undefined ? <AutopilotTile autopilot={autopilot} styles={styles} ink={ink} /> : null}
         {autopilot !== undefined && items.length > 0 ? <View style={styles.divider} /> : null}
-        {items.map((item, index) => {
+        {items.map((item) => {
           const selected = item.spaceId === selectedSpaceId;
-          // The hairline before the first of another workspace's Spaces (the desktop's 1x16 between the groups).
-          const joinedStart =
-            item.joinedWorkspaceName !== undefined && items[index - 1]?.joinedWorkspaceName === undefined;
           const star = item.spaceId === ACTIVE_SPACE_ID;
           const sessionCounts = countsBySpaceId[item.spaceId];
           // The Space being shown has its sessions on screen, so only the other tiles carry a status dot (desktop `assemble.rs`).
@@ -265,14 +260,7 @@ export default function SpaceTabs({
               {selected ? <View style={[styles.openLine, { backgroundColor: spaceLineColor(item, ink) }]} /> : null}
             </Pressable>
           );
-          return joinedStart ? (
-            <Fragment key={item.spaceId}>
-              <View style={styles.divider} />
-              {tile}
-            </Fragment>
-          ) : (
-            tile
-          );
+          return tile;
         })}
       </ScrollView>
     </View>
