@@ -3226,6 +3226,7 @@
  "Show Ghostex AI at the top of every Space. Off, it is only at Home, the first Space.": "すべてのスペースの上部に Ghostex AI を表示します。オフの場合は、最初のスペースであるホームにだけ表示します。",
  "Show Ghostex AI at the top of every Space. Off, it stays at the top of the Space you moved it to.": "すべてのスペースの先頭に Ghostex AI を表示します。オフの場合は、移動したスペースの先頭に残ります。",
  "Show Ghostex AI on all Spaces": "すべてのスペースに Ghostex AI を表示",
+ "Show Hidden": "非表示のものを表示",
  "Show Hidden Files": "隠しファイルを表示",
  "Show Live Activity": "ライブアクティビティを表示",
  "Show OpenRouter, fal.ai, and Google AI Studio video models with prices before generating.": "生成する前に、OpenRouter、fal.ai、Google AI Studio の動画モデルを価格とともに表示します。",

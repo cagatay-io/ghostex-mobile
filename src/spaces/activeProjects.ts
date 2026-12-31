@@ -1,8 +1,8 @@
 /**
- * Active projects: the star chip first in the Space row, a view that lists the projects being worked on from every
+ * Active projects: the star chip after Home in the Space row, a view that lists the projects being worked on from every
  * Space of every connected computer in one list, as the desktop's star does.
  *
- * CDXC:Spaces 2026-12-30 SEE-ALSO: the three DECISIONs in packages/gx-core/src/sidebar_view/active_projects.rs, which
+ * CDXC:Spaces 2026-12-30 SEE-ALSO: the DECISIONs in packages/gx-core/src/sidebar_view/active_projects.rs, which
  * this mirrors rule for rule. A session keeps its project while it works, or waits for nothing and still runs something
  * in the background, for 24 hours from when it began to wait on the user (approval, question, attention) or was last
  * used, and for 8 hours after it was used. That project is the one the list draws it in, so a project with nothing to
@@ -11,7 +11,7 @@
  * user's own chats, and so does an agent's chat that asks the user something with no coordinator listed. Agents' folders
  * (`isAgentsFolder`) count only for a chat the user wrote in, each chat by the folder it is in. The project of the session open now always stays. The list is flat, in the Space row's order and
  * each Space's own project order, with every session of a project. A GBot is there through a chat the user wrote in, or
- * while it is pinned (`botActiveUntilMs`). The computer's `sidebarActiveProjects` switch
+ * while it is pinned (`activeBotIds`). The computer's `sidebarActiveProjects` switch
  * (Settings > Sidebar, on by default) shows or hides the star; a long press on it turns that
  * switch off on the computer.
  */
@@ -115,12 +115,6 @@ export function activeProjectsOn(summary: GhostexMobileSummary | null | undefine
   return summary.sidebarActiveProjects !== false && orderedSpaces(summary.sidebarSpaces).length > 0;
 }
 
-/** gx-core `row_keeps_active`: whether this session keeps its project in the list at `nowMs`. */
-export function sessionKeepsActive(session: ActiveRuleSession, nowMs: number): boolean {
-  const ends = activeUntilMs(session);
-  return ends !== null && ends > nowMs;
-}
-
 /** When this session stops keeping its project with no new summary: `Infinity` while it works, `null` when it keeps none. */
 function activeUntilMs(session: ActiveRuleSession): number | null {
   if (session.isBrowser === true || session.muted === true) return null;
@@ -152,6 +146,24 @@ export function botActiveUntilMs(
     session.hasQuestion ||
     session.hasBackgroundWork;
   return wrote + (busy ? ACTIVE_WAITING_MS : ACTIVE_RECENT_MS);
+}
+
+/** gx-core `active_projects`, its GBots: the ids of `bots`' projects that are active, by a chat the user wrote in or a pin. */
+export function activeBotIds<S extends ActiveRuleLinks>(
+  bots: ReadonlyMap<string, Pick<GhostexGbotsBot, 'leftActiveAt' | 'pinned'>>,
+  sessions: Iterable<S>,
+  ruleOf: (session: S) => ActiveRuleSession,
+  nowMs: number,
+): Set<string> {
+  const active = new Set<string>();
+  for (const [projectId, bot] of bots) if (bot.pinned === true) active.add(projectId);
+  for (const session of sessions) {
+    const projectId = session.projectId ?? '';
+    const bot = bots.get(projectId);
+    if (bot === undefined) continue;
+    if ((botActiveUntilMs(bot, ruleOf(session), session.lastUserMessageAt) ?? 0) > nowMs) active.add(projectId);
+  }
+  return active;
 }
 
 function parseMs(iso: string | undefined): number | null {
@@ -296,27 +308,25 @@ export function activeProjectEnds<S extends ActiveRuleLinks>(input: {
  */
 export function activeProjectIds(summary: GhostexMobileSummary, context: ActiveProjectsContext): Set<string> {
   const { placeOf, onlyInEarlierChats } = homeChatsOf(summary);
+  // Ghostex AI's one row stands for the chats before New Chat too, which no list draws (gx-core `one_ghostex_ai_row`).
+  const ghostexAi = summary.projects.find((project) => project.isHome === true)?.projectId;
+  const standsIn = (session: GhostexSession): string =>
+    ghostexAi !== undefined && onlyInEarlierChats(session) ? ghostexAi : placeOf(session);
   const listed = new Set(visibleSessions(summary.sessions).filter((session) => !onlyInEarlierChats(session)));
   const bots = new Map(
     summary.projects.flatMap((project) => (project.gbotsBot === undefined ? [] : [[project.projectId, project.gbotsBot]])),
   );
+  const ruleOf = (session: GhostexSession) => activeRuleSession(session, summary.capabilities.awaitingAnswer);
   const ends = activeProjectEnds({
     projects: summary.projects,
     sessions: summary.sessions.filter((session) => !bots.has(session.projectId)),
-    placeOf,
+    placeOf: standsIn,
     isListed: (session) => listed.has(session),
-    ruleOf: (session) => activeRuleSession(session, summary.capabilities.awaitingAnswer),
+    ruleOf,
     nowMs: context.nowMs,
     askedRefs: context.askedRefs,
   });
-  const active = new Set(ends.keys());
-  for (const [projectId, bot] of bots) if (bot.pinned === true) active.add(projectId);
-  for (const session of listed) {
-    const bot = bots.get(session.projectId);
-    if (bot === undefined) continue;
-    const rule = activeRuleSession(session, summary.capabilities.awaitingAnswer);
-    if ((botActiveUntilMs(bot, rule, session.lastUserMessageAt) ?? 0) > context.nowMs) active.add(session.projectId);
-  }
+  const active = new Set([...ends.keys(), ...activeBotIds(bots, listed, ruleOf, context.nowMs)]);
   const open = summary.sessions.find((session) => session.sessionId === context.focusedSessionId);
   if (open !== undefined) active.add(drawnProjectsOf(summary.sessions, placeOf)(open).projectId);
   const parentOf = new Map(summary.projects.map((project) => [project.projectId, project.worktreeParentProjectId]));
@@ -363,16 +373,6 @@ export function filterSummaryForActiveProjects(
   const summary = withListedGbots(whole);
   const active = activeProjectIds(summary, context);
   const homeProject = summary.projects.find((project) => project.isHome === true);
-  if (
-    homeProject !== undefined &&
-    autopilotSessions.some(
-      (session) =>
-        session.sessionId === context.focusedSessionId ||
-        sessionKeepsActive(activeRuleSession(session, whole.capabilities.awaitingAnswer), context.nowMs),
-    )
-  ) {
-    active.add(homeProject.projectId);
-  }
   const kept = summary.projects.filter((project) => active.has(project.projectId));
   // The list's own project order (the desktop's), then stably by Space.
   const places = placesOf(summary.workspaceGroups?.projectOrder, kept);

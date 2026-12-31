@@ -3224,6 +3224,7 @@
  "Show Ghostex AI at the top of every Space. Off, it is only at Home, the first Space.": "Affiche Ghostex AI en haut de chaque Space. Désactivé, seulement dans Accueil, le premier Space.",
  "Show Ghostex AI at the top of every Space. Off, it stays at the top of the Space you moved it to.": "Affiche Ghostex AI en haut de chaque Space. Désactivé, il reste en haut du Space où vous l'avez déplacé.",
  "Show Ghostex AI on all Spaces": "Afficher Ghostex AI sur tous les Spaces",
+ "Show Hidden": "Afficher les masqués",
  "Show Hidden Files": "Afficher les fichiers cachés",
  "Show Live Activity": "Afficher l'Activité en direct",
  "Show OpenRouter, fal.ai, and Google AI Studio video models with prices before generating.": "Affiche les modèles vidéo d'OpenRouter, fal.ai et Google AI Studio avec leurs prix avant de générer.",

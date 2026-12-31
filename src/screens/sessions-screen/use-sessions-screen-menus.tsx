@@ -133,6 +133,7 @@ import {
   LinksCopy,
   ProgressCopy,
   InboxCopy,
+  SessionCopy,
   StripCopy,
   WebPreviewCopy,
 } from '../../copy';
@@ -383,6 +384,8 @@ export type SessionsScreenMenusDeps = {
     /** The New GBot sheet of a computer. */
     add: (machineId: string) => void;
   };
+  /** Opens the Autopilot list, which the Spaces leave out while the computer hides Autopilot; null where they have it. */
+  openAutopilot: (() => void) | null;
   /** The groups Gx Air's list shows (`AirGroup.key`), for Collapse All. */
   airGroupKeys: readonly string[];
 };
@@ -415,6 +418,7 @@ export function useSessionsScreenMenus({
   snoozeSession,
   workChipActions,
   gbotsSpace,
+  openAutopilot,
   airGroupKeys,
 }: SessionsScreenMenusDeps) {
   // The one session menu's layout (session-menu/layout.ts): the chat core's, or the bundled copy until it answers.
@@ -1193,7 +1197,9 @@ export function useSessionsScreenMenus({
     }
     const projectIds = orderedHeaders.map((entry) => entry.projectId).filter((projectId) => projectId.length > 0);
     const index = projectIds.indexOf(ctx.header.projectId);
-    const canMove = ctx.header.projectId.length > 0 && index >= 0;
+    // Ghostex AI and the chats without a project lead every list, so nothing moves above them, nor they themselves.
+    const first = orderedHeaders.filter((entry) => entry.isHome === true || entry.isNoProject === true).length;
+    const canMove = ctx.header.projectId.length > 0 && index >= first;
     const moved = (direction: 'up' | 'down'): string[] => {
       const next = [...projectIds];
       const destination = direction === 'up' ? index - 1 : index + 1;
@@ -1206,7 +1212,7 @@ export function useSessionsScreenMenus({
       const names = new Map(summary?.projects.map((project) => [project.projectId, placeName(project)]));
       return next.map((id) => (saved.includes(names.get(id) ?? id) ? (names.get(id) ?? id) : id));
     };
-    return { canMoveUp: canMove && index > 0, canMoveDown: canMove && index < projectIds.length - 1, moved };
+    return { canMoveUp: canMove && index > first, canMoveDown: canMove && index < projectIds.length - 1, moved };
   };
 
   /** One of the phone's own project menu rows (./sidebar-menus.ts `ProjectOwnAction`). */
@@ -1948,6 +1954,18 @@ export function useSessionsScreenMenus({
         onPress: () => {
           setOverlay(NONE);
           gbotsSpace.show(true);
+        },
+      });
+    }
+    if (openAutopilot !== null) {
+      items.push({
+        kind: 'item',
+        key: 'autopilot-list',
+        label: SessionCopy.autopilotKindLabel,
+        icon: <Glyph name="plane" size={14} color={menuIconColor} />,
+        onPress: () => {
+          setOverlay(NONE);
+          openAutopilot();
         },
       });
     }

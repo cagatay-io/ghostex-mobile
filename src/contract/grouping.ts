@@ -23,7 +23,7 @@ import {
   type CoordinatorBadge,
   type RowNesting,
 } from './coordinatorTree';
-import { amongProjects, placesOf } from '../spaces/homeSpace';
+import { amongProjects, placesOf, standsAtHome } from '../spaces/homeSpace';
 import { isAutopilotProject, withListedGbots } from './gbotsFilter';
 import { homeChatsOf } from './homeChats';
 import { isNewSidebarSession, isSidebarDraftSectionSession } from './sessionDrafts';
@@ -1952,11 +1952,16 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
 
   /*
    * CDXC:Chief 2026-11-08 SEE-ALSO: the DECISIONs in packages/gx-core/src/sidebar_view/chief.rs and assemble.rs. The
-   * home project leads the list, outside any collection, as Ghostex AI's row.
+   * home project leads the list, outside any collection, as Ghostex AI's row, and the chats without a project stand
+   * under it, in Active projects too.
    */
-  for (const project of summary.projects) {
+  const leading = [
+    ...summary.projects.filter((project) => project.isHome === true),
+    ...summary.projects.filter((project) => project.isHome !== true && standsAtHome(project)),
+  ];
+  for (const project of leading) {
     const key = `id:${project.projectId}`;
-    if (project.isHome !== true || !sessionsByProjectKey.has(key)) continue;
+    if (!sessionsByProjectKey.has(key)) continue;
     emittedProjectKeys.add(key);
     emitProject(key);
   }

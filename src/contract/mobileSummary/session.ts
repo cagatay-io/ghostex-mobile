@@ -522,6 +522,8 @@ export type GhostexMobileSummary = {
   enableSessionParking?: boolean;
   /** The computer's Active projects star (`sidebarActiveProjects`); on unless the computer sends `false`. */
   sidebarActiveProjects?: boolean;
+  /** The computer's rail keeps Autopilot's icon in view (gx-core `rail_item_in_view`); an older computer never says so. */
+  sidebarAutopilotInView?: boolean;
   /**
    * The computer's Advanced > Worktree sessions show in their project: the Project list draws a
    * worktree's sessions under its parent project (contract/grouping.ts). On unless the computer sends `false`.

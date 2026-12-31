@@ -29,6 +29,8 @@ import { isSidebarSpaceProject, isUnassignedSidebarSpaceProject, OTHER_SIDEBAR_S
 
 /** The Space row as rendered: the machine's Spaces in order, then Other last. */
 export type SpaceRowItem = {
+  /** Hidden on the computer, and here only while Show Hidden is on. */
+  hidden?: boolean;
   muted?: boolean;
   spaceId: string;
   name: string;
@@ -71,6 +73,7 @@ export function resolveSelectedSpaceId(
   spaces: GhostexSidebarSpaces,
   storedSpaceId: string | undefined,
   activeProjects = false,
+  showHidden = false,
 ): string {
   if (storedSpaceId === OTHER_SIDEBAR_SPACE_ID) return OTHER_SIDEBAR_SPACE_ID;
   // The Active projects star (./activeProjects.ts) resolves while the computer shows it; off, it falls back.
@@ -80,10 +83,10 @@ export function resolveSelectedSpaceId(
   if (storedSpaceId !== undefined && storedSpaceId in spaces.spaces && !spaces.order.includes(storedSpaceId)) {
     return HOME_SPACE_ID;
   }
-  // A hidden Space is never the selection: the phone has no Show hidden to draw it with (spaceRowItems).
+  // A hidden Space is the selection only while Show Hidden is on (spaceRowItems).
   const shown = (spaceId: string): boolean => {
     const space = spaces.spaces[spaceId];
-    return space !== undefined && space.hidden !== true;
+    return space !== undefined && (showHidden || space.hidden !== true);
   };
   if (storedSpaceId !== undefined && shown(storedSpaceId)) {
     return storedSpaceId;
@@ -213,19 +216,21 @@ export function filterSummaryForSpace(
  * appended by the row component, which owns its reserved id, label, and glyph.
  *
  * CDXC:Spaces 2026-11-21 SEE-ALSO: the DECISION at `Space::shown` in packages/gx-core/src/sidebar_view/spaces.rs.
- * A Space hidden on the desktop is left off the phone's row; the phone has no Show hidden, so it is unhidden there.
+ * A Space hidden on the desktop is left off the phone's row too, until Show Hidden in the Spaces sheet brings it back dimmed.
  * Its projects stay its members, so they do not move to Other (`filterSummaryForSpace` still reads every Space).
  */
 export function spaceRowItems(
   spaces: GhostexSidebarSpaces,
   projectIcons: Readonly<Record<string, GhostexProjectIcon>> = {},
+  showHidden = false,
 ): SpaceRowItem[] {
-  return orderedSpaces(spaces).filter((space) => space.hidden !== true).map((space) => ({
+  return orderedSpaces(spaces).filter((space) => showHidden || space.hidden !== true).map((space) => ({
     spaceId: space.spaceId,
     name: space.name,
     icon: space.icon,
     color: space.color,
     ...(space.muted === true ? { muted: true } : {}),
+    ...(space.hidden === true ? { hidden: true } : {}),
     ...(space.logo === undefined ? {} : { logo: space.logo }),
     ...(space.logoRef === undefined ? {} : { logoRef: space.logoRef }),
     ...(projectIcons[space.spaceId] === undefined ? {} : { projectIcon: projectIcons[space.spaceId] }),
