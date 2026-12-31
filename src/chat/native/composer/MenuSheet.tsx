@@ -18,6 +18,7 @@ import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDi
 import { AGENT_ICONS } from '../../../assets/agentIcons.generated';
 import { ChatMenuCopy } from '../../../copy';
 import { t } from '../../../i18n';
+import { GhostexRadii } from '../../../theme/palette';
 import { ANSWER_TOUCH } from '../cards/AnswerGuard';
 import { AccountsPanel } from './AccountsPanel';
 import { ContextPanel } from './ContextPanel';
@@ -561,7 +562,7 @@ function menuRowSharedIcon(row: MenuRow, glyph: GlyphName | null, color: string,
  * (components/sessions/ContextMenu.tsx `QUICK_ICONS_ONLY_FONT_SCALE`); VoiceOver and TalkBack still read each label. A
  * tile that asks "Are you sure?" shows it all the same, or its second tap would run with no question seen.
  */
-const TILES_ICONS_ONLY_FONT_SCALE = 1.3;
+export const TILES_ICONS_ONLY_FONT_SCALE = 1.3;
 
 /**
  * Tiles to a row in a group's grid (a `grid` row: the phone chat's More, CDXC:ContextMenus 2026-12-06 in gx-core
@@ -778,7 +779,13 @@ const useStyles = themedStyles((P) => ({
   grid: { paddingBottom: 2 },
   // The tile's side padding too: Yoga adds padding on top of `flex: 1`, so without it a short row's tiles grew wider.
   tileSpacer: { flex: 1, minWidth: 0, paddingHorizontal: 4 },
-  tileNote: { marginHorizontal: 4, marginBottom: 6, padding: 8, borderRadius: 10, backgroundColor: P.controlPressed },
+  tileNote: {
+    marginHorizontal: 4,
+    marginBottom: 6,
+    padding: 8,
+    borderRadius: GhostexRadii.card,
+    backgroundColor: P.controlPressed,
+  },
   tileInfo: { alignSelf: 'center', width: 44, height: 44 },
   tilePending: { borderColor: 'transparent' },
   confirmLabels: { flexDirection: 'row', width: '100%', alignItems: 'center' },

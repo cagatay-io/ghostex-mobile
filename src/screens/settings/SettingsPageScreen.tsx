@@ -15,7 +15,7 @@ import PastRecordingsPage from './PastRecordingsPage';
 import PermissionsPage from './PermissionsPage';
 import CollabPage from './CollabPage';
 import ChatPage from './ChatPage';
-import CustomizeMenuPage from './CustomizeMenuPage';
+import CustomizeMenuPage, { useEditorBand } from './CustomizeMenuPage';
 import CrashReportsPage from './CrashReportsPage';
 import DevicesPage from './DevicesPage';
 import ConnectorsPage from './ConnectorsPage';
@@ -60,7 +60,8 @@ export default function SettingsPageScreen({
   const trailing = useSettingsPageHeader(page);
   const twoColumns = useTwoColumns();
   const placement = useHeaderPlacement();
-  const ownHeader = page === 'customizeMenu' && placement.kind === 'top';
+  const band = useEditorBand();
+  const ownHeader = page === 'customizeMenu' && (placement.kind === 'top' || band !== null);
   const button = trailing === undefined || twoColumns ? null : trailing.type;
   // One column: the stack header carries the page's button. Two columns draw it in the page's title row.
   useLayoutEffect(() => {
