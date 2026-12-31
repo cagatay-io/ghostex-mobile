@@ -309,7 +309,15 @@ function QueuedMessageSheet({
       {prompt !== undefined ? (
         <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetContent}>
           {(prompt.suggestions ?? []).length > 0 ? (
-            <QueuedSuggestions suggestions={prompt.suggestions ?? []} going={prompt.busy} dispatch={dispatch} />
+            <QueuedSuggestions
+              suggestions={prompt.suggestions ?? []}
+              going={
+                prompt.busy ||
+                // The foot's Take back is a single suggestion's own.
+                (prompt.suggestions?.length === 1 && actions.some((entry) => entry.name === 'remove'))
+              }
+              dispatch={dispatch}
+            />
           ) : null}
           {marked.length > 0 ? (
             <Markdown
