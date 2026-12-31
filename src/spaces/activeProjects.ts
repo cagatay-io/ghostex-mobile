@@ -115,12 +115,6 @@ export function activeProjectsOn(summary: GhostexMobileSummary | null | undefine
   return summary.sidebarActiveProjects !== false && orderedSpaces(summary.sidebarSpaces).length > 0;
 }
 
-/** gx-core `row_keeps_active`: whether this session keeps its project in the list at `nowMs`. */
-export function sessionKeepsActive(session: ActiveRuleSession, nowMs: number): boolean {
-  const ends = activeUntilMs(session);
-  return ends !== null && ends > nowMs;
-}
-
 /** When this session stops keeping its project with no new summary: `Infinity` while it works, `null` when it keeps none. */
 function activeUntilMs(session: ActiveRuleSession): number | null {
   if (session.isBrowser === true || session.muted === true) return null;
@@ -379,16 +373,6 @@ export function filterSummaryForActiveProjects(
   const summary = withListedGbots(whole);
   const active = activeProjectIds(summary, context);
   const homeProject = summary.projects.find((project) => project.isHome === true);
-  if (
-    homeProject !== undefined &&
-    autopilotSessions.some(
-      (session) =>
-        session.sessionId === context.focusedSessionId ||
-        sessionKeepsActive(activeRuleSession(session, whole.capabilities.awaitingAnswer), context.nowMs),
-    )
-  ) {
-    active.add(homeProject.projectId);
-  }
   const kept = summary.projects.filter((project) => active.has(project.projectId));
   // The list's own project order (the desktop's), then stably by Space.
   const places = placesOf(summary.workspaceGroups?.projectOrder, kept);

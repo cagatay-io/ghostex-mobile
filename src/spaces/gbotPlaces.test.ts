@@ -221,6 +221,18 @@ test('Chats without a project are in the star with every chat of theirs while on
   expect(star(90)).toEqual(['till']);
 });
 
+test('An Autopilot supervisor at work never keeps Ghostex AI in the star', () => {
+  const summary = computer([home, project('auto', { autopilotSupervisorProject: true })], {}, [
+    { projectId: 'ai', sessionId: 'ai', isChief: true, lastInteractionAt: ago(90) },
+    { projectId: 'auto', sessionId: 'supervisor', activity: 'working', lastInteractionAt: ago(0) },
+  ]);
+  for (const focusedSessionId of [null, 'supervisor']) {
+    const star = filterSummaryForActiveProjects(summary, { nowMs: NOW, focusedSessionId }, () => undefined);
+    expect(listed(star)).toEqual([]);
+    expect(star.sessions.length).toBe(0);
+  }
+});
+
 test('Chats stand under Ghostex AI in every list, whatever place an old order gave them', () => {
   const summary = computer([home, chats, project('shop'), bot('ada', 2)], ordered('shop', 'chats'));
   expect(listed(summary)).toEqual(['ai', 'chats', 'ada', 'shop']);
