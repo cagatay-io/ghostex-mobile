@@ -5556,5 +5556,8 @@
  "Show chats": "显示聊天",
  "Hide chats": "隐藏聊天",
  "Say hi": "打个招呼",
- "New Chat": "新建聊天"
+ "New Chat": "新建聊天",
+ "Time format": "时间格式",
+ "How Ghostex shows the time of day, on this phone and your computers.": "Ghostex 在这部手机和你的电脑上显示时间的方式。",
+ "1:30 PM": "下午1:30"
 }

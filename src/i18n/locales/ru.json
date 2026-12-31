@@ -5556,5 +5556,8 @@
  "Show chats": "Показать чаты",
  "Hide chats": "Скрыть чаты",
  "Say hi": "Поздороваться",
- "New Chat": "Новый чат"
+ "New Chat": "Новый чат",
+ "Time format": "Формат времени",
+ "How Ghostex shows the time of day, on this phone and your computers.": "Как Ghostex показывает время суток на этом телефоне и на ваших компьютерах.",
+ "1:30 PM": "1:30 PM"
 }

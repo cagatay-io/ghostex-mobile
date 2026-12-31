@@ -5556,5 +5556,8 @@
  "Show chats": "チャットを表示",
  "Hide chats": "チャットを隠す",
  "Say hi": "あいさつする",
- "New Chat": "新規チャット"
+ "New Chat": "新規チャット",
+ "Time format": "時刻の形式",
+ "How Ghostex shows the time of day, on this phone and your computers.": "このスマートフォンとコンピューターで、Ghostex が時刻を表示する形式です。",
+ "1:30 PM": "午後1:30"
 }

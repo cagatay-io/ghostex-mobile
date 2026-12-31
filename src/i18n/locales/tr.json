@@ -5556,5 +5556,8 @@
  "Show chats": "Sohbetleri göster",
  "Hide chats": "Sohbetleri gizle",
  "Say hi": "Merhaba de",
- "New Chat": "Yeni sohbet"
+ "New Chat": "Yeni sohbet",
+ "Time format": "Saat biçimi",
+ "How Ghostex shows the time of day, on this phone and your computers.": "Ghostex'in bu telefonda ve bilgisayarlarınızda saati nasıl gösterdiği.",
+ "1:30 PM": "ÖS 1:30"
 }

@@ -5555,5 +5555,8 @@
  "Show chats": "Mostrar chats",
  "Hide chats": "Ocultar chats",
  "Say hi": "Saluda",
- "New Chat": "Nuevo chat"
+ "New Chat": "Nuevo chat",
+ "Time format": "Formato de hora",
+ "How Ghostex shows the time of day, on this phone and your computers.": "Cómo muestra Ghostex la hora, en este teléfono y en tus equipos.",
+ "1:30 PM": "1:30 p. m."
 }
