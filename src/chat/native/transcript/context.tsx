@@ -764,6 +764,8 @@ export function transcriptFlagsSignature(document: ChatDocument | null): string 
     document.savedPrompts,
     document.rewindAvailable,
     document.rewindEnabled,
+    document.answersInBox,
+    document.answersGoInChat,
     // Boosts reach the chat a moment after it opens (Save as Boost in a sent message's menu).
     (document.boosts ?? null) !== null,
     obj(document.queue)?.capabilities,
