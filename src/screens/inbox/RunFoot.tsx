@@ -16,6 +16,7 @@ import { MenuSheet } from '../../chat/native/composer/MenuSheet';
 import { UndoNotice } from '../../components/common/UndoNotice';
 import { InboxCopy } from '../../copy';
 import { coreText } from '../../i18n/coreText';
+import { suggestionPill } from '../../inbox/addToChat';
 import { suggestionDismiss, type InboxAnswer, type InboxItem } from '../../inbox/list';
 import type { InboxMark, InboxRun, InboxRunStep } from '../../inbox/run';
 import { changeInboxRun, restoreInInboxRun, inboxRunUndoTime, undoInInboxRun, whyNotRestored } from '../../inbox/runStore';
@@ -45,6 +46,7 @@ export default function RunFoot({
   onLater,
   onNext,
   onOpenChat,
+  onAddToChat,
 }: {
   run: InboxRun;
   step: InboxRunStep;
@@ -61,6 +63,8 @@ export default function RunFoot({
   /** On from an item answered somewhere else. Later is the way on from one that still waits. */
   onNext: () => void;
   onOpenChat: (item: InboxItem) => void;
+  /** A suggestion's Add to Chat: its pill goes into the box of its chat, which opens. */
+  onAddToChat: (item: InboxItem, pill: string) => void;
 }) {
   const appearance = useAppearance();
   const { height, width, fontScale } = useWindowDimensions();
@@ -168,6 +172,7 @@ export default function RunFoot({
     });
   };
   const several = only !== null && only.choices.length > 0 && only.reply !== null;
+  const pill = only !== null && only.kind === 'suggestion' ? suggestionPill(only.id, only.title) : null;
   // A suggestion's Dismiss stands among its answers but sends its agent nothing: it has the bar's fourth seat, and is
   // put away as the menu's Dismiss is, so it keeps Undo and Restore (desktop native_inbox/run/bar.rs `run_dismiss`).
   const own = only?.answers ?? [];
@@ -359,9 +364,11 @@ export default function RunFoot({
                 ? { label: InboxCopy.snooze, onPress: () => setSnoozing(true) }
                 : undefined,
             reply:
-              only !== null && only.reply !== null
-                ? { label: InboxCopy.reply, onPress: () => onReply(only.unsentComment === true ? '' : (only.unsent ?? '')) }
-                : undefined,
+              only !== null && only.reply !== null && pill !== null
+                ? { label: InboxCopy.addToChat, onPress: () => onAddToChat(only, pill) }
+                : only !== null && only.reply !== null
+                  ? { label: InboxCopy.reply, onPress: () => onReply(only.unsentComment === true ? '' : (only.unsent ?? '')) }
+                  : undefined,
             fourth:
               link !== null
                 ? {

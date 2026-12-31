@@ -2627,6 +2627,9 @@ export const InboxCopy = localized({
     ].join('. '),
   notSnoozed: (count: number) => (count === 1 ? '1 item was not snoozed' : `${count} items were not snoozed`),
   reply: 'Reply',
+  /** A suggestion's arrow button (inbox/addToChat.ts). */
+  addToChat: 'Add to Chat',
+  notInChat: "The chat didn't open, so the suggestion isn't in its chat box. Please try again.",
   replied: 'Replied',
   answered: 'Answered',
   replyTo: (name: string) => (name.length > 0 ? `Reply to ${name}` : 'Your reply'),
