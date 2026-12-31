@@ -36,6 +36,7 @@ import {
   type CoordinatorBadge,
   type RowNesting,
 } from '../../contract/coordinatorTree';
+import { gbotChatSign } from '../../contract/gbots';
 import type { MachineFoldInfo } from '../../contract/grouping';
 import {
   agentIconColor,
@@ -503,7 +504,7 @@ export type SessionRowProps = {
    */
   threadProject?: string;
   /**
-   * A GBot's chat, whether Ghostex AI opened it (contract/gbots.ts): it wears Ghostex AI's flower, any other its
+   * A GBot's chat, whether Ghostex AI opened it (`gbotChatSign` when left out): it wears Ghostex AI's flower, any other its
    * agent's logo. No crown on either: every GBot chat is a coordinator (CDXC:GBots 2026-12-30 in the desktop's icons.rs).
    */
   gbotChat?: 'byGhostexAi' | 'own';
@@ -541,7 +542,7 @@ export default function SessionRow({
   voiceCall = false,
   worktree,
   threadProject,
-  gbotChat,
+  gbotChat = gbotChatSign(session),
   machineId,
   machineFold,
 }: SessionRowProps) {

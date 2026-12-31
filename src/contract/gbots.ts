@@ -313,6 +313,16 @@ export function openedByChief(chat: Pick<GbotChatItem, 'openedBy'>): boolean {
   return chat.openedBy === 'chief';
 }
 
+/**
+ * The sign a GBot's chat wears in every list: Ghostex AI's flower on one it opened, the agent's logo on any other. Never
+ * a crown, though the computer counts every GBot chat as a coordinator (its icons.rs, CDXC:GBots 2026-12-30). Undefined
+ * for a chat that is no GBot's.
+ */
+export function gbotChatSign(session: Pick<GhostexSession, 'gbotsChat'>): 'byGhostexAi' | 'own' | undefined {
+  if (session.gbotsChat === undefined) return undefined;
+  return session.gbotsChat.openedBy === 'chief' ? 'byGhostexAi' : 'own';
+}
+
 /** A row's time: the clock today, the weekday this week, else the date (desktop gbots_space.rs `time_label`). */
 export function gbotTimeLabel(atMs: number, nowMs: number = Date.now()): string {
   const when = new Date(atMs);
