@@ -473,7 +473,7 @@ export function WorkButton({
         <Text
           style={[
             styles.buttonLabel,
-            keep === true && styles.kept,
+            keep === true && styles.keptLabel,
             { color: chosen !== true ? P.foreground : P.light ? '#fafafa' : '#111113' },
           ]}
         >
@@ -1582,6 +1582,14 @@ const useStyles = themedStyles((P) => ({
   },
   // A button the line was measured to hold: it keeps its words' whole width.
   kept: { flexShrink: 0 },
+  /*
+   * CDXC:Coordinators 2026-12-31 WHY:
+   * On Android the recommended answer "Alder Bank" read "Alder" with a gap before its star. Yoga rounds a text's two edges to
+   * whole pixels on their own, so at some positions the label is one pixel narrower than its words were measured, and the
+   * last word wraps onto a line nobody sees. This spare room is no whole number of pixels at the usual screen densities, for
+   * which Yoga rounds the label's width up, never down.
+   */
+  keptLabel: { flexShrink: 0, paddingEnd: 1.4 },
   // The line's item pills and logos: the part that gives way, clipped rather than pushing a button.
   lead: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, minWidth: 0, overflow: 'hidden' },
   // Unseen and out of the flow: wide enough that every button lays out at its whole width.
