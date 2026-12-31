@@ -49,6 +49,7 @@ const checks = {
   reminders: 'Follow-up reminders',
   replyLengthCheck: 'Check reply length',
   blockSubagents: 'Keep work in Ghostex threads',
+  stepLines: 'Updates in the chat',
 };
 type Check = keyof typeof checks;
 type Config = {
@@ -1171,7 +1172,8 @@ export function CoordinatorControl({
             {tab === 5 ? prompt('workerRules') : null}
             {tab === 6 ? (
               <>
-                {(Object.keys(checks) as Check[]).map((k) => (
+                {/* A computer on an older version refuses a switch it doesn't know. */}
+                {(Object.keys(checks) as Check[]).filter((k) => k in def).map((k) => (
                   <View key={k}>
                     {menu(
                       checks[k],
