@@ -30,6 +30,7 @@ import {
   useNativeChatUi,
   useTranscriptEnv,
   useTranscriptFlags,
+  useWorkCards,
 } from './context';
 import { WorkCardStack } from '../cards/WorkCards';
 import { Chevron, DisclosureBody, DisclosureHeading, useFoldPlace } from './Disclosure';
@@ -138,11 +139,11 @@ export const MessageRow = memo(function MessageRow({ message }: { message: Proje
 
 /**
  * An agent's message, with the coordinator's work item cards that sit under it (`workCards`,
- * `cards/WorkCards.tsx`).
+ * `cards/WorkCards.tsx`). The cards change often, so the message itself keeps its drawing (`memo`).
  */
 function AgentMessageWithWork({ message, proseColor }: { message: ProjectedMessage; proseColor: string }) {
   const { dispatch } = useTranscriptEnv();
-  const { workCards } = useTranscriptFlags();
+  const workCards = useWorkCards();
   const cards = message.role === 'assistant' ? (workCards.byAnchor[message.id] ?? []) : [];
   if (cards.length === 0) return <AgentMessage message={message} proseColor={proseColor} />;
   return (
@@ -332,7 +333,13 @@ function UserMessage({ message }: { message: ProjectedMessage }) {
   );
 }
 
-function AgentMessage({ message, proseColor }: { message: ProjectedMessage; proseColor: string }) {
+const AgentMessage = memo(function AgentMessage({
+  message,
+  proseColor,
+}: {
+  message: ProjectedMessage;
+  proseColor: string;
+}) {
   const { theme, workOpen, mutedThinking, simple } = useTranscriptEnv();
   const broadcastMode = useBroadcastMode();
   const { disclosures } = useNativeChatUi();
@@ -582,7 +589,7 @@ function AgentMessage({ message, proseColor }: { message: ProjectedMessage; pros
       {work !== null && work.open ? work.steps : null}
     </View>
   );
-}
+});
 
 /** A message's file cards; Simple mode folds them behind "Edited N files" (desktop `file_change_card.rs`). */
 function MessageFiles({ message }: { message: ProjectedMessage }) {
