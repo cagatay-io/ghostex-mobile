@@ -10,7 +10,7 @@
  */
 
 import { createContext, memo, useContext, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { LinearTransition } from 'react-native-reanimated';
 import { SvgXml } from 'react-native-svg';
 
@@ -38,9 +38,10 @@ import { SearchResults } from './SearchResults';
 import { FoldChevron } from './foldChevron';
 import { RunningText } from './RunningText';
 import { callLabel, durationLabel, useCallTime } from './callTime';
+import { lineRoom, lineTiles } from './lineRoom';
 import { Loader } from './quietWork';
 import { PROSE_LINE, PROSE_SIZE, type TranscriptTheme } from './theme';
-import { chatTextSheet } from './chatText';
+import { chatTextSheet, useChatTextScale } from './chatText';
 
 /** How long a row takes to grow in and the header's words to settle (desktop `ENTER`). */
 const ENTER_MS = 320;
@@ -154,6 +155,9 @@ export function ToolCard({ message }: { message: ProjectedMessage }) {
     card?.waiting === true || (line && workOpen),
   );
   const time = useCallTime(str(card, 'time'), num(card, 'startedAt'), durationLabel);
+  // The system's text size and the chat's own both take room from the line.
+  const { width, fontScale } = useWindowDimensions();
+  const room = lineRoom(width, fontScale * useChatTextScale());
   if (card === null) return null;
   const animate = running || live;
   const colors = cardColors(theme, boxed);
@@ -166,10 +170,10 @@ export function ToolCard({ message }: { message: ProjectedMessage }) {
   // A line has no box: its circles are cut out of the chat's own background.
   const ring = line ? theme.background : colors.surface;
   const failed = str(card, 'failedLabel');
-  const more = num(card, 'moreIcons') ?? 0;
   const icons = arr(card.icons)
     .map((icon) => obj(icon))
     .filter((icon): icon is JsonRecord => icon !== null);
+  const tiles = lineTiles(icons.length, num(card, 'moreIcons') ?? 0, room, animate);
   return (
     <Animated.View
       layout={LinearTransition.duration(ENTER_MS)}
@@ -193,14 +197,14 @@ export function ToolCard({ message }: { message: ProjectedMessage }) {
         {line ? (
           <>
             <View style={styles.stack}>
-              {icons.map((icon, index) => (
+              {icons.slice(0, tiles.icons).map((icon, index) => (
                 <StackTile key={index} index={index} animate={animate} ring={ring} disc={colors.disc}>
                   <ToolIcon icon={icon} size={STACK_ICON - STACK_RING * 2} round />
                 </StackTile>
               ))}
-              {more > 0 ? (
-                <StackTile index={icons.length} animate={animate} ring={ring} disc={colors.disc}>
-                  <Text style={[styles.more, { color: theme.ink(0.75) }]}>{`+${more}`}</Text>
+              {tiles.more > 0 ? (
+                <StackTile index={tiles.icons} animate={animate} ring={ring} disc={colors.disc}>
+                  <Text maxFontSizeMultiplier={1} style={[styles.more, { color: theme.ink(0.75) }]}>{`+${tiles.more}`}</Text>
                 </StackTile>
               ) : null}
             </View>
@@ -220,11 +224,16 @@ export function ToolCard({ message }: { message: ProjectedMessage }) {
               </View>
             )}
             <View style={styles.spacer} />
-            {failed.length > 0 ? <Text style={[styles.meta, { color: theme.error }]}>{failed}</Text> : null}
-            {failed.length > 0 && time.length > 0 ? <Text style={[styles.meta, { color: theme.muted }]}>·</Text> : null}
+            {failed.length === 0 ? null : room === 'tight' ? (
+              <Glyph name="alert-circle" size={14} color={theme.error} />
+            ) : (
+              <Text style={[styles.meta, { color: theme.error }]}>{failed}</Text>
+            )}
+            {failed.length > 0 && room !== 'tight' && time.length > 0 ? <Text style={[styles.meta, { color: theme.muted }]}>·</Text> : null}
             {time.length > 0 ? <Text style={[styles.meta, { color: theme.muted }]}>{time}</Text> : null}
-            {/* The card's other calls beside the live line ("+2 more"), and the running call's spinner. */}
-            {liveMore.length > 0 ? <Text style={[styles.meta, { color: theme.muted }]}>{liveMore}</Text> : null}
+            {/* The card's other calls beside the live line ("+2 more"), which the round tiles already count on a
+                narrow screen, and the running call's spinner. */}
+            {liveMore.length > 0 && room === 'wide' ? <Text style={[styles.meta, { color: theme.muted }]}>{liveMore}</Text> : null}
             {liveLabel.length > 0 ? (
               <View style={styles.status}>
                 <Loader size={SPINNER} periodMs={SPIN_MS} color={theme.muted} />
@@ -259,7 +268,7 @@ export function ToolCard({ message }: { message: ProjectedMessage }) {
             <View style={styles.spacer} />
             {failed.length > 0 ? <SingleLinePill label={failed} color={theme.error} /> : null}
             {time.length > 0 ? <Text style={[styles.meta, { color: theme.muted }]}>{time}</Text> : null}
-            {liveMore.length > 0 ? <Text style={[styles.meta, { color: theme.muted }]}>{liveMore}</Text> : null}
+            {liveMore.length > 0 && (room === 'wide' || failed.length === 0) ? <Text style={[styles.meta, { color: theme.muted }]}>{liveMore}</Text> : null}
             {liveLabel.length > 0 ? (
               <View style={styles.status}>
                 <Loader size={SPINNER} periodMs={SPIN_MS} color={theme.muted} />
