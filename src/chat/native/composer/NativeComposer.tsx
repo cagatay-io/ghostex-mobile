@@ -886,9 +886,6 @@ export function NativeComposer({
     setMenu(null);
     host(str(afterDismiss, 'action'), afterDismiss);
   }, [afterDismiss, host, moreTarget]);
-  useLayoutEffect(() => {
-    if (Platform.OS !== 'ios') finishMore();
-  }, [finishMore]);
 
   /** The sheet that sets up Hex on the chat's computer; its Voice settings when its Ghostex predates that. */
   const chatMachine = chat.machine;
@@ -1316,8 +1313,13 @@ export function NativeComposer({
   function runMoreCommand(command: MenuRow) {
     if (!moreTarget || activeMore.current !== moreTarget || afterDismiss) return true;
     if (command.type === 'host' && (command.action === 'customizeMenu' || command.action === 'runChatAction')) {
-      // Keep the origin until the native window is gone, not just until the panel slides out.
-      setMenu({ kind: 'more', target: moreTarget, afterDismiss: command });
+      // Only iOS has to wait for the native window to go away.
+      if (Platform.OS === 'ios') setMenu({ kind: 'more', target: moreTarget, afterDismiss: command });
+      else {
+        activeMore.current = null;
+        setMenu(null);
+        host(str(command, 'action'), command);
+      }
       return true;
     }
     return runCommand(command);
