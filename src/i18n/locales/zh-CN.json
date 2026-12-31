@@ -5402,5 +5402,11 @@
  "{computer} finished": "{computer} 已完成",
  "{computer} has a question": "{computer} 有问题要问",
  "{computer} is blocked or failed": "{computer} 受阻或失败",
- "{computer} needs your approval": "{computer} 需要你的批准"
+ "{computer} needs your approval": "{computer} 需要你的批准",
+ "All GBots": "所有 GBots",
+ "Remove from Active Projects": "移出活跃项目",
+ "Show chats": "显示聊天",
+ "Hide chats": "隐藏聊天",
+ "Say hi": "打个招呼",
+ "New Chat": "新建聊天"
 }

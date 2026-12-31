@@ -191,8 +191,11 @@ function ChatRow(props: ChatRowProps) {
   const look = useComputerTabIcon(machineId) ?? PLAIN_COMPUTER;
   /** What the row reads in place of its chat's title. */
   const fixedName = item.chiefRow === true ? CHIEF_LABEL : item.machineFold?.machineLabel;
+  // The row under a GBot's name is what it said last, as on the desktop (native_sidebar/gbots_rows.rs `bot_line`).
+  const said = session.gbotsChat?.main === true ? session.gbotsChat.lastMessage?.text.trim() : undefined;
   const name =
     fixedName ??
+    (said || undefined) ??
     (session.displayTitle.length > 0 ? session.displayTitle : SessionCopy.fallbackTitle);
   const merged =
     !session.linksHidden &&

@@ -5402,5 +5402,11 @@
  "{computer} finished": "{computer}: zakończono",
  "{computer} has a question": "{computer} ma pytanie",
  "{computer} is blocked or failed": "{computer}: zablokowane lub nieudane",
- "{computer} needs your approval": "{computer} potrzebuje Twojej zgody"
+ "{computer} needs your approval": "{computer} potrzebuje Twojej zgody",
+ "All GBots": "Wszystkie GBots",
+ "Remove from Active Projects": "Usuń z Aktywnych projektów",
+ "Show chats": "Pokaż czaty",
+ "Hide chats": "Ukryj czaty",
+ "Say hi": "Przywitaj się",
+ "New Chat": "Nowy czat"
 }

@@ -32,4 +32,11 @@ export const SessionsPageCopy = localized({
   options: (project: string) => fill('{project} options', { project }),
   showThreads: (count: number) => fill('Show {count} threads', { count }),
   hideThreads: (count: number) => fill('Hide {count} threads', { count }),
+  /** A GBot among the projects: its header's buttons, its row while it has no chat, and its menu. */
+  showChats: 'Show chats',
+  hideChats: 'Hide chats',
+  newChat: 'New Chat',
+  sayHi: 'Say hi',
+  removeFromActive: 'Remove from Active Projects',
+  allGbots: 'All GBots',
 });

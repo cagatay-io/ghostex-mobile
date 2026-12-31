@@ -5402,5 +5402,11 @@
  "{computer} finished": "{computer} bitirdi",
  "{computer} has a question": "{computer} bir soru soruyor",
  "{computer} is blocked or failed": "{computer} engellendi veya başarısız oldu",
- "{computer} needs your approval": "{computer} onayınızı bekliyor"
+ "{computer} needs your approval": "{computer} onayınızı bekliyor",
+ "All GBots": "Tüm GBots",
+ "Remove from Active Projects": "Etkin projelerden kaldır",
+ "Show chats": "Sohbetleri göster",
+ "Hide chats": "Sohbetleri gizle",
+ "Say hi": "Merhaba de",
+ "New Chat": "Yeni sohbet"
 }

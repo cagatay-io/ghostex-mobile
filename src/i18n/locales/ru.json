@@ -5402,5 +5402,11 @@
  "{computer} finished": "{computer}: готово",
  "{computer} has a question": "{computer}: есть вопрос",
  "{computer} is blocked or failed": "{computer}: заблокировано или ошибка",
- "{computer} needs your approval": "{computer}: нужно ваше подтверждение"
+ "{computer} needs your approval": "{computer}: нужно ваше подтверждение",
+ "All GBots": "Все GBots",
+ "Remove from Active Projects": "Убрать из активных проектов",
+ "Show chats": "Показать чаты",
+ "Hide chats": "Скрыть чаты",
+ "Say hi": "Поздороваться",
+ "New Chat": "Новый чат"
 }

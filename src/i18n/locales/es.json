@@ -5401,5 +5401,11 @@
  "{computer} finished": "{computer} ha terminado",
  "{computer} has a question": "{computer} tiene una pregunta",
  "{computer} is blocked or failed": "{computer} está bloqueado o ha fallado",
- "{computer} needs your approval": "{computer} necesita tu aprobación"
+ "{computer} needs your approval": "{computer} necesita tu aprobación",
+ "All GBots": "Todos los GBots",
+ "Remove from Active Projects": "Quitar de Proyectos activos",
+ "Show chats": "Mostrar chats",
+ "Hide chats": "Ocultar chats",
+ "Say hi": "Saluda",
+ "New Chat": "Nuevo chat"
 }

@@ -5402,5 +5402,11 @@
  "{computer} finished": "{computer} sudah selesai",
  "{computer} has a question": "{computer} punya pertanyaan",
  "{computer} is blocked or failed": "{computer} terblokir atau gagal",
- "{computer} needs your approval": "{computer} perlu persetujuan Anda"
+ "{computer} needs your approval": "{computer} perlu persetujuan Anda",
+ "All GBots": "Semua GBots",
+ "Remove from Active Projects": "Hapus dari Proyek Aktif",
+ "Show chats": "Tampilkan chat",
+ "Hide chats": "Sembunyikan chat",
+ "Say hi": "Sapa",
+ "New Chat": "Chat Baru"
 }

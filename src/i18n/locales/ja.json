@@ -5402,5 +5402,11 @@
  "{computer} finished": "{computer} が完了しました",
  "{computer} has a question": "{computer} から質問があります",
  "{computer} is blocked or failed": "{computer} がブロックされたか失敗しました",
- "{computer} needs your approval": "{computer} が承認を待っています"
+ "{computer} needs your approval": "{computer} が承認を待っています",
+ "All GBots": "すべての GBots",
+ "Remove from Active Projects": "「アクティブなプロジェクト」から外す",
+ "Show chats": "チャットを表示",
+ "Hide chats": "チャットを隠す",
+ "Say hi": "あいさつする",
+ "New Chat": "新規チャット"
 }
