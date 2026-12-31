@@ -67,7 +67,7 @@ export default function GeneralPage() {
         <SettingsGroup>
           <PickerRow
             label="Time format"
-            help="How Ghostex shows the time of day, on this phone and your computers."
+            help="How Ghostex and your agents write the time of day, on all your computers and your phone."
             value={timeFormat}
             options={TIME_FORMAT_OPTIONS}
             onChange={(next) => void setTimeFormat(next)}
