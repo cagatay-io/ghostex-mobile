@@ -172,8 +172,8 @@ export default function CustomizeMenuPage() {
           {selected === null ? (
             <Text style={[styles.guide, { color: appearance.muted }]}>{copy.guide}</Text>
           ) : (
-            chatTileGroups(layout, computers).map(({ title, ids }) => (
-              <View key={title} style={styles.group}>
+            chatTileGroups(layout, computers).map(({ key, title, ids }) => (
+              <View key={key} style={styles.group}>
                 <Text accessibilityRole="header" style={[styles.groupTitle, { color: appearance.muted }]}>
                   {title}
                 </Text>

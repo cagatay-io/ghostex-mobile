@@ -61,20 +61,20 @@ export function chatTileGroups(
       if (node.row === 'chatToolbar') return ['expand', 'terminalView'];
       return available(node.row) ? [node.row] : [];
     });
-  const groups: { title: string; ids: string[] }[] = [
-    { title: ChatMenuCopy.defaults, ids: tileIds(layout).filter(available) },
-    { title: ChatMenuCopy.menu, ids: choices(nodes) },
+  const groups: { key: string; title: string; ids: string[] }[] = [
+    { key: 'defaults', title: ChatMenuCopy.defaults, ids: tileIds(layout).filter(available) },
+    { key: 'menu', title: ChatMenuCopy.menu, ids: choices(nodes) },
   ];
   for (const node of nodes) {
     if (!('more' in node)) continue;
     for (const group of node.groups ?? []) {
       if ('group' in group) {
         const title = group.group === 'Write' ? ChatMenuCopy.write : ChatMenuCopy.chat;
-        groups.push({ title, ids: choices(group.rows) });
+        groups.push({ key: group.group, title, ids: choices(group.rows) });
       }
     }
   }
-  return [...groups, { title: ChatMenuCopy.project, ids: ['projectActions'] }];
+  return [...groups, { key: 'project', title: ChatMenuCopy.project, ids: ['projectActions'] }];
 }
 
 function withSettings(rows: SessionMenuNode[]): SessionMenuNode[] {
@@ -110,6 +110,7 @@ export function placeChatTiles(
     if (place === 'customizeMenu') {
       return [
         {
+          id: 'customizeMenu',
           label: ChatMenuCopy.title,
           iconPath: 'titlebar/settings.svg',
           command: { type: 'host', action: 'customizeMenu' },
