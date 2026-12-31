@@ -1660,11 +1660,20 @@ export const FeedbackCopy = localized({
   /** A report that can't go out now (src/feedback/feedbackOutbox.ts). */
   savedTitle: 'Your feedback is saved',
   waitsForDay: (when: string) =>
-    `Ghostex has all the feedback it takes today, so this report waits on this phone and goes out by itself when Ghostex is open after ${when}.`,
+    fill(
+      'Ghostex has all the feedback it takes today, so this report waits on this phone and goes out by itself when Ghostex is open after {when}.',
+      { when },
+    ),
   waitsForOwnDay: (when: string) =>
-    `Your network has sent its most for today, so this report waits on this phone and goes out by itself when Ghostex is open after ${when}.`,
+    fill(
+      'Your network has sent its most for today, so this report waits on this phone and goes out by itself when Ghostex is open after {when}.',
+      { when },
+    ),
   waitsForMinute: (when: string) =>
-    `Your last report only just went out, so this one waits on this phone and goes out by itself at ${when}.`,
+    fill(
+      'Your last report only just went out, so this one waits on this phone and goes out by itself at {when}.',
+      { when },
+    ),
   waitsForService:
     "The feedback service can't be reached right now, so this report waits on this phone and goes out by itself as soon as it can while Ghostex is open.",
   waitsUnsure:
@@ -1674,9 +1683,9 @@ export const FeedbackCopy = localized({
   unreadable: "Its text can't be read on this phone any more, so it was not sent.",
   notKept: "Ghostex couldn't save it on this phone, so it does not wait. Please send it again.",
   cancelFailed: "That didn't work, so the report still waits. Please try again.",
-  tomorrowAt: (clock: string) => `${clock} tomorrow`,
-  waitedAndSent: (number: number) => `Your feedback is on GitHub as issue #${number}.`,
-  waitedAndRefused: 'Your feedback could not be sent. Its text is in Send Bug / Feedback.',
+  tomorrowAt: (clock: string) => fill('{time} tomorrow', { time: clock }),
+  waitedAndSent: (number: number) => fill('Your feedback is on GitHub as issue #{number}.', { number }),
+  waitedAndRefused: 'Your feedback could not be sent. Open the feedback page to get its text back.',
   earlierTitle: 'Reports you sent earlier',
   beingSent: 'Being sent right now.',
   cancelSending: 'Cancel Sending',
