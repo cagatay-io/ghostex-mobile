@@ -6,11 +6,15 @@
  * packages/gx-protocol/src/suggestion_types.rs.
  */
 
-/** `[title](regarding:S3) `, as gx-chat-core `answer_pills::pill` writes it; null for an id that is no suggestion's. */
+/**
+ * `[title](regarding:S3) `, as gx-chat-core `answer_pills::pill` writes it; null for an id that is no suggestion's.
+ * The full Inbox's items call it `status-note:S3` (gx-chat-core `inbox_statuses::note_key`).
+ */
 export function suggestionPill(id: string, title: string): string | null {
-  if (!/^S\d+$/.test(id)) return null;
+  const tag = id.replace(/^status-note:/, '');
+  if (!/^S\d+$/.test(tag)) return null;
   const name = title.split(/\s+/).filter(Boolean).join(' ').replace(/[[\]]/g, '');
-  return `[${name.length > 0 ? name : id}](regarding:${id}) `;
+  return `[${name.length > 0 ? name : tag}](regarding:${tag}) `;
 }
 
 /** A suggestion's `reply` of a gx-chat-core from before Add to Chat (15.1), with what this one gives. */

@@ -12,6 +12,12 @@ describe("a suggestion's Add to Chat", () => {
     expect(suggestionPill('Q3', 'A question')).toBeNull();
   });
 
+  test("the full Inbox's id for it gives the same pill", () => {
+    expect(suggestionPill('status-note:S3', 'One')).toBe('[One](regarding:S3) ');
+    expect(suggestionPill('status-note:S3', '')).toBe('[S3](regarding:S3) ');
+    expect(suggestionPill('status-page:S3', 'A page')).toBeNull();
+  });
+
   test('a core without it gets the pill from its own command, by the real title', () => {
     const reply = { name: '•••', realName: 'One', send: { type: 'inboxStatuses', op: 'answer', id: 'S1', answer: 'reply' } };
     expect(toChat(reply)).toMatchObject({ pill: '[One](regarding:S1) ', toChat: true });
