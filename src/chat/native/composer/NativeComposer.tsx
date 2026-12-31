@@ -84,6 +84,7 @@ import type { AirBoxActions } from '../../../gxAir/AirDetails';
 import { TalkButton } from '../../../gxAir/TalkButton';
 import { BoxNotes } from './BoxNotes';
 import { CatchUpCard } from '../cards/CatchUpCard';
+import { PassingFromBox } from '../cards/PassingLines';
 import { CompactPromptCard } from '../cards/CompactPromptCard';
 import type { DraftStripToggles } from '../cards/PillsStrip';
 import { sessionDetailsRingOf } from '../cards/SessionDetailsSheet';
@@ -1692,6 +1693,45 @@ export function NativeComposer({
         })
       : strip;
 
+  // The lines that come and go: above the Inbox in a chat that has one (`PassingLines.tsx`), or else on the box.
+  const passing =
+    attachError === null && !document?.clearArmed && dictation.phase === 'idle' ? null : (
+      <>
+        {attachError !== null ? (
+          <DictationCard
+            icon="alert-circle"
+            hue={toneLook('error', P.light).hue}
+            title="Couldn't attach"
+            text={shownAttachError}
+            onDismiss={() => setAttachError(null)}
+            dismissLabel="Dismiss"
+          />
+        ) : null}
+        {document?.clearArmed ? <ClearArmedLine line={document.clearArmed} dispatch={dispatch} /> : null}
+        <DictationBar
+          phase={dictation.phase}
+          elapsedMs={dictation.phase === 'waiting' ? dictation.waitingMs : dictation.elapsedMs}
+          failure={dictation.failure}
+          retrying={dictation.retrying}
+          onShare={dictation.canShare ? () => void dictation.share() : undefined}
+          engine={dictation.onPhone ? 'This phone' : (dictation.engine?.label ?? null)}
+          fix={dictation.fix}
+          problem={unavailableProblem(dictation.unavailable, machineLabel)}
+          recordingId={dictation.recordingId}
+          notice={dictation.notice}
+          heard={dictation.heard}
+          kept={dictation.kept}
+          onCancel={() => void dictation.cancel()}
+          onRetry={() => void dictation.retry()}
+          onFix={() => {
+            // Open settings: the computer's Dictation settings, where the engine and the keys are.
+            if (chat.machine !== null) host('voiceSettings', { machineId: chat.machine.id });
+          }}
+          onSetUpHex={setUpHex}
+        />
+      </>
+    );
+
   return (
     <KeyboardLiftedView style={styles.root} padBelow={false} floating standsOn={queuePanel.height}>
       {(bottom) => (
@@ -1712,37 +1752,7 @@ export function NativeComposer({
           ) : null}
           {document?.suggestions ? <Suggestions data={document.suggestions} dispatch={dispatchSuggestion} /> : null}
           {document?.runLocation ? <RunLocationRow row={document.runLocation} dispatch={dispatch} /> : null}
-          {attachError !== null ? (
-            <DictationCard
-              icon="alert-circle"
-              hue={toneLook('error', P.light).hue}
-              title="Couldn't attach"
-              text={shownAttachError}
-              onDismiss={() => setAttachError(null)}
-              dismissLabel="Dismiss"
-            />
-          ) : null}
-          <DictationBar
-            phase={dictation.phase}
-            elapsedMs={dictation.phase === 'waiting' ? dictation.waitingMs : dictation.elapsedMs}
-            failure={dictation.failure}
-            retrying={dictation.retrying}
-            onShare={dictation.canShare ? () => void dictation.share() : undefined}
-            engine={dictation.onPhone ? 'This phone' : (dictation.engine?.label ?? null)}
-            fix={dictation.fix}
-            problem={unavailableProblem(dictation.unavailable, machineLabel)}
-            recordingId={dictation.recordingId}
-            notice={dictation.notice}
-            heard={dictation.heard}
-            kept={dictation.kept}
-            onCancel={() => void dictation.cancel()}
-            onRetry={() => void dictation.retry()}
-            onFix={() => {
-              // Open settings: the computer's Dictation settings, where the engine and the keys are.
-              if (chat.machine !== null) host('voiceSettings', { machineId: chat.machine.id });
-            }}
-            onSetUpHex={setUpHex}
-          />
+          <PassingFromBox lines={passing} />
           <PhoneDictationSheet
             visible={dictation.choices}
             computer={machineLabel ?? 'Your computer'}
@@ -1880,7 +1890,6 @@ export function NativeComposer({
               noProject={noProjectOn}
             />
           ) : null}
-          {document?.clearArmed ? <ClearArmedLine line={document.clearArmed} dispatch={dispatch} /> : null}
           {/*
             CDXC:SessionChat 2026-12-26 DECISION:
             User: "Can we please make the chat box not full width? I know I changed this recently, but it feels not right. It
