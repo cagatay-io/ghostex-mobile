@@ -35,8 +35,8 @@ export type QuietLines = {
   workCards: readonly JsonRecord[];
 };
 
-/** The document's lines, or `null` when Quiet View draws nothing in it. `rowsEnd` is the index after the chat's last row, for `runningAtEnd`. */
-export function quietLinesOf(document: ChatDocument | null, rowsEnd = 0): QuietLines | null {
+/** The document's lines, or `null` when Quiet View draws nothing in it. */
+export function quietLinesOf(document: ChatDocument | null): QuietLines | null {
   const quiet = obj(document?.quietView);
   if (quiet === null) return null;
   const stretches = arr(quiet.stretches)
@@ -66,7 +66,7 @@ export function quietLinesOf(document: ChatDocument | null, rowsEnd = 0): QuietL
     cards,
     answers: new Map(answers.map((card) => [card.id, card])),
     days,
-    runningAtEnd: runningAtEnd(document, rows, rowsEnd),
+    runningAtEnd: null,
     workCards: arr(document?.workCards)
       .map(obj)
       .filter((card): card is JsonRecord => card !== null),
@@ -80,14 +80,15 @@ export function statusShown(document: ChatDocument | null): boolean {
   return card.working === true || card.labelKind === 'activity';
 }
 
-function runningAtEnd(
-  document: ChatDocument | null,
-  rows: ReadonlyMap<number, QuietStretch>,
-  rowsEnd: number,
-): string | null {
-  if (document === null || !statusShown(document) || document.workingCard?.labelKind === 'activity') return null;
-  const line = rows.get(rowsEnd - 1);
-  return line?.running === true && line.hidden !== true && line.tail === undefined ? line.key : null;
+/**
+ * `lines` with the running line that ends the chat, if one does; `rowsEnd` is the index after the
+ * chat's last row. Apart from `quietLinesOf`, which every message reads: only the list needs this.
+ */
+export function withRunningEnd(lines: QuietLines | null, document: ChatDocument, rowsEnd: number): QuietLines | null {
+  if (lines === null || !statusShown(document) || document.workingCard?.labelKind === 'activity') return lines;
+  const line = lines.rows.get(rowsEnd - 1);
+  if (line?.running !== true || line.hidden === true || line.tail !== undefined) return lines;
+  return { ...lines, runningAtEnd: line.key };
 }
 
 /** `index` without the reply-anchored work item lines a quiet line holds (desktop `quiet_holds_card`). */

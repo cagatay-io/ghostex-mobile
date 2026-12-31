@@ -88,7 +88,7 @@ import { REPLY_FADE_MS, useReplyArrival } from './replyArrival';
 import { chatLookOf } from './context';
 import { rowGapOf, useRowGap } from './messageSpacing';
 import { StatusTail } from '../cards/WorkingCard';
-import { foldsKeyOf, quietLinesOf, statusShown } from './quietLines';
+import { foldsKeyOf, quietLinesOf, statusShown, withRunningEnd } from './quietLines';
 import { QUIET_LINE_HEIGHT } from './quietWork';
 import { useDisclosure } from './state';
 import { DayHeading, QuietItem, QuietLinesContext, QuietRow, useQuietRow } from './quietView';
@@ -303,7 +303,7 @@ export function NativeTranscript({ chat, items, main = true, active = true, sess
   const status = main && statusShown(document);
   const rowsEnd = firstRow + rows.length;
   const quietLines = useMemo(
-    () => (main && document !== null ? quietLinesOf(document, rowsEnd) : null),
+    () => (main && document !== null ? withRunningEnd(quietLinesOf(document), document, rowsEnd) : null),
     [main, quietView, workCards, rowsEnd, status, document?.workingCard?.labelKind], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const data = useMemo(() => {
