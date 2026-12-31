@@ -5570,6 +5570,8 @@
  "• It keeps improving as it saves memories about your project": "• Становится лучше, потому что запоминает важное о вашем проекте",
  "• Needs a very good model, e.g. Opus 5.6 at high or xhigh": "• Нужна очень хорошая модель, например Opus 5.6 на high или xhigh",
  "Time format": "Формат времени",
+ "12-hour": "12 часов",
+ "24-hour": "24 часа",
  "How Ghostex and your agents write the time of day, on all your computers and your phone.": "Как Ghostex и ваши агенты пишут время суток на всех ваших компьютерах и телефоне.",
  "1:30 PM": "1:30 PM"
 }

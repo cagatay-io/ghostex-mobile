@@ -5570,6 +5570,8 @@
  "• It keeps improving as it saves memories about your project": "• 它会保存有关您项目的记忆，因此不断进步",
  "• Needs a very good model, e.g. Opus 5.6 at high or xhigh": "• 需要非常好的模型，例如 high 或 xhigh 的 Opus 5.6",
  "Time format": "时间格式",
+ "12-hour": "12 小时制",
+ "24-hour": "24 小时制",
  "How Ghostex and your agents write the time of day, on all your computers and your phone.": "Ghostex 和你的代理在你所有电脑和手机上书写时间的方式。",
  "1:30 PM": "下午1:30"
 }

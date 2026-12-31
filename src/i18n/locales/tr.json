@@ -5570,6 +5570,8 @@
  "• It keeps improving as it saves memories about your project": "• Projeniz hakkında anılar kaydettikçe gelişmeye devam eder",
  "• Needs a very good model, e.g. Opus 5.6 at high or xhigh": "• Çok iyi bir model gerekir, örn. high veya xhigh ile Opus 5.6",
  "Time format": "Saat biçimi",
+ "12-hour": "12 saat",
+ "24-hour": "24 saat",
  "How Ghostex and your agents write the time of day, on all your computers and your phone.": "Ghostex'in ve ajanlarınızın tüm bilgisayarlarınızda ve telefonunuzda saati nasıl yazdığı.",
  "1:30 PM": "ÖS 1:30"
 }

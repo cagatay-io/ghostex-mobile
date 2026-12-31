@@ -5570,6 +5570,8 @@
  "• It keeps improving as it saves memories about your project": "• プロジェクトについての記憶を保存し、改善し続けます",
  "• Needs a very good model, e.g. Opus 5.6 at high or xhigh": "• とても優れたモデルが必要です。例: highまたはxhighのOpus 5.6",
  "Time format": "時刻の形式",
+ "12-hour": "12時間",
+ "24-hour": "24時間",
  "How Ghostex and your agents write the time of day, on all your computers and your phone.": "すべてのコンピューターとスマートフォンで、Ghostex とエージェントが時刻を書く形式です。",
  "1:30 PM": "午後1:30"
 }
