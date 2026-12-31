@@ -1017,7 +1017,7 @@ export type ChatDocument = {
   viewChips?: ViewChip[];
   /** Quiet View's lines (gx-chat-core `transcript/quiet_view.rs`; `native/transcript/quietView.tsx`). */
   quietView?: QuietViewDocument;
-  /** The working card right above the composer. Desktop: `working_card.rs`. */
+  /** The agent's status. Desktop: `status_row.rs`; the phone: `native/cards/WorkingCard.tsx`. */
   workingCard?: WorkingCard;
   /** The subagent viewer header state, or null when closed (its rows come in `subagentSplice`).
    * Desktop: `subagent_view.rs`. */
@@ -1798,7 +1798,7 @@ export type ChatLook = {
   senderNames?: boolean;
 };
 
-/** The working card right above the composer (gx-chat-core `extras/working_card.rs`). It never opens. */
+/** The agent's status in words, the chat's last row while it works (gx-chat-core `extras/working_card.rs`). */
 export type WorkingCard = {
   /** The row above the composer shows the card. */
   visible: boolean;

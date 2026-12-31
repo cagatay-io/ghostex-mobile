@@ -39,7 +39,7 @@ import {
   type ViewInstance,
 } from 'react-native';
 
-import type { ChatDocument, WorkingCard as WorkingCardValue } from '../../rust/document';
+import type { ChatDocument } from '../../rust/document';
 import type { RustChat } from '../../rust/useRustChat';
 import { CountBadge } from '../../../components/common/CountBadge';
 import {
@@ -150,11 +150,10 @@ import {
   useCatchUpRun,
 } from './InboxCatchUp';
 import { animateNextFold } from '../transcript/foldMotion';
-import { useTranscriptBottomStore } from '../transcript/bottomStore';
 import { useChatViewSize } from '../chatPlacement';
 import { ComputerLine, ComputerMark, ComputerRow, computerRowOf } from './ComputerRow';
-import { IdleLine, WorkingLine } from './WorkingCard';
 import { VISUAL as WORKING_VISUAL } from './WorkingStrip';
+import { useTranscriptBottomStore } from '../transcript/bottomStore';
 import { shortAge } from './questionAge';
 import {
   SINGLE_LINE_CARD,
@@ -272,8 +271,8 @@ const DOCK_INSETS = 12 * 2 + 4 * 2 + 8 * 2;
 const DOCK_HEAD_HEIGHT = 36;
 /** The line under the header: what the cap leaves the rows is the rest of both. */
 const DOCK_BORDERS = 1;
-/** The activity line above the card, with the small gap under it. */
-const ACTIVITY_LINE_HEIGHT = 25;
+/** The line above the card that says a computer can't be reached, with the small gap under it. */
+const COMPUTER_LINE_HEIGHT = 25;
 /** The least room the rows keep under the bar when the cap is tight: about one closed row. */
 const DOCK_MIN_ROWS = 44;
 
@@ -328,12 +327,9 @@ function dockMoreLabel(hiddenRows: JsonRecord[]): string {
  * the desktop's header (marks and counts, the Work items button, the chevron) in place of its round
  * x, and the desktop's opened row.
  *
- * The bar also carries the agent's working status at its left, the work summary at its right
- * (desktop `work_dock_header` with `dock_status_card`): while the bar shows, the working card above
- * the chat box does not. With nothing docked the bar still shows while there is something to count
- * or a status to carry, as one line with no chevron (`workDockShown`); with nothing counted and the
- * agent idle and no rows docked it goes, since the phone keeps its Work pill; while it shows, an idle
- * agent reads "Idle" at its left (CDXC:Coordinators 2026-11-26 in `DockHeader`).
+ * With nothing docked the bar still shows while there is something to count, as one line with no
+ * chevron (`workDockShown`); with nothing counted it goes, since the phone keeps its Work pill. The
+ * agent's status is not here: it is the chat's last row (`StatusTail` in WorkingCard.tsx).
  *
  * CDXC:Coordinators 2026-11-12 DECISION:
  * User, of the desktop's bar ("✦ Manifesting…" at the left, "◐ 2 in progress" and the Work panel
@@ -346,7 +342,6 @@ export function WorkDock({
   onHostAction,
   projectId,
   sessionId,
-  status = null,
   onOpenWork,
   onAskSettled,
   onUndoToast,
@@ -358,8 +353,6 @@ export function WorkDock({
 }: {
   document: ChatDocument | null;
   chat: RustChat;
-  /** The working status the line above the card shows (`dockStatusCard`), or null for none. */
-  status?: WorkingCardValue | null;
   /** Opens the Work sheet, as the Work pill does (the chat screen's pill sheet). */
   onOpenWork?: () => void;
   /** A row's button that opens something of the app's (`{ type: 'hostAction', action }`, gx-chat-core `extras/dock_stack.rs`): Pick model. */
@@ -625,8 +618,8 @@ export function WorkDock({
   const openBefore = useRef<readonly string[]>([]);
   // The bar's height as drawn: the rows give up what it takes, so the dock stays within its cap.
   const [headHeight, setHeadHeight] = useState(DOCK_HEAD_HEIGHT);
-  // And what the activity line above the card takes.
-  const [lineHeight, setLineHeight] = useState(ACTIVITY_LINE_HEIGHT);
+  // And what the line above the card takes while there is one (`ComputerAbove`).
+  const [lineHeight, setLineHeight] = useState(0);
   const kept = useKeptListHeight(queuesAny(arr(obj(dock?.statuses)?.rows)), queueLineHeight(document));
   const listCap =
     maxHeight === undefined
@@ -735,7 +728,7 @@ export function WorkDock({
       }),
     [dispatch],
   );
-  if (document === null || !workDockShown(document, status)) {
+  if (document === null || !workDockShown(document)) {
     shownCollapsed.current = null;
     return null;
   }
@@ -820,6 +813,7 @@ export function WorkDock({
   if (shownCollapsed.current !== null && shownCollapsed.current !== collapsed) animateNextFold();
   shownCollapsed.current = collapsed;
   const canFoldAll = !collapsed && foldSections.length > 1;
+  const computerAbove = collapsed ? computerRowOf(rows) : null;
   const limit = typeof dock?.phoneLimit === 'number' ? dock.phoneLimit : 3;
   const listRows = heldPings.rows;
   const hidden = Math.max(0, listRows.length - limit);
@@ -883,13 +877,9 @@ export function WorkDock({
     <TranscriptFlagsProvider value={flags}>
       <TranscriptEnvProvider value={env}>
         <View ref={dockColumn} style={[styles.dockColumn, { paddingBottom: gapBelow }]} onLayout={placeArt}>
-          <ActivityLine
-            status={status}
-            working={document.workingCard?.working === true}
-            computer={collapsed ? computerRowOf(rows) : null}
-            dispatch={dispatch}
-            onHeight={setLineHeight}
-          />
+          {computerAbove !== null ? (
+            <ComputerAbove computer={computerAbove} dispatch={dispatch} onHeight={setLineHeight} />
+          ) : null}
           <View style={[styles.dockSurface, { backgroundColor: fills.userBubble }]}>
             <DockHeader
               rows={rows}
@@ -1396,10 +1386,9 @@ function dockPingCount(document: ChatDocument | null): number | null {
 
 /**
  * Whether the dock draws its bar: something is docked, or the chat has a Work panel and there is
- * something to count or a working status to carry (`status`, `dockStatusCard`). While it draws, the
- * line above it carries the status and the working card does not show.
+ * something to count.
  */
-export function workDockShown(document: ChatDocument, status: WorkingCardValue | null): boolean {
+export function workDockShown(document: ChatDocument): boolean {
   const dock = obj(document.workDock);
   if (
     dockRows(document).length > 0 ||
@@ -1413,7 +1402,7 @@ export function workDockShown(document: ChatDocument, status: WorkingCardValue |
   }
   const board = obj(document.coordinatorBoard);
   if (board === null) return false;
-  return status !== null || dockCounts([], board).length > 0;
+  return dockCounts([], board).length > 0;
 }
 
 /** The Inbox sections whose fold answers a tap at once. */
@@ -1524,49 +1513,26 @@ function SwipeableInboxRow({
 }
 
 /**
- * What the agent does, on a plain line of its own above the Inbox: working, "Worked for 26s" or
- * "Idle", and "Can't reach" with Retry while the Inbox is folded (open, that is its first row).
- *
- * CDXC:Coordinators 2026-12-30 DECISION: User, on the desktop's pages: "we need an indicator that
- * stays visible", "Should be above the inbox", the look "Plain line", and "Yes, the same on the
- * phone" (Q4040). Always there with the Inbox, so nothing moves as the status changes. The
- * desktop's is `render_activity_line` (native_chat/working_card.rs).
+ * "Can't reach <computer>" with Retry on a line of its own above the Inbox while the Inbox is folded
+ * (open, that is its first row). What the agent does is the chat's own last row
+ * (`StatusTail` in WorkingCard.tsx). The desktop's is `render_computer_line`.
  */
-function ActivityLine({
-  status,
-  working,
+function ComputerAbove({
   computer,
   dispatch,
   onHeight,
 }: {
-  status: WorkingCardValue | null;
-  /** The agent works while `status` is null: Status line in the chat draws its line in the transcript. */
-  working: boolean;
-  computer: JsonRecord | null;
+  computer: JsonRecord;
   dispatch: RustChat['dispatch'];
-  /** Told the line's height each time it is laid out at another one. */
+  /** Told the line's height each time it is laid out at another one, and 0 when it goes. */
   onHeight: (height: number) => void;
 }) {
   const styles = useStyles();
-  const awayFromBottom = useTranscriptBottomStore((store) => store.awayFromBottom);
-  const jumpToBottom = useTranscriptBottomStore((store) => store.jumpToBottom);
+  useEffect(() => () => onHeight(0), [onHeight]);
   return (
-    <Pressable
-      accessible={computer === null}
-      accessibilityRole="summary"
-      accessibilityLabel={computer !== null ? undefined : (status?.ariaLabel ?? (working ? 'Working' : 'Idle'))}
-      onLayout={(event) => onHeight(event.nativeEvent.layout.height)}
-      onPress={awayFromBottom && jumpToBottom !== null ? () => jumpToBottom() : undefined}
-      style={styles.activityLine}
-    >
-      {computer !== null ? (
-        <ComputerLine row={computer} dispatch={dispatch} />
-      ) : status !== null ? (
-        <WorkingLine card={status} />
-      ) : working ? null : (
-        <IdleLine />
-      )}
-    </Pressable>
+    <View onLayout={(event) => onHeight(event.nativeEvent.layout.height)} style={styles.computerAbove}>
+      <ComputerLine row={computer} dispatch={dispatch} />
+    </View>
   );
 }
 
@@ -3396,11 +3362,11 @@ const useStyles = themedStyles((P) => ({
   },
   inboxTitleText: { fontSize: WORKING_VISUAL.fontSize, fontWeight: '600', color: P.foreground },
   // Its mark stands over the Inbox mark: the bar's 12, the name's own padding and half of a 14 mark.
-  activityLine: {
+  computerAbove: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    minHeight: ACTIVITY_LINE_HEIGHT,
+    minHeight: COMPUTER_LINE_HEIGHT,
     paddingBottom: 3,
     paddingLeft: 12 + HEAD_CHIP_PAD + 7 - WORKING_VISUAL.sparkBox / 2,
     paddingRight: 12,
