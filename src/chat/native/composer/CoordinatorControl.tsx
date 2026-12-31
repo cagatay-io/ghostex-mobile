@@ -39,6 +39,7 @@ import {
   type StandingRuleTrigger,
 } from '../../../coordinators/coordinatorCache';
 import { useTranscriptTheme } from '../transcript/theme';
+import { useAppearance } from '../../../theme/useAppearance';
 import { useHoldAutoReload } from '../../../updates/reloadRestore';
 
 type Rule = { when: string; agent: string; model: string; effort: string; computer: string };
@@ -242,6 +243,7 @@ export function CoordinatorControl({
   onAsk: (request: string) => void;
 }) {
   const P = useTranscriptTheme();
+  const { background } = useAppearance();
   const styles = useSettingsStyles();
   const scroll = useRef<ScrollViewInstance>(null);
   const [open, setOpen] = useState(false),
@@ -1244,7 +1246,14 @@ export function CoordinatorControl({
       >
         <Glyph name="coordinator-crown-points" size={14} color={P.cardMuted} />
       </Pressable>
-      <Modal animationType="slide" presentationStyle="pageSheet" visible={open} onRequestClose={closePanel}>
+      {/* A page's own colour is see-through over the theme's picture, and nothing but white lies behind a window. */}
+      <Modal
+        animationType="slide"
+        presentationStyle="pageSheet"
+        backdropColor={background}
+        visible={open}
+        onRequestClose={closePanel}
+      >
         <SafeAreaProvider>
           <ControlPanelPage>
             <View style={[READABLE_COLUMN, { flexDirection: 'row', alignItems: 'center', padding: 12, gap: 8 }]}>
