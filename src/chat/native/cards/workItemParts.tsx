@@ -1380,7 +1380,7 @@ export function boardActionRows(actions: JsonRecord | null): WorkMenuRow[] {
   return [
     ...menuAction('markAnswered', 'Mark answered', actions),
     ...menuAction('snooze', 'Snooze', actions),
-    ...menuAction('dismiss', str(actions, 'dismissLabel') || 'Dismiss', actions),
+    ...menuAction('dismiss', str(actions, 'dismissLabel') || 'Discard', actions),
     ...menuAction('showInChat', 'Show in chat', actions),
   ];
 }

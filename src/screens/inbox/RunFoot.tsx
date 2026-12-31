@@ -1,6 +1,6 @@
 /**
  * What stands under an item of Catch up, always in the same place: the item's answers and, on what is for review, Seen or Merge one under another (side
- * by side in a low window), the last answer with its Undo, and the five seats of the bar (`CatchUpSeats`). Reply turns the
+ * by side in a low window), the last answer with its Undo, and the four seats of the bar (`CatchUpSeats`). Reply turns the
  * bar into a box.
  */
 
@@ -128,18 +128,18 @@ export default function RunFoot({
       <>
         {undo}
         <Text style={[styles.gone, { color: muted }]}>{InboxCopy.elsewhere}</Text>
-        <RunSeats seats={{ next: { label: InboxCopy.next, main: true, onPress: onNext } }} />
+        <RunSeats seats={{ next: { label: InboxCopy.next, arrow: true, onPress: onNext } }} />
       </>
     );
   }
-  // Its computer still sends an answer: only Later goes on from here.
+  // Its computer still sends an answer: only Skip goes on from here.
   if (only?.busy === true) {
     return (
       <>
         {undo}
         <RunSeats
           seats={{
-            later: { label: InboxCopy.later, testID: 'inbox-run-later', onPress: onLater },
+            later: { label: InboxCopy.skipShort, testID: 'inbox-run-later', onPress: onLater },
             next: { label: InboxCopy.sending },
           }}
         />
@@ -358,7 +358,10 @@ export default function RunFoot({
       ) : (
         <RunSeats
           seats={{
-            later: seen === null ? undefined : { label: InboxCopy.later, testID: 'inbox-run-later', onPress: onLater },
+            later:
+              seen === null || (only !== null && only.snooze.length > 0)
+                ? undefined
+                : { label: InboxCopy.skipShort, testID: 'inbox-run-later', onPress: onLater },
             snooze:
               only !== null && only.snooze.length > 0
                 ? { label: InboxCopy.snooze, onPress: () => setSnoozing(true) }
@@ -385,17 +388,21 @@ export default function RunFoot({
                     },
             next:
               seen === null
-                ? { label: InboxCopy.next, testID: 'inbox-run-next', onPress: onLater }
+                ? { label: InboxCopy.skipShort, arrow: true, testID: 'inbox-run-next', onPress: onLater }
                 : { label: InboxCopy.read, main: true, testID: 'inbox-run-next', onPress: () => onAnswer(seen) },
           }}
         />
       )}
       <MenuSheet
         title={InboxCopy.snooze}
-        rows={snoozing && only !== null ? only.snooze : null}
+        rows={snoozing && only !== null ? snoozeRows(only.snooze, seen !== null) : null}
         onClose={() => setSnoozing(false)}
         onCommand={(command) => {
           setSnoozing(false);
+          if (command.type === SKIP_FOR_NOW) {
+            onLater();
+            return;
+          }
           onAnswer({ mark: 'snoozed', label: InboxCopy.snoozedMark, command: () => command });
         }}
       />
@@ -404,19 +411,26 @@ export default function RunFoot({
 }
 
 
+const SKIP_FOR_NOW = 'inboxSkipForNow';
+
+/** Snooze's lengths; on what is only there to be seen also Skip for now, which leaves it in the Inbox. */
+const snoozeRows = (lengths: Record<string, unknown>[], skips: boolean): Record<string, unknown>[] =>
+  skips
+    ? [...lengths, { separator: true }, { label: InboxCopy.skipForNow, command: { type: SKIP_FOR_NOW } }]
+    : lengths;
+
 type Seats = Partial<Record<'later' | 'snooze' | 'reply' | 'fourth', CatchUpSeat>> & { next: CatchUpSeat };
 
-/** The five seats of `CatchUpSeats`: what an item does not have is dimmed in its place. */
+/** The four seats of `CatchUpSeats`: what an item does not have is an empty place. `later` stands in Snooze's. */
 export function RunSeats({ seats }: { seats: Seats }) {
   const appearance = useAppearance();
   return (
     <CatchUpSeats
       maxWidth={RUN_COLUMN}
       seats={[
-        seats.later ?? { label: InboxCopy.later },
-        seats.snooze ?? { label: InboxCopy.snooze },
-        seats.reply ?? { label: InboxCopy.reply },
-        seats.fourth ?? { label: InboxCopy.openLink },
+        seats.later ?? seats.snooze ?? null,
+        seats.reply ?? null,
+        seats.fourth ?? null,
         seats.next,
       ]}
       colors={seatColors(appearance)}

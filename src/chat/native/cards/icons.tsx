@@ -31,6 +31,8 @@ const GLYPHS = {
     ],
   },
   'chevron-right': { paths: ['M9 6l6 6l-6 6'] },
+  /** Goes on to the next item of Catch up (desktop `titlebar/arrow-right.svg`). */
+  'arrow-right': { paths: ['M5 12l14 0', 'M13 18l6 -6', 'M13 6l6 6'] },
   /** The Board pill (desktop `titlebar/layout-board-split.svg`). */
   'layout-board-split': {
     paths: [
