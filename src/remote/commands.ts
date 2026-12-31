@@ -166,8 +166,11 @@ function commandVerb(command: string): string {
   return command.trim().split(/\s+/u)[0]?.slice(0, 24) ?? 'command';
 }
 
+export class CommandWithdrawn extends Error {}
+
 function logFailedCommand<T>(machineId: string, command: string, settled: Promise<T>): Promise<T> {
   return settled.catch((error: unknown) => {
+    if (error instanceof CommandWithdrawn) throw error;
     const code = (error as { code?: unknown } | null)?.code;
     const text = error instanceof Error ? error.message : String(error);
     logAppEvent(

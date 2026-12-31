@@ -15,6 +15,7 @@ import { ActionCopy, ChatMenuCopy } from '../../../copy';
 import { useInventoryStore } from '../../../inventory/store';
 import { pairingEpoch, samePairing } from '../../../machines/pairingEpoch';
 import { isMachineEnabled } from '../../../machines/store';
+import { CommandWithdrawn } from '../../../remote/commands';
 import { machineRecordFor } from '../../../screens/terminal-screen/session-lookups';
 import { useSettingsStore } from '../../../settings/store';
 import { attachSessionKey, TerminalOpenTimedOut, useTerminalStore } from '../../../terminal/sessions';
@@ -134,7 +135,7 @@ export async function runChatAction(
       beforeTerminalStart: () => {
         if (opening?.current() && resolve()) return;
         withdrawn = true;
-        throw new Error(ChatMenuCopy.missingAction);
+        throw new CommandWithdrawn(ChatMenuCopy.missingAction);
       },
       refresh: async () => {
         if (!paired()) throw new Error(ChatMenuCopy.missingAction);
