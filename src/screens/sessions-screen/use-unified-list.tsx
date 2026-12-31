@@ -361,7 +361,7 @@ export function useUnifiedList(deps: UnifiedListDeps) {
   const toggleCoordinator = useUnifiedListStore((state) => state.toggleCoordinator);
   const toggleOlderThreads = useUnifiedListStore((state) => state.toggleOlderThreads);
   const folds = useMemo(
-    () => ({ unfolded: unfoldedCoordinators, olderShown: olderShownCoordinators }),
+    () => ({ unfolded: unfoldedCoordinators, olderShown: olderShownCoordinators, keepsOrder: true }),
     [unfoldedCoordinators, olderShownCoordinators],
   );
   const setQuery = useUnifiedListStore((state) => state.setQuery);
