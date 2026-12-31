@@ -5,7 +5,7 @@
 
 import Svg, { Path } from 'react-native-svg';
 
-import { COORDINATOR_CROWN_PATHS, COORDINATOR_CROWN_STROKE } from '../../../components/sessions/icons';
+import { COLLAB_ICON_PATHS, COORDINATOR_CROWN_PATHS, COORDINATOR_CROWN_STROKE } from '../../../components/sessions/icons';
 
 type GlyphSpec = { paths: string[]; strokeWidth?: number; filled?: boolean; fills?: string[] };
 
@@ -100,6 +100,8 @@ const GLYPHS = {
       'M12 21a6 6 0 0 0 3.715 -10.712',
     ],
   },
+  /** Ghostex Collab: the Share pill and its sheet (`COLLAB_ICON_PATHS`, components/sessions/icons.tsx). */
+  collab: { paths: COLLAB_ICON_PATHS },
   'users-group': {
     paths: [
       'M10 13a2 2 0 1 0 4 0a2 2 0 0 0 -4 0',

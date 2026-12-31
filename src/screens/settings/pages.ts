@@ -265,6 +265,6 @@ export const SETTINGS_PAGE_ICONS: Readonly<Partial<Record<SettingsPageId, Settin
   dictation: 'microphone',
   voiceAgent: 'headset',
   outsideApps: 'apps',
-  collab: 'users-group',
+  collab: 'collab',
   sync: 'refresh',
 };
