@@ -110,6 +110,11 @@
       "icon": "clock-check",
       "label": "Delayed Send"
     },
+    "delete": {
+      "danger": true,
+      "icon": "trash",
+      "label": "Delete"
+    },
     "deleteWorktree": {
       "danger": true,
       "icon": "trash",
@@ -362,6 +367,12 @@
       "icon": "stack-push",
       "label": "Stash Prompt"
     },
+    "stayHere": {
+      "altIcon": "device-desktop",
+      "altLabel": "Let It Move with Its Coordinator",
+      "icon": "device-desktop",
+      "label": "Keep on This Computer"
+    },
     "stopReading": {
       "icon": "player-stop",
       "label": "Stop Reading"
@@ -497,6 +508,9 @@
       },
       {
         "row": "close"
+      },
+      {
+        "row": "delete"
       }
     ],
     "phoneChat": [
@@ -1178,6 +1192,12 @@
             "separator": true
           },
           {
+            "row": "links"
+          },
+          {
+            "row": "stayHere"
+          },
+          {
             "row": "moveToGroup"
           },
           {
@@ -1196,6 +1216,9 @@
       },
       {
         "row": "close"
+      },
+      {
+        "row": "delete"
       }
     ]
   }
