@@ -736,6 +736,7 @@ function chatOptionRows(document: ChatDocument, allFolded: boolean): MenuRow[] {
   if (optionsFolded || ringOff) {
     if (contextRow) {
       rows.push({
+        tileKey: 'chatOptions:context',
         label: 'Context window',
         iconPath: 'titlebar/circle-half.svg',
         detail: str(document.contextMeter, 'percentage'),
@@ -744,6 +745,7 @@ function chatOptionRows(document: ChatDocument, allFolded: boolean): MenuRow[] {
     }
     if (optionsFolded && isTrue(labels, 'showOptions') && !merged) {
       rows.push({
+        tileKey: 'chatOptions:options',
         label: str(labels, 'optionsTitle') || 'Options',
         iconPath: 'titlebar/adjustments-horizontal.svg',
         detail: str(labels, 'options'),

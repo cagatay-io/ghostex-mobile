@@ -646,7 +646,7 @@ function MenuTilesRow({
           (glyph !== null ? <Glyph name={glyph} size={18} color={P.primary} /> : null);
         return (
           <Pressable
-            key={str(tile, 'id') || `${index}:${ownLabel}`}
+            key={str(tile, 'id') || str(tile, 'tileKey')}
             accessibilityRole="menuitem"
             accessibilityState={{ disabled, checked }}
             accessibilityLabel={spokenName(tile, ownLabel, armed)}
