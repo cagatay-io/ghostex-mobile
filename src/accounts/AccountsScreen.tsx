@@ -35,6 +35,7 @@ import type { RootStackParamList } from '../navigation/types';
 import { machineTargetFor } from '../screens/terminal-screen/session-lookups';
 import { GhostexUiScale, GhostexRadii } from '../theme/palette';
 import { useAppearance, type Appearance } from '../theme/useAppearance';
+import { useHour24 } from '../time/clock';
 import { metersChanged, onMeterChange } from '../usage/meterChanges';
 import { usageProviderIconColor, usageProviderIconId, usageProviderLabel } from '../usage/usageMeters';
 
@@ -1251,6 +1252,7 @@ function AccountRow({
   busy: boolean;
   onReconnect: (() => void) | null;
 }) {
+  useHour24();
   const appearance = useAppearance();
   const broadcastMode = useBroadcastMode();
   const styles = useMemo(() => createStyles(appearance), [appearance]);

@@ -13,6 +13,7 @@ import { localized, t } from './i18n';
 import { fill } from './i18n/fill';
 import { gitHostTerms, type GitHostProvider } from './contract/gitProvider';
 import { plural } from './plural';
+import { shortDayAndClock } from './time/clock';
 import {
   RemoteScreenFilesErrorCopy,
   RemoteScreenKeyboardCopy,
@@ -2144,7 +2145,7 @@ export const LongTokenCopy = localized({
   nightCover: 'Take over when the sign-in ends',
   nightCoverDetail: 'When no other account can take its chats, they carry on with the token until you sign in again.',
   coverSince: (at: string) =>
-    `On its long-lasting token since ${new Date(at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`,
+    `On its long-lasting token since ${shortDayAndClock(new Date(at))}`,
   held: (from: string) => (from ? `Runs on a token from ${from}` : 'Runs on a token'),
   heldDetail: (endsAt: string) =>
     `${endsAt ? `Ends ${tokenDay(endsAt)}. ` : ''}claude.ai connectors and Remote Control don't work with it.`,
