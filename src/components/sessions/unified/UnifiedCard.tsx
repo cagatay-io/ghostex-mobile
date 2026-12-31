@@ -24,6 +24,7 @@ import { Animated, Easing, Pressable, StyleSheet, Text, View, type ViewInstance 
 
 import { AGENT_ICONS } from '../../../assets/agentIcons.generated';
 import { useWasmMaskedText, useWasmMaskedTexts } from '../../../broadcast/wasmMask';
+import { gbotChatSign } from '../../../contract/gbots';
 import type { UnifiedRow, UnifiedShelf, UnifiedStatus } from '../../../contract/unified/build';
 import {
   agentIconColor,
@@ -92,16 +93,19 @@ export const SLIM_HAT_ANCHOR = ds(34 / 2 + 1);
 /**
  * A coordinator's hat at the start of its card or slim row, and the chevron beside it that folds its threads;
  * for a Lead (non-coordinator with linked workers), renders only the fold chevron without any coordinator crown.
+ * A GBot's chat has no crown either: Ghostex AI's flower on one it opened, else only the chevron (its logo is on the card).
  */
 function CardHat({ row, onToggleCrew }: { row: UnifiedRow<GhostexSession>; onToggleCrew: (key: string) => void }) {
   const session = row.session.source!;
   const crew = row.crew;
-  if (session.isCoordinator !== true) {
+  const gbotSign = gbotChatSign(session);
+  if (session.isCoordinator !== true || gbotSign === 'own') {
     return crew === null ? null : <CoordinatorFold collapsed={!crew.open} onToggle={() => onToggleCrew(crew.key)} />;
   }
   const hat = (
     <CoordinatorHat
       chief={session.isChief === true}
+      byGhostexAi={gbotSign === 'byGhostexAi'}
       containsActive={crew !== null && !crew.open && crew.containsActive}
       main={session.isMainCoordinator}
     />
