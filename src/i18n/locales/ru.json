@@ -3200,6 +3200,7 @@
  "Show Ghostex AI at the top of every Space. Off, it is only at Home, the first Space.": "Показывать Ghostex AI вверху каждой зоны. Если выключено — только в Home, первой зоне.",
  "Show Ghostex AI at the top of every Space. Off, it stays at the top of the Space you moved it to.": "Показывать Ghostex AI вверху каждой зоны. Если выключено, он остаётся вверху зоны, в которую вы его перенесли.",
  "Show Ghostex AI on all Spaces": "Показывать Ghostex AI во всех зонах",
+ "Show Hidden": "Показать скрытые",
  "Show Hidden Files": "Показать скрытые файлы",
  "Show Live Activity": "Показывать Live Activity",
  "Show OpenRouter, fal.ai, and Google AI Studio video models with prices before generating.": "Перед созданием показывать модели видео OpenRouter, fal.ai и Google AI Studio с ценами.",

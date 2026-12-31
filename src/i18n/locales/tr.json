@@ -3200,6 +3200,7 @@
  "Show Ghostex AI at the top of every Space. Off, it is only at Home, the first Space.": "Ghostex AI'ı her Alan'ın üstünde gösterin. Kapalıyken yalnızca ilk Alan olan Ana sayfa'dadır.",
  "Show Ghostex AI at the top of every Space. Off, it stays at the top of the Space you moved it to.": "Ghostex AI'ı her Alanın en üstünde gösterin. Kapalıyken taşıdığınız Alanın en üstünde kalır.",
  "Show Ghostex AI on all Spaces": "Ghostex AI'ı tüm Alanlarda göster",
+ "Show Hidden": "Gizlileri göster",
  "Show Hidden Files": "Gizli dosyaları göster",
  "Show Live Activity": "Canlı Etkinliği göster",
  "Show OpenRouter, fal.ai, and Google AI Studio video models with prices before generating.": "Üretmeden önce OpenRouter, fal.ai ve Google AI Studio video modellerini fiyatlarıyla gösterin.",

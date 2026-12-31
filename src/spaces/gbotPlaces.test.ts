@@ -6,7 +6,7 @@ import { unifiedListOf } from '../contract/unified/fromSummary';
 import { activeProjectIds, filterSummaryForActiveProjects } from './activeProjects';
 import { HOME_SPACE_ID, rowSpaces } from './homeSpace';
 import { OTHER_SIDEBAR_SPACE_ID } from './otherSpace';
-import { filterSummaryForSpace, resolveSelectedSpaceId } from './spaceFilter';
+import { filterSummaryForSpace, resolveSelectedSpaceId, spaceRowItems } from './spaceFilter';
 
 declare const test: (name: string, body: () => void) => void;
 declare const expect: (value: unknown) => { toBe(expected: unknown): void; toEqual(expected: unknown): void };
@@ -220,6 +220,22 @@ test('A Space with nothing but what Home has leaves the row, and one with a bot 
   expect(resolveSelectedSpaceId(shown, 'old')).toBe(HOME_SPACE_ID);
   expect(resolveSelectedSpaceId(shown, HOME_SPACE_ID)).toBe(HOME_SPACE_ID);
   expect(resolveSelectedSpaceId(shown, 'gone')).toBe('bots');
+});
+
+test('Show Hidden brings back hidden Spaces and the ones with only what Home has, and a pick of one lasts as long', () => {
+  const secret = { ...space('secret', ['site']), hidden: true };
+  const summary = computer(
+    [home, chats, project('shop'), project('site')],
+    spacesOf(space('old', ['chats']), secret, space('work', ['shop'])),
+  );
+  const row = (hidden: boolean) =>
+    spaceRowItems(hidden ? summary.sidebarSpaces : rowSpaces(summary), {}, hidden).map((item) => [item.spaceId, item.hidden === true]);
+  expect(row(false)).toEqual([['work', false]]);
+  expect(row(true)).toEqual([['old', false], ['secret', true], ['work', false]]);
+  expect(resolveSelectedSpaceId(summary.sidebarSpaces, 'secret', false, true)).toBe('secret');
+  expect(resolveSelectedSpaceId(rowSpaces(summary), 'secret')).toBe('work');
+  // Its projects stay its own meanwhile, so they are not in Other.
+  expect(listed(filterSummaryForSpace(summary, OTHER_SIDEBAR_SPACE_ID)).includes('site')).toBe(false);
 });
 
 test('While GBots are off none of their folders is in the list', () => {

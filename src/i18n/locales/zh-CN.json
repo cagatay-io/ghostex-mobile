@@ -3200,6 +3200,7 @@
  "Show Ghostex AI at the top of every Space. Off, it is only at Home, the first Space.": "在每个空间顶部显示 Ghostex AI。关闭时只在第一个空间“主页”显示。",
  "Show Ghostex AI at the top of every Space. Off, it stays at the top of the Space you moved it to.": "在每个空间顶部显示 Ghostex AI。关闭后，它保留在你移动到的空间顶部。",
  "Show Ghostex AI on all Spaces": "在所有空间显示 Ghostex AI",
+ "Show Hidden": "显示隐藏项",
  "Show Hidden Files": "显示隐藏文件",
  "Show Live Activity": "显示实时活动",
  "Show OpenRouter, fal.ai, and Google AI Studio video models with prices before generating.": "生成前显示 OpenRouter、fal.ai 和 Google AI Studio 的视频模型及价格。",
