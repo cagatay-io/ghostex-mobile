@@ -41,6 +41,7 @@ import {
 import { newChatsView } from '../../settings/newChatsOpenIn';
 import { useSettingsStore } from '../../settings/store';
 import { queueWhileWorking, useSyncedEntriesStore } from '../../settingsSync/syncedEntries';
+import { hour24 } from '../../time/clock';
 import { answerUndoMs } from '../../settingsSync/unsend';
 import { readComposerBoot, type ComposerBootRead } from './boot';
 import { ComposerModel, type ComposerModelState, type LeftPicture, type SubmitMode, type SubmitOptions } from './composer';
@@ -55,7 +56,7 @@ import {
   type TranscriptItem,
 } from './document';
 import type { ChatViewRequest, EffectType } from './effects';
-import { deviceClockFormat } from './clockFormat';
+import { chatClockFormat } from './clockFormat';
 import type { ChatStorageKey } from './events';
 import {
   acknowledgeDraftSaves,
@@ -389,6 +390,7 @@ export class RustChatHost {
   private unsubscribeModelCatalog: (() => void) | null = null;
   private unsubscribeToolCards: (() => void) | null = null;
   private unsubscribeQueuePreference: (() => void) | null = null;
+  private unsubscribeTimeFormat: (() => void) | null = null;
   private unsubscribeStatusLine: (() => void) | null = null;
   private unsubscribeAgentsInTerminal: (() => void) | null = null;
   private unsubscribeBroadcastMode: (() => void) | null = null;
@@ -615,6 +617,18 @@ export class RustChatHost {
         },
       });
     });
+    // Settings › General › Time format rides in every turn's context (`clockFormat.ts`); `settingsChanged` with
+    // nothing new in it is the turn that makes an open chat publish its times again.
+    let twentyFour = hour24();
+    this.unsubscribeTimeFormat = useSyncedEntriesStore.subscribe(() => {
+      if (hour24() === twentyFour) return;
+      twentyFour = hour24();
+      const broadcastMode = isBroadcastModeOn();
+      this.enqueue({
+        type: 'settingsChanged',
+        settings: { hideAccountEmails: broadcastMode, screenshotMode: broadcastMode, title: this.title },
+      });
+    });
     // The computer's Chat Status Line extension (`statusLineSwitch.ts`): the boot read carries the
     // answer in, and a flip while the chat is open goes in here.
     this.unsubscribeStatusLine = subscribeChatStatusLine(machineId, (statusLine) => {
@@ -755,6 +769,8 @@ export class RustChatHost {
     this.unsubscribeToolCards = null;
     this.unsubscribeQueuePreference?.();
     this.unsubscribeQueuePreference = null;
+    this.unsubscribeTimeFormat?.();
+    this.unsubscribeTimeFormat = null;
     this.unsubscribeStatusLine?.();
     this.unsubscribeStatusLine = null;
     this.unsubscribeAgentsInTerminal?.();
@@ -1683,7 +1699,7 @@ export class RustChatHost {
     return {
       nowMs,
       utcOffsetMinutes: -new Date().getTimezoneOffset(),
-      clockFormat: deviceClockFormat(nowMs),
+      clockFormat: chatClockFormat(nowMs),
       undoMs: answerUndoMs(),
     };
   }
