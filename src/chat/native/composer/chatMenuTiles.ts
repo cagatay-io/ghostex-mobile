@@ -116,7 +116,11 @@ export function placeChatTiles(
         },
       ];
     }
-    const rows: MenuRow[] = fill(place).map((row) => ({ tileKey: place, ...row }));
+    const rows: MenuRow[] = fill(place).map((row) => ({
+      tileKey: place,
+      ...row,
+      ...(place === 'coordinator' && row.children ? { id: place } : {}),
+    }));
     if (!slots) return rows;
     return rows.filter((row) => {
       if (place === 'coordinator' && !row.children) return true;

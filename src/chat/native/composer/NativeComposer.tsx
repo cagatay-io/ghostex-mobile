@@ -50,8 +50,8 @@ import { useInventoryStore } from '../../../inventory/store';
 import { useChatAutoList } from '../../../settingsSync/chatAutoList';
 import { useWasmMaskedText } from '../../../broadcast/wasmMask';
 import { useChatEnterSends } from '../../../settingsSync/chatEnterSends';
-import { entryLabel, sessionMenuLayoutNow, useSessionMenuLayout } from '../../../session-menu/layout';
-import { useSettingsStore } from '../../../settings/store';
+import { useSessionMenuLayout } from '../../../session-menu/layout';
+import { useSettingsStore, useWordsInUse } from '../../../settings/store';
 import { lastActionKey, useLauncherStore } from '../../../components/sessions/launcherStore';
 import { onPairingChanged } from '../../../machines/pairingEpoch';
 import { chatMenuLayout } from './chatMenuTiles';
@@ -1254,6 +1254,7 @@ export function NativeComposer({
    * A snapshot would go stale, but resetting the menu on every update would close a still-valid submenu.
    */
   const layout = useSessionMenuLayout();
+  useWordsInUse();
   const slots = useSettingsStore((state) => (moreTarget ? state.settings.chatMenuTiles : undefined));
   const summary = useInventoryStore((state) =>
     moreTarget ? state.inventoriesByMachineId[moreTarget.machineId]?.summary : undefined,
@@ -2159,13 +2160,8 @@ export function NativeComposer({
             onClose={closeMenu}
             onCommand={moreTarget ? runMoreCommand : runCommand}
             onDismissed={onMenuDismissed}
-            onOpenSubmenu={(submenuTitle) => {
-              if (
-                chat.machine === null ||
-                submenuTitle !== entryLabel(sessionMenuLayoutNow(), 'coordinator')
-              ) {
-                return;
-              }
+            onOpenSubmenu={(id) => {
+              if (chat.machine === null || id !== 'coordinator') return;
               const summary = useInventoryStore.getState().inventoriesByMachineId[chat.machine.id]?.summary;
               const currentSession = summary?.sessions.find((entry) => entry.sessionId === sessionId) ?? null;
               if (currentSession === null || !currentSession.isCoordinator) return;

@@ -163,7 +163,9 @@ function findSubmenu(rows: readonly MenuRow[], step: SubmenuStep): Page | null {
     (step.id.length > 0 ? candidates.find((row) => str(row, 'id') === step.id) : undefined) ??
     candidates.find((row) => str(row, 'label') === step.label);
   if (found === undefined) return null;
-  return { id: str(found, 'id'), title: str(found, 'label') || step.label, rows: found.children as MenuRow[] };
+  const label = str(found, 'label') || step.label;
+  const title = num(found, 'slot') === null ? label : t(label);
+  return { id: str(found, 'id'), title, rows: found.children as MenuRow[] };
 }
 
 /**
@@ -259,7 +261,7 @@ export type MenuSheetProps = {
   /** A search field over the rows (`MenuSearch`). */
   search?: MenuSearch | null;
   /** Fires when the user navigates into a submenu page. */
-  onOpenSubmenu?: (title: string) => void;
+  onOpenSubmenu?: (id: string) => void;
 };
 
 export function MenuSheet({
@@ -363,7 +365,7 @@ export function MenuSheet({
               onOpen={(child) => {
                 confirm.disarm();
                 const submenuTitle = child.title ?? '';
-                onOpenSubmenu?.(submenuTitle);
+                onOpenSubmenu?.(child.id ?? '');
                 setPath([...opened, { id: child.id ?? '', label: submenuTitle }]);
               }}
               confirm={confirm}
@@ -449,7 +451,7 @@ export function MenuRowView({
   const description = str(row, 'description');
   const detail = typeof row.detail === 'string' ? row.detail : '';
   const badge = str(row, 'badge');
-  const info = str(row, 'info');
+  const info = shortcut ? t(str(row, 'info')) : str(row, 'info');
   const glyph = glyphForIconPath(row.iconPath);
   const sharedIcon = menuRowSharedIcon(row, glyph, destructive ? P.error : P.primary, 17);
   // A trigger character (`/`, `@`, `+`) in the icon's place: the key that opens the picker.
