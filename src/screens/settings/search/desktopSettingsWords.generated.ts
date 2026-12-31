@@ -2450,6 +2450,27 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "interface"
     ]
   },
+  "timeFormat": {
+    "title": "Time format",
+    "subtitle": "How Ghostex and your agents write the time of day, on all your computers and your phone.",
+    "options": [
+      "1:30 PM",
+      "12h",
+      "13:30",
+      "24h"
+    ],
+    "keywords": [
+      "am",
+      "pm",
+      "am/pm",
+      "clock",
+      "12-hour",
+      "12 hour",
+      "24-hour",
+      "24 hour",
+      "military time"
+    ]
+  },
   "unifiedGroupByProject": {
     "title": "Group by project",
     "subtitle": "Put every machine's sessions of one repository under one header, with its Moving, Snoozed and Parked sections inside it. Drag the headers to arrange them. Drafts stay above the groups. While Group sessions by tags is on, each group lists its sessions under their projects' headings instead, and Pinned, Snoozed and Parked stay above and below the groups. Also in the sidebar's Sort & Filter menu. Shown while the Unified sidebar is selected.",
