@@ -53,7 +53,12 @@ import {
   RowDetailsProvider,
   TranscriptEnvProvider,
   TranscriptFlagsProvider,
+  WorkCardsProvider,
+  WorkflowCardsProvider,
+  replyWorkCards,
+  replyWorkCardsSignature,
   transcriptFlags,
+  transcriptFlagsSignature,
   useDispatchWithAnswerCancel,
   useNativeChatUi,
   useTranscriptEnv,
@@ -124,6 +129,7 @@ const ROW_MAX_WIDTH = 768;
 const EMPTY_DETAILS = {};
 const EMPTY_IMAGES = {};
 const EMPTY_FORMS = {};
+const EMPTY_WORKFLOWS = {};
 const NO_ROWS: readonly TranscriptItem[] = [];
 
 export type NativeTranscriptProps = {
@@ -201,49 +207,17 @@ export function TranscriptScope({ chat, main, children }: { chat: RustChat; main
     ],
   );
   // The document is parsed afresh per frame, so the flags are keyed by their content.
-  const flagsSignature =
-    document === null
-      ? ''
-      : JSON.stringify([
-          document.finalIds,
-          document.answeredPages,
-          document.answersBelow,
-          document.pageAnsweredAt,
-          document.pageAnswer,
-          document.pageSentAt,
-          document.withdrawnPages,
-          document.pageOpenQuestions,
-          document.laterQuestions,
-          document.starredPages,
-          document.openQuestions?.sections,
-          document.savedPrompts,
-          document.rewindAvailable,
-          document.rewindEnabled,
-          // Boosts reach the chat a moment after it opens (Save as Boost in a sent message's menu).
-          (document.boosts ?? null) !== null,
-          obj(document.queue)?.capabilities,
-          document.deliveryCards,
-          document.sendFailureCardPromptId,
-          document.queueTakeBackIds,
-          document.queueTakeBackBusy,
-          document.attachingMessages,
-          document.unsending,
-          document.deferredWork,
-          document.markedHeadingStrength,
-          document.chatTextStrength,
-          document.readAloud?.available,
-          document.readAloud?.speakingId,
-          obj(document.coordinatorBoard)?.itemTitles,
-          document.replyCards,
-          document.answersInBox,
-          document.answersGoInChat,
-          document.chatLook,
-        ]);
+  const flagsSignature = transcriptFlagsSignature(document);
   const flags = useMemo(() => transcriptFlags(document), [flagsSignature]); // eslint-disable-line react-hooks/exhaustive-deps
   const chatLook = flags.chatLook;
   // Only the forms read this, and it changes with every pick, so it rides apart from the flags.
   const formsSignature = JSON.stringify(document?.questionForms ?? null);
   const forms = useMemo(() => document?.questionForms ?? EMPTY_FORMS, [formsSignature]); // eslint-disable-line react-hooks/exhaustive-deps
+  const replyCardsSignature = replyWorkCardsSignature(document);
+  const replyCards = useMemo(() => replyWorkCards(document), [replyCardsSignature]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A running workflow's card changes every second, so it rides apart from the flags too.
+  const workflowsSignature = JSON.stringify(document?.workflowCards ?? null);
+  const workflows = useMemo(() => document?.workflowCards ?? EMPTY_WORKFLOWS, [workflowsSignature]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <TranscriptEnvProvider value={env}>
       <TranscriptFlagsProvider value={flags}>
@@ -251,7 +225,11 @@ export function TranscriptScope({ chat, main, children }: { chat: RustChat; main
           <RowDetailsProvider value={state?.rowDetails ?? EMPTY_DETAILS}>
             <ChatImagesProvider value={state?.images ?? EMPTY_IMAGES}>
               <QuestionFormsProvider value={forms}>
-                <ReplyFoldsProvider folds={main ? document?.replyFolds : undefined}>{children}</ReplyFoldsProvider>
+                <WorkflowCardsProvider value={workflows}>
+                  <WorkCardsProvider value={replyCards}>
+                    <ReplyFoldsProvider folds={main ? document?.replyFolds : undefined}>{children}</ReplyFoldsProvider>
+                  </WorkCardsProvider>
+                </WorkflowCardsProvider>
               </QuestionFormsProvider>
             </ChatImagesProvider>
           </RowDetailsProvider>
