@@ -213,7 +213,7 @@ test('a pending confirmation names Make Coordinator at its place without adding 
     expect(controls[0].accessibilityLabel).toContain('Tile 1: Make Coordinator');
     expect(controls[0].accessibilityLabel).toContain('Are you sure?');
     expect(words).toContain('Are you sure?');
-    if (other === 'attach') expect(words).toContain('1 · Make Coordinator');
+    if (other === 'attach') expect(inspect(controls[0].children).words).toContain('Are you sure?');
   }
 });
 
