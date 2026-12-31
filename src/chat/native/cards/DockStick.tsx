@@ -135,8 +135,12 @@ function HeaderArt({
 /** The Inbox's list, whose `DockStick` children are its sticky headers. It never ends with one half pushed out (`dockEnd.ts`). */
 export const StickyDockScroll = forwardRef<
   ScrollViewInstance,
-  ComponentProps<typeof ScrollView> & { place: DockArtPlace | null }
->(function StickyDockScroll({ children, place, onLayout, ...props }, ref) {
+  ComponentProps<typeof ScrollView> & {
+    place: DockArtPlace | null;
+    /** Told where the list is scrolled to. */
+    onScrolled?: (y: number) => void;
+  }
+>(function StickyDockScroll({ children, place, onLayout, onScrolled, ...props }, ref) {
   const [scrollY] = useState(() => new Animated.Value(0));
   const [tops, setTops] = useState<Readonly<Record<string, number>>>({});
   const [heights, setHeights] = useState<Readonly<Record<string, number>>>({});
@@ -148,16 +152,29 @@ export const StickyDockScroll = forwardRef<
   /** Where the list stands, and whether a finger holds it. */
   const offset = useRef(0);
   const held = useRef(false);
+  const tellScrolled = useRef(onScrolled);
+  tellScrolled.current = onScrolled;
   const onScroll = useMemo(
     () =>
-      Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+      Animated.event<{ contentOffset: { y: number } }>([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
         useNativeDriver: true,
-        listener: (event: { nativeEvent: { contentOffset: { y: number } } }) => {
-          offset.current = event.nativeEvent.contentOffset.y;
+        listener: ({ nativeEvent }) => {
+          offset.current = nativeEvent.contentOffset.y;
+          tellScrolled.current?.(offset.current);
         },
       }),
     [scrollY],
   );
+  // Rows that come in above move the titles and, where the list keeps its place, the scroll with them. React Native's
+  // sticky title then stood some 37 points too low until the next scroll (iPhone, 2 of 3 times). It follows a value of
+  // the scroll view's own, out of reach from here: its new sum is made, but on iOS it waits until any animated value is
+  // set. Setting `scrollY`, which only moves the titles' artwork, is that push: now, and after the title's own 64 ms.
+  useEffect(() => {
+    const tell = () => scrollY.setValue(offset.current);
+    tell();
+    const timer = setTimeout(tell, 150);
+    return () => clearTimeout(timer);
+  }, [scrollY, tops, heights]);
   const items = Children.toArray(children);
   const keyOf = (item: ReactNode): string | null =>
     isValidElement(item) && item.type === DockStick ? String(item.key) : null;

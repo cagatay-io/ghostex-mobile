@@ -58,7 +58,7 @@ import type { SessionLinksChatPill } from '../sessionLinks';
 import { Glyph as ComposerGlyph } from '../composer/icons';
 import { Glyph as TranscriptGlyph } from '../transcript/icons';
 import { AgentFleetMenu, AgentTasksMenu, CoordinatorThreadsMenu } from './AgentPanels';
-import { BLOCKED_PILL, CoordinatorBoardMenu, type BoardFocus } from './CoordinatorBoard';
+import { BLOCKED_PILL } from './CoordinatorBoard';
 import { CoordinatorIntroMenu, INTRO_PILL, coordinatorIntro } from './CoordinatorIntro';
 import { SideChatsMenu } from './SideChats';
 import { Glyph } from './icons';
@@ -822,7 +822,6 @@ export function PillMenuSheet({
   open,
   onClose,
   onHost,
-  boardFocus = null,
 }: {
   chat: RustChat;
   document: ChatDocument;
@@ -830,8 +829,6 @@ export function PillMenuSheet({
   onClose: () => void;
   /** Runs a host action of the chat screen (Autopilot's "Autopilot settings…" row asks for `autopilotSettings`). */
   onHost?: (action: string) => void;
-  /** The card a board pill in the chat asked to see, which the Board sheet scrolls to. */
-  boardFocus?: BoardFocus | null;
 }) {
   const styles = useStyles();
   const questions = open === 'resources' && (document.openQuestions?.total ?? 0) > 0;
@@ -846,7 +843,7 @@ export function PillMenuSheet({
     : (document.chatPills ?? []).find((pill) => pill.id === open);
   // A panel that went away (the subagents finished) takes its sheet with it.
   useEffect(() => {
-    if (open !== null && open !== 'board' && shown === undefined) onClose();
+    if (open !== null && shown === undefined) onClose();
   }, [open, shown, onClose]);
   const close = () => {
     // The Threads list goes back to its first step, as folding the panel did (desktop `pill_menu_closed`).
@@ -906,9 +903,7 @@ export function PillMenuSheet({
   const background = obj(document.backgroundTasksPanel);
   return (
     <Sheet
-      // The Work panel also opens from the dock's status line, which stands in for its pill
-      // (`WorkCards.tsx` `WorkDock`).
-      visible={shown !== undefined || open === 'board'}
+      visible={shown !== undefined}
       onClose={close}
       onDismissed={onDismissed}
       title={
@@ -918,11 +913,7 @@ export function PillMenuSheet({
             ? 'Autopilot'
             : open === QUALITY_PILL
               ? 'Coordinator quality'
-              : open === 'board'
-                ? // The panel's own name: the line under it carries the counts (the Work pill's
-                  // label repeats them, "Work · 9 pings · 1 in progress").
-                  boardTitle(document)
-                : (shown?.label ?? '')
+              : (shown?.label ?? '')
       }
       subtitle={
         open === 'approvals' && shown !== undefined
@@ -948,14 +939,6 @@ export function PillMenuSheet({
     >
       {open === 'threads' ? (
         <CoordinatorThreadsMenu chat={chat} document={document} onDone={close} />
-      ) : open === 'board' ? (
-        <CoordinatorBoardMenu
-          chat={chat}
-          document={document}
-          onDone={close}
-          afterSheet={replyAfterSheet}
-          focus={boardFocus}
-        />
       ) : open === INTRO_PILL ? (
         <CoordinatorIntroMenu
           chat={chat}
@@ -1256,9 +1239,3 @@ const useStyles = themedStyles((P) => ({
   filterCount: { marginLeft: 'auto', color: P.cardMuted, fontSize: 13, fontVariant: ['tabular-nums'] },
   questionsMeta: { flexShrink: 0, maxWidth: 110, color: P.muted, fontSize: 13, fontVariant: ['tabular-nums'] },
 }));
-
-/** The Work sheet's title: "Work", or "Board" from an older gxserver (gx-chat-core `coordinator_board`). */
-function boardTitle(document: ChatDocument): string {
-  const title = obj(document.coordinatorBoard)?.title;
-  return typeof title === 'string' && title.length > 0 ? title : 'Work';
-}
