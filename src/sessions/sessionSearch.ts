@@ -903,28 +903,26 @@ export function searchSessions(
       ? []
       : closedPool.filter((closed) => closed.chatMatch !== null && !titleSet.has(closed));
     const matches = [...titleMatched, ...chatMatched];
-    if (parts.some(sessionIdWord)) {
-      const seen = new Set(matches.map((item) => item.sessionId));
-      for (const sessionId of new Set(parts.map(sessionIdWord))) {
-        if (!sessionId) continue;
-        const named = source.byId?.(projectId, sessionId);
-        if (!named || named.projectId !== projectId || named.sessionId !== sessionId || named.agentIcon === 'browser')
-          continue;
-        const closed = closedPool.find((row) => row.sessionId === sessionId) ?? named;
-        const rest = parts.filter((word) => sessionIdWord(word) !== sessionId);
-        if (source.active?.some((session) => session.projectId === projectId && session.sessionId === sessionId))
-          continue;
-        const text = searchText(closedFields(closed), catalog);
-        if (
-          !normalizeSessionSearchValue(rest.join(' '))
-            .split(/\s+/)
-            .every((word) => matchesToken(text, word))
-        )
-          continue;
-        exactIds.add(`closed:${source.machineId}:${projectId}:${sessionId}`);
-        if (!seen.has(sessionId)) matches.push(closed);
-        seen.add(sessionId);
-      }
+    const seen = new Set(matches.map((item) => item.sessionId));
+    for (const sessionId of new Set(parts.map(sessionIdWord))) {
+      if (!sessionId) continue;
+      const named = source.byId?.(projectId, sessionId);
+      if (!named || named.projectId !== projectId || named.sessionId !== sessionId || named.agentIcon === 'browser')
+        continue;
+      const closed = closedPool.find((row) => row.sessionId === sessionId) ?? named;
+      const rest = parts.filter((word) => sessionIdWord(word) !== sessionId);
+      if (source.active?.some((session) => session.projectId === projectId && session.sessionId === sessionId))
+        continue;
+      const text = searchText(closedFields(closed), catalog);
+      if (
+        !normalizeSessionSearchValue(rest.join(' '))
+          .split(/\s+/)
+          .every((word) => matchesToken(text, word))
+      )
+        continue;
+      exactIds.add(`closed:${source.machineId}:${projectId}:${sessionId}`);
+      if (!seen.has(sessionId)) matches.push(closed);
+      seen.add(sessionId);
     }
     for (const closed of matches) {
       const timestamp = closedTimestamp(closed);
