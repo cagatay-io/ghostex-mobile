@@ -14,6 +14,7 @@ import { create } from 'zustand';
 import { sessionChatRpc } from '../chat/rust/transport';
 import type { GhostexMobileSummary, GhostexSession } from '../contract/mobileSummary';
 import { isLeftOutOfSearch, visibleSessions } from '../contract/mobileSummary';
+import { isRecord } from '../docs/entries';
 import type { MachineRecord } from '../machines/store';
 import { isDefaultSessionSearchTitle, sessionSearchTitle, type ClosedSession } from '../sessions/sessionSearch';
 import { nameOf, type Name } from './match';
@@ -204,8 +205,8 @@ function requestNames(machine: MachineRecord, held: ComputerNames) {
 
 export async function historyNames(machine: MachineRecord, held = NO_NAMES) {
   const answer = await requestNames(machine, held);
-  if (answer.error !== null || typeof answer.result !== 'object' || answer.result === null) return;
-  return received(held, answer.result as Record<string, unknown>);
+  if (answer.error !== null || !isRecord(answer.result)) return;
+  return received(held, answer.result);
 }
 
 async function read(machine: MachineRecord): Promise<void> {
