@@ -1,6 +1,8 @@
 import { mergeComputers } from '../contract/mergedComputers';
 import { buildDrawerItems } from '../contract/grouping';
 import { normalizeMobileSummary } from '../contract/mobileSummary/parseSummary';
+import { ACTIVE_PROJECTS_FILTER_KEY, EMPTY_UNIFIED_FILTER } from '../contract/unified/build';
+import { unifiedListOf } from '../contract/unified/fromSummary';
 import { activeProjectIds, filterSummaryForActiveProjects } from './activeProjects';
 import { HOME_SPACE_ID, rowSpaces } from './homeSpace';
 import { OTHER_SIDEBAR_SPACE_ID } from './otherSpace';
@@ -141,6 +143,71 @@ test('The star lists a bot the user wrote to and a pinned one, never one that on
   // Each Space's in its own order, then those at Home.
   const star = filterSummaryForActiveProjects(summary, context, () => undefined);
   expect(listed(star)).toEqual(['shop', 'ada', 'pin', 'back']);
+});
+
+test('The star has Ghostex AI, the chats without a project and a bot while each is recent, first what leads Home', () => {
+  const places = { ...spacesOf(space('work', ['shop'])), ...ordered('shop', 'gbot:ada', 'chats') };
+  const all = [home, chats, project('shop'), bot('ada', 9), bot('bo', 9)];
+  const ai = (hours: number, extra: Row = {}): Row => ({ projectId: 'ai', sessionId: 'ai', isChief: true, lastInteractionAt: ago(hours), ...extra });
+  const chat = (projectId: string, hours: number, extra: Row = {}): Row => ({
+    projectId,
+    sessionId: `${projectId}-1`,
+    lastInteractionAt: ago(hours),
+    ...extra,
+  });
+  const ofBot = (id: string, hours: number, extra: Row = {}): Row =>
+    chat(id, hours, { gbotsChat: { botId: `b_${id}`, openedBy: 'user', main: true }, lastUserMessageAt: ago(hours), ...extra });
+  const star = (...sessions: Row[]) => {
+    const summary = computer(all, places, sessions);
+    const list = filterSummaryForActiveProjects(summary, { nowMs: NOW, focusedSessionId: null }, () => undefined);
+    // The Unified list's star goes by the same rule.
+    const unified = unifiedListOf(
+      [{ machineId: 'm', summary, label: 'm', workspaceId: null }],
+      { workingSection: false, parking: false },
+      { ...EMPTY_UNIFIED_FILTER, spaces: [ACTIVE_PROJECTS_FILTER_KEY] },
+      NOW,
+    );
+    const cards = [...unified.drafts, ...unified.pinned, ...unified.active].map((row) => row.session.projectId);
+    expect([...new Set(cards)].sort()).toEqual(list.projects.map((entry) => entry.projectId).sort());
+    return listed(list);
+  };
+  expect(star(ai(1), chat('chats', 2), chat('shop', 3), ofBot('ada', 4), ofBot('bo', 5))).toEqual(['ai', 'chats', 'shop', 'bo', 'ada']);
+  expect(star(ai(9), chat('chats', 9), chat('shop', 9), ofBot('ada', 9), ofBot('bo', 9))).toEqual([]);
+  expect(star(ai(9), chat('chats', 1))).toEqual(['chats']);
+  expect(star(ai(1), chat('chats', 9))).toEqual(['ai']);
+  expect(star(ai(9), chat('chats', 9), ofBot('ada', 1), ofBot('bo', 9))).toEqual(['ada']);
+  // One that waits on the user stays for a day, and what a bot does by itself never brings it here.
+  const asks = { activity: 'attention', attentionEnteredAt: ago(20) };
+  expect(star(ai(20, asks), chat('chats', 20, asks), ofBot('ada', 20, asks), ofBot('bo', 1, { lastUserMessageAt: undefined }))).toEqual(['ai', 'chats', 'ada']);
+  expect(star(ai(30, { ...asks, attentionEnteredAt: ago(30) }), chat('chats', 9))).toEqual([]);
+  expect(star()).toEqual([]);
+});
+
+test('Ghostex AI is in the star while a chat with any computer’s is recent, the one before New Chat too', () => {
+  const talked = (sessionId: string, hours: number, extra: Row = { isChief: true }): Row => ({
+    projectId: 'ai',
+    sessionId,
+    lastInteractionAt: ago(hours),
+    ...extra,
+  });
+  const star = (here: Row[], there: Row[]) => {
+    const { summary } = mergeComputers([
+      { machineId: 'm1', summary: computer([home, chats], {}, here) },
+      { machineId: 'm2', summary: computer([home], {}, there) },
+    ]);
+    return listed(filterSummaryForActiveProjects(summary, { nowMs: NOW, focusedSessionId: null }, () => undefined));
+  };
+  const before = { chiefEarlier: true, isSleeping: true };
+  expect(star([talked('now', 90)], [talked('now', 90)])).toEqual([]);
+  expect(star([talked('now', 1)], [talked('now', 90)])).toEqual(['ai']);
+  expect(star([talked('now', 90)], [talked('now', 1)])).toEqual(['ai']);
+  expect(star([talked('now', 90), talked('before', 1, before)], [])).toEqual(['ai']);
+  expect(star([talked('now', 90), talked('before', 90, before)], [])).toEqual([]);
+});
+
+test('Chats stand under Ghostex AI in every list, whatever place an old order gave them', () => {
+  const summary = computer([home, chats, project('shop'), bot('ada', 2)], ordered('shop', 'chats'));
+  expect(listed(summary)).toEqual(['ai', 'chats', 'ada', 'shop']);
 });
 
 test('A Space with nothing but what Home has leaves the row, and one with a bot stays', () => {

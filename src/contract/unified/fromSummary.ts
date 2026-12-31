@@ -214,7 +214,7 @@ function readMachine(computer: UnifiedComputer, alone: boolean): UnifiedMachineI
         projectId: project.projectId,
         title: project.name ?? '',
         ...(project.isNoProject === true ? { listLabel: CHATS_LABEL } : {}),
-        ...(project.gbotsBot === undefined ? {} : { listLabel: project.gbotsBot.name, isGbot: true }),
+        ...(project.gbotsBot === undefined ? {} : { listLabel: project.gbotsBot.name, isGbot: true, gbot: project.gbotsBot }),
         path: project.path ?? '',
         gitRemoteOriginUrl: project.gitRemoteOriginUrl ?? null,
         gitWorkTree: project.gitWorkTree,

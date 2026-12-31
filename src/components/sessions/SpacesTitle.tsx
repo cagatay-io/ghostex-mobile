@@ -37,7 +37,7 @@ import { dropPosition, foundSpaces, MANY_SPACES, movedTo } from '../../spaces/sp
 import { GhostexRadii } from '../../theme/palette';
 import { useAppearance } from '../../theme/useAppearance';
 import BottomSheet from '../common/BottomSheet';
-import { ReorderHandle } from '../common/ReorderHandle';
+import { FixedHandle, ReorderHandle } from '../common/ReorderHandle';
 import { ChevronDownGlyph } from './icons';
 import { useSidebarInk } from './rows';
 import { AutopilotGlyph, SpaceIcon } from './SpaceTabs';
@@ -178,6 +178,21 @@ export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
       </Pressable>
     );
   };
+  /**
+   * A row that keeps its place, beside rows with a handle.
+   *
+   * CDXC:Spaces 2026-12-31 DECISION:
+   * User, of the Spaces sheet: "here, please add the handle for active projects, but make it a little bit dimmed so all of them align their dots." So every row that can't be moved has the handle too, dimmed and without a function.
+   */
+  const fixedRow = (key: string, shown: boolean, line: ReactElement): ReactElement =>
+    movable.length === 0 ? (
+      line
+    ) : (
+      <View key={key} style={[styles.movable, shown ? { backgroundColor: appearance.cardActive } : null]}>
+        <View style={styles.words}>{line}</View>
+        <FixedHandle color={ink.muted} />
+      </View>
+    );
   const scale = titleScale(title, titleRoom);
   return (
     <>
@@ -267,15 +282,20 @@ export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
           ) : null}
           {autopilot === undefined || typed.trim().length > 0
             ? null
-            : row(
+            : fixedRow(
                 'autopilot',
                 autopilot.shown,
-                <AutopilotGlyph size={LEAD} color={ink.muted} />,
-                SessionCopy.autopilotKindLabel,
-                '',
-                autopilot.counts,
-                autopilot.onPress,
-                undefined,
+                row(
+                  'autopilot',
+                  autopilot.shown,
+                  <AutopilotGlyph size={LEAD} color={ink.muted} />,
+                  SessionCopy.autopilotKindLabel,
+                  '',
+                  autopilot.counts,
+                  autopilot.onPress,
+                  undefined,
+                  movable.length > 0,
+                ),
               )}
           {found.map((space) => {
             const shown = space.spaceId === selectedSpaceId && autopilot?.shown !== true;
@@ -295,9 +315,9 @@ export default function SpacesTitle(props: SpacesTitleProps): ReactElement {
               countsBySpaceId[space.spaceId],
               () => onSelect(space.spaceId),
               () => props.onSpaceMenu(space),
-              at >= 0,
+              movable.length > 0,
             );
-            if (at < 0) return line;
+            if (at < 0) return fixedRow(space.spaceId, shown, line);
             const dy = drag !== null && drag.id === space.spaceId ? drag.dy : null;
             return (
               // A view of its own from the start: one Android only makes once the row lifts takes the touch away.

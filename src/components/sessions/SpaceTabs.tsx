@@ -67,7 +67,7 @@ import { BellOffGlyph } from '../../notifications/icons';
 import { StarGlyph } from './icons';
 import { TileCornerDot, tileStatusColor } from './StatusDotStack';
 
-/** The Active projects star, first in the row (src/spaces/activeProjects.ts), in the desktop star's yellow. */
+/** The Active projects star, after Home (src/spaces/activeProjects.ts), in the desktop star's yellow. */
 export const ACTIVE_ROW_ITEM: SpaceRowItem = {
   spaceId: ACTIVE_SPACE_ID,
   name: 'Active projects',
@@ -126,13 +126,16 @@ function SpaceColorTile({ size, color }: { size: number; color: string }): React
 }
 
 /**
- * The row's tiles in order: the star (while on), Home, the workspace's own Spaces, Other, then the Spaces
- * of the other workspaces it shows. A swipe on the list steps through it (SpaceSwipe.tsx).
+ * The row's tiles in order: Home, the star (while on), the workspace's own Spaces, the Spaces of the other workspaces it
+ * shows, then Other. A swipe on the list steps through it (SpaceSwipe.tsx).
+ *
+ * CDXC:Spaces 2026-12-31 DECISION:
+ * User, of the phone's Spaces beside the computer's: "This doesn't match my PC's one." So the phone has the computer's order (packages/gx-core/src/sidebar_view/assemble.rs), where it had the star before Home and Other before the other workspaces' Spaces.
  */
 export function spaceRowOrder(spaces: readonly SpaceRowItem[], activeProjects: boolean): SpaceRowItem[] {
   const own = spaces.filter((space) => space.joinedWorkspaceName === undefined);
   const joined = spaces.filter((space) => space.joinedWorkspaceName !== undefined);
-  return [...(activeProjects ? [ACTIVE_ROW_ITEM] : []), HOME_ROW_ITEM, ...own, OTHER_ROW_ITEM, ...joined];
+  return [HOME_ROW_ITEM, ...(activeProjects ? [ACTIVE_ROW_ITEM] : []), ...own, ...joined, OTHER_ROW_ITEM];
 }
 
 export default function SpaceTabs({
@@ -147,13 +150,13 @@ export default function SpaceTabs({
   autopilot,
   style,
 }: {
-  /** The machine's own Spaces, in order; the star leads them and Other is appended here. */
+  /** The machine's own Spaces, in order; Home, the star and Other are added here. */
   spaces: readonly SpaceRowItem[];
   selectedSpaceId: string;
   /** spaceSessionCounts: what each tile's status dot draws. */
   countsBySpaceId: Readonly<Record<string, TileStatusCounts>>;
   onSelect: (spaceId: string) => void;
-  /** The computer shows the Active projects star (its `sidebarActiveProjects`); it leads the row. */
+  /** The computer shows the Active projects star (its `sidebarActiveProjects`), after Home. */
   activeProjects?: boolean;
   /** A long press on a tile: that Space's menu (the star's has Remove Active projects), as the desktop's right click. */
   onSpaceMenu?: (item: SpaceRowItem) => void;

@@ -838,6 +838,11 @@ export default function SessionsScreen({ navigation }: Props) {
     [machine, machines, inventoriesByMachineId],
   );
   const autopilotOn = autopilotShown && autopilotStatus !== null;
+  /*
+   * CDXC:Autopilot 2026-12-31 DECISION:
+   * User, of Autopilot leading the phone's Spaces: "Autopilot is hidden on my PC, so I need to hide it." So the Spaces have it only while the computer's rail keeps its icon in view (not off, not only in ⋯, not behind the arrow), and as there while its list is on screen. The top menu opens it otherwise.
+   */
+  const autopilotHidden = selectedSummary?.sidebarAutopilotInView !== true;
   /** Each computer's picked short name, which its Autopilot row reads (machines/computerShortNames.ts). */
   const pickedShortNames = useMemo(
     () => Object.fromEntries(Object.entries(computerIconFacts).map(([id, facts]) => [id, facts.shortName ?? null])),
@@ -1256,6 +1261,10 @@ export default function SessionsScreen({ navigation }: Props) {
       show: setGbotsView,
       add: (machineId) => gbots.newGbot(machineId),
     },
+    openAutopilot:
+      autopilotHidden && autopilotStatus !== null && !autopilotOn && !unifiedShown && !gxAir
+        ? () => showAutopilot(true)
+        : null,
     airGroupKeys,
   });
   const { resolvePrimaryAgent, launchAgent, createProjectTerminal, openNewSessionMenu, forgetAgentMenuWork } = menus;
@@ -2294,7 +2303,7 @@ export default function SessionsScreen({ navigation }: Props) {
       />
     ) : undefined;
   const autopilotTile =
-    autopilotStatus === null
+    autopilotStatus === null || (autopilotHidden && !autopilotOn)
       ? undefined
       : { shown: autopilotOn, counts: autopilotStatus, onPress: () => showAutopilot(!autopilotOn) };
   const projectsInSpace = (spaceId: string): string => {
@@ -2463,7 +2472,7 @@ export default function SessionsScreen({ navigation }: Props) {
       {extensionPanels.active || gbotsShown || gxAir || oneTitle ? null : unified.on ? (
         // The Unified list's header stands where the Workspace and Space tiles stand: its filter narrows by them.
         unified.header
-      ) : machine !== null && (spacesOn || showWorkspaceTile || autopilotStatus !== null) ? (
+      ) : machine !== null && (spacesOn || showWorkspaceTile || autopilotTile !== undefined) ? (
         <SpaceTabs
           spaces={spaceItems}
           // While the Autopilot list shows, no Space is the one shown.
