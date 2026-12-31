@@ -5,7 +5,7 @@
 
 import Svg, { Path } from 'react-native-svg';
 
-import { COORDINATOR_CROWN_PATHS } from '../../components/sessions/icons';
+import { COLLAB_ICON_PATHS, COORDINATOR_CROWN_PATHS } from '../../components/sessions/icons';
 
 const ICONS = {
   'adjustments-horizontal': [
@@ -36,6 +36,7 @@ const ICONS = {
     'M9 17v1a3 3 0 0 0 6 0v-1',
   ],
   bolt: ['M13 3l0 7l6 0l-8 11l0 -7l-6 0l8 -11'],
+  collab: COLLAB_ICON_PATHS,
   book: [
     'M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0',
     'M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0',
@@ -172,14 +173,6 @@ const ICONS = {
     'M7 13h8',
     'M19 15l1.5 1.6a2 2 0 1 1 -3 0l1.5 -1.6',
     'M15 3l6 6',
-  ],
-  'users-group': [
-    'M10 13a2 2 0 1 0 4 0a2 2 0 0 0 -4 0',
-    'M8 21v-1a2 2 0 0 1 2 -2h4a2 2 0 0 1 2 2v1',
-    'M15 5a2 2 0 1 0 4 0a2 2 0 0 0 -4 0',
-    'M17 10h2a2 2 0 0 1 2 2v1',
-    'M5 5a2 2 0 1 0 4 0a2 2 0 0 0 -4 0',
-    'M3 13v-1a2 2 0 0 1 2 -2h2',
   ],
 } satisfies Record<string, readonly string[]>;
 

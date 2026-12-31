@@ -260,6 +260,6 @@ export const SETTINGS_PAGE_ICONS: Readonly<Partial<Record<SettingsPageId, Settin
   autopilot: 'plane',
   dictation: 'microphone',
   voiceAgent: 'headset',
-  collab: 'users-group',
+  collab: 'collab',
   sync: 'refresh',
 };
