@@ -1595,9 +1595,9 @@ export function NativeComposer({
                             label={expanded === true ? 'Collapse' : 'Expand'}
                             onPress={() => onExpandedChange?.(expanded !== true)}
                           />
-                        ) : canExpand && toolbarPanel !== null ? (
-                          // The one thing left of the button's place, which it would push away.
-                          <View style={styles.expandPlace} />
+                        ) : canExpand && !oneRow ? (
+                          // Its place stays empty while it is away, so the model's name keeps its width.
+                          <View pointerEvents="none" style={styles.expandPlace} />
                         ) : null}
                         {calm ? null : pageBox ? (
                           <ToolbarButton
