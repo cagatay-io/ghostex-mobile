@@ -1657,6 +1657,43 @@ export const FeedbackCopy = localized({
   send: 'Send',
   sentTitle: 'Thanks for the feedback',
   sentBody: (number: number) => `Issue #${number} is on GitHub now. You can follow it there.`,
+  /** A report that can't go out now (src/feedback/feedbackOutbox.ts). */
+  savedTitle: 'Your feedback is saved',
+  waitsForDay: (when: string) =>
+    fill(
+      'Ghostex has all the feedback it takes today, so this report waits on this phone and goes out by itself when Ghostex is open after {when}.',
+      { when },
+    ),
+  waitsForOwnDay: (when: string) =>
+    fill(
+      'Your network has sent its most for today, so this report waits on this phone and goes out by itself when Ghostex is open after {when}.',
+      { when },
+    ),
+  waitsForMinute: (when: string) =>
+    fill(
+      'Your last report only just went out, so this one waits on this phone and goes out by itself at {when}.',
+      { when },
+    ),
+  waitsForService:
+    "The feedback service can't be reached right now, so this report waits on this phone and goes out by itself as soon as it can while Ghostex is open.",
+  waitsUnsure:
+    "The answer got lost, so this report may be on GitHub already. Ghostex looks by itself while it is open, and posts it only if it isn't there.",
+  mayBePosted: 'It may be on GitHub already, so please look there before you send it again.',
+  notSentAnyMore: 'Ghostex got no clear answer and stopped trying.',
+  unreadable: "Its text can't be read on this phone any more, so it was not sent.",
+  notKept: "Ghostex couldn't save it on this phone, so it does not wait. Please send it again.",
+  cancelFailed: "That didn't work, so the report still waits. Please try again.",
+  tomorrowAt: (clock: string) => fill('{time} tomorrow', { time: clock }),
+  waitedAndSent: (number: number) => fill('Your feedback is on GitHub as issue #{number}.', { number }),
+  waitedAndRefused: 'Your feedback could not be sent. Open the feedback page to get its text back.',
+  earlierTitle: 'Reports you sent earlier',
+  beingSent: 'Being sent right now.',
+  cancelSending: 'Cancel Sending',
+  copyText: 'Copy Text',
+  textCopied: "It won't be sent. Its text is on your clipboard.",
+  stopped: "It won't be sent any more.",
+  copied: 'Its text is on your clipboard.',
+  remove: 'Remove',
   openIssue: 'Open Issue',
   done: 'Done',
   added: (screenshots: number, footer: string) =>
