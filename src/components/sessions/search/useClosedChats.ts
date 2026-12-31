@@ -102,7 +102,7 @@ export function useClosedChats({
       generation.current += 1;
       clearTimeout(timer);
     };
-    // `machines` changes on every inventory poll; refetch only when the computers, scope or query change.
+    // `machines` changes on every poll, `idChats` on every answer; refetch only when computers, scope or query change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, ids, projectId, attempt, lookup]);
 
