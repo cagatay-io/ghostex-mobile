@@ -138,9 +138,9 @@ test('The star lists a bot the user wrote to and a pinned one, never one that on
   );
   const context = { nowMs: NOW, focusedSessionId: null };
   expect([...activeProjectIds(summary, context)].sort()).toEqual(['ada', 'back', 'pin', 'shop']);
-  // Home's first, then each Space's in its own order.
+  // Each Space's in its own order, then those at Home.
   const star = filterSummaryForActiveProjects(summary, context, () => undefined);
-  expect(listed(star)).toEqual(['pin', 'back', 'shop', 'ada']);
+  expect(listed(star)).toEqual(['shop', 'ada', 'pin', 'back']);
 });
 
 test('A Space with nothing but what Home has leaves the row, and one with a bot stays', () => {

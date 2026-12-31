@@ -44,12 +44,13 @@ import {
 } from 'react-native';
 
 import { useWasmMaskedTexts } from '../../broadcast/wasmMask';
-import { COMMAND_ICONS } from '../../assets/tablerIcons.generated';
+import { COMMAND_ICONS, WORKSPACE_ICONS, type TablerIconComponent } from '../../assets/tablerIcons.generated';
 import { useDiscoveredIconUri } from '../../inventory/projectIcons';
 import { ACTIVE_SPACE_COLOR, ACTIVE_SPACE_ICON, ACTIVE_SPACE_ID } from '../../spaces/activeProjects';
 import { OTHER_SIDEBAR_SPACE_ICON, OTHER_SIDEBAR_SPACE_ID, OTHER_SIDEBAR_SPACE_LABEL } from '../../spaces/otherSpace';
 import { tileStatusLines, type TileStatusCounts } from '../../contract/grouping';
 import { SessionCopy } from '../../copy';
+import { HOME_SPACE_ID } from '../../spaces/homeSpace';
 import { HOME_ROW_ITEM, type SpaceRowItem } from '../../spaces/spaceFilter';
 import { GhostexStrokeWidth } from '../../theme/palette';
 import {
@@ -98,11 +99,17 @@ function spaceLineColor(item: SpaceRowItem, ink: SidebarInk): string {
   return isSpaceGray(item.color) ? ink.selectedText : item.color;
 }
 
+/** Home's house is a workspace icon, which no Space of the user's can have; the others are the icons they pick from. */
+function spaceGlyph(item: SpaceRowItem): TablerIconComponent {
+  if (item.spaceId === HOME_SPACE_ID) return WORKSPACE_ICONS.home;
+  return COMMAND_ICONS[item.icon] ?? COMMAND_ICONS.stack;
+}
+
 /** A Space's icon at a menu row's 14 (the Space menu's Show Space row). */
 export function spaceMenuIcon(item: SpaceRowItem, ink: Pick<SidebarInk, 'muted'>): ReactElement {
   if (item.spaceId === ACTIVE_SPACE_ID) return <StarGlyph size={14} color={ACTIVE_SPACE_COLOR} filled />;
   if (item.icon === SPACE_COLOR_TILE_ICON) return <SpaceColorTile size={14} color={spaceIconColor(item.color, ink)} />;
-  const Icon = COMMAND_ICONS[item.icon] ?? COMMAND_ICONS.stack;
+  const Icon = spaceGlyph(item);
   return <Icon size={14} color={spaceIconColor(item.color, ink)} />;
 }
 
@@ -288,7 +295,7 @@ export function SpaceIcon({
 }): ReactElement {
   const ink = useSidebarInk();
   if (item.spaceId === ACTIVE_SPACE_ID) return <StarGlyph size={size} color={ACTIVE_SPACE_COLOR} filled />;
-  const Icon = COMMAND_ICONS[item.icon] ?? COMMAND_ICONS.stack;
+  const Icon = spaceGlyph(item);
   const color = grey !== undefined && isSpaceGray(item.color) ? grey : spaceIconColor(item.color, ink);
   return (
     <SpaceGlyph

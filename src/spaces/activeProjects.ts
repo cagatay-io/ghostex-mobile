@@ -28,7 +28,7 @@ import {
   type GhostexProject,
   type GhostexSession,
 } from '../contract/mobileSummary';
-import { amongProjects, botStandsAtHome, placeName, placesOf } from './homeSpace';
+import { amongProjects, placeName, placesOf } from './homeSpace';
 import { isSidebarSpaceProject } from './otherSpace';
 import { orderedSpaces } from './spaceFilter';
 
@@ -328,8 +328,8 @@ export function activeProjectIds(summary: GhostexMobileSummary, context: ActiveP
 }
 
 /**
- * Where a project sorts in Space order (gx-core `space_rank_of_project`): its Space's place in the row, Other after
- * every Space, and a GBot at Home before them all. `spaceNames` ranks by name instead, so another computer's copy of a synced Space sorts with this one's.
+ * Where a project sorts in Space order (gx-core `space_rank_of_project`): its Space's place in the row, and after every
+ * Space what is in none of them, a GBot at Home among it. `spaceNames` ranks by name instead, so another computer's copy of a synced Space sorts with this one's.
  */
 export function spaceRankOfProject(
   summary: GhostexMobileSummary,
@@ -341,8 +341,6 @@ export function spaceRankOfProject(
   const spaces = orderedSpaces(summary.sidebarSpaces);
   const own = spaces.findIndex((space) => isSidebarSpaceProject({ collectionId, parentProjectId, projectId, space }));
   const order = spaceNames ?? spaces.map((space) => space.name);
-  const isBot = summary.projects.some((project) => project.projectId === projectId && project.gbotsBot !== undefined);
-  if (isBot && botStandsAtHome(spaces, projectId, collectionId)) return -1;
   if (own < 0) return order.length;
   const named = order.findIndex((name) => name.trim().toLowerCase() === spaces[own]!.name.trim().toLowerCase());
   return named < 0 ? order.length : named;
