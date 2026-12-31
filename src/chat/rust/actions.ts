@@ -287,6 +287,7 @@ export type ActionFields = {
   unsend: { messageId?: string };
   /** End a waiting message's countdown and send it now, all of them without `messageId`; `appLeft` sends those the computer keeps no copy of. */
   sendWaitingNow: { messageId?: string; appLeft?: boolean };
+  queueWaiting: { messageId?: string };
 
   // ---- a new coordinator's first message (core `composer/first_message.rs`) ----------------
   /** Start on the card: hand the waiting first message to the agent. */
