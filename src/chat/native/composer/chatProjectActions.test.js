@@ -176,7 +176,7 @@ test('a project action which loses its target in the channel queue is not sent',
     const held = withCommandChannel('m', 5000, () => wait.promise);
     const attempt = run(commands[0]);
     try {
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => setTimeout(resolve, 0)); // Lets the action reach the channel queue.
       expect(commandsWaiting('m')).toBeGreaterThan(0);
       useInventoryStore.setState({ inventoriesByMachineId: { m: { summary: summary({ sessions: [] }) } } });
     } finally {

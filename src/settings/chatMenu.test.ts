@@ -91,7 +91,7 @@ test('a later pad edit keeps the menu, and a reset cannot be undone by a slower 
     setSetting('commandPadKeys', pad);
     await Promise.resolve();
     release();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0)); // Lets the held save and the next one finish.
     await load(stored);
     expect(useSettingsStore.getState().settings.commandPadKeys).toEqual(pad);
     expect(useSettingsStore.getState().settings.chatMenuTiles).toEqual(slots);
@@ -103,7 +103,7 @@ test('a later pad edit keeps the menu, and a reset cannot be undone by a slower 
     setSetting('chatMenuTiles', undefined);
     await Promise.resolve();
     release();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0)); // Lets the held save and the next one finish.
     await load(stored);
     expect(useSettingsStore.getState().settings.chatMenuTiles).toEqual(undefined);
     expect(useSettingsStore.getState().settings.commandPadKeys).toEqual(pad);
@@ -118,7 +118,7 @@ test('failed assignment and reset each warn immediately without rolling back the
     for (const choice of [slots, undefined]) {
       useSettingsStore.getState().setSetting('chatMenuTiles', choice);
       expect(useSettingsStore.getState().settings.chatMenuTiles).toEqual(choice);
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => setTimeout(resolve, 0)); // Lets the failed save show its warning.
       const warning = toastStack().at(-1)?.notice;
       expect(warning?.error).toEqual(true);
       expect(warning?.announce).toEqual(true);
