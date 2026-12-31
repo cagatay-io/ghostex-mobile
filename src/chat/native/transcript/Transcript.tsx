@@ -14,7 +14,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type ReactNode,
   type RefObject,
 } from 'react';
@@ -37,7 +36,6 @@ import { NestedVerticalScroll, useHorizontalSwipeGesture } from '../../../compon
 
 import { NO_BAR_INSETS } from '../../../components/common/verticalBar/layout';
 import { useScrollToBarEdges } from '../../../components/common/verticalBar/VerticalBarArea';
-import { subscribeToasts, toastCovers } from '../../../components/common/toastStore';
 import { useSettingsStore } from '../../../settings/store';
 import { useToolCallLinesOn } from '../../toolLinesSwitch';
 import { useHasScreenArtBackdrop } from '../../../theme/ScreenArtBackdrop';
@@ -99,8 +97,6 @@ import {
   type PendingRestoreScroll,
 } from '../../../updates/reloadRestore';
 
-/** Between the last message and a notice over the chat box, with the gap under the notice. */
-const NOTICE_GAP = 12;
 
 /**
  * `scroll-bottom.json`: the pill's look and how far from the bottom it appears.
@@ -597,12 +593,6 @@ export function NativeTranscript({ chat, items, main = true, active = true, sess
     },
     [active, main, place, sessionKey],
   );
-  // A notice with a button (the Inbox's Undo) stands over the end of the messages (`ChatToast.tsx`): the last one ends
-  // above it for a reader who is there. One who scrolled up keeps their place.
-  const covers = useSyncExternalStore(subscribeToasts, toastCovers);
-  const makesRoom = useRef(false);
-  if (covers === 0) makesRoom.current = !awayFromBottom;
-  const noticeRoom = main && active && covers > 0 && makesRoom.current ? covers + NOTICE_GAP : 0;
   const releaseHolds = useCallback(() => {
     releaseAnswerHold();
     releaseReplyHold();
@@ -814,7 +804,7 @@ export function NativeTranscript({ chat, items, main = true, active = true, sess
             </View>
           ) : undefined
         }
-        style={[styles.list, listEdges.scroll, noticeRoom === 0 ? null : { marginBottom: noticeRoom }]}
+        style={[styles.list, listEdges.scroll]}
         contentContainerStyle={listEdges.content}
       />
     );
