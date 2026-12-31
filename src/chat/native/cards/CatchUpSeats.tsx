@@ -50,6 +50,8 @@ const LABEL_SIZE = 14;
 const BAR = 3;
 const SIDE = 12;
 const SEAT_SIDE = 3;
+/** No seat is narrower than a thumb needs, the arrow's too. */
+const SEAT_LEAST = 44;
 /** Between the third seat's words and the last seat's fill. */
 const LAST_GAP = 5;
 
@@ -71,7 +73,9 @@ export function CatchUpSeats({
     if (seat !== null && seat.arrow !== true && widestWord([seat.label], 1, 1) > widestWord([widestAt[place] ?? ''], 1, 1))
       widestAt[place] = seat.label;
   });
-  const needs = seats.map((_, place) => widestWord([widestAt[place] ?? ''], LABEL_SIZE, fontScale) + 2 * SEAT_SIDE);
+  const needs = seats.map((_, place) =>
+    Math.max(SEAT_LEAST, widestWord([widestAt[place] ?? ''], LABEL_SIZE, fontScale) + 2 * SEAT_SIDE),
+  );
   const room = Math.min(windowWidth, maxWidth ?? windowWidth) - 2 * (SIDE + BAR) - LAST_GAP;
   // Words are never cut or shrunk: with words too wide for four equal seats, each seat is as wide as its widest word and
   // an equal part of what is left, and with words too wide for one row the bar has more rows.
