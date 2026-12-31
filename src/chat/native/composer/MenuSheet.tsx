@@ -510,7 +510,7 @@ export function MenuRowView({
         <View style={styles.labelLine}>
           <Text
             style={[styles.label, styles.labelText, destructive ? { color: P.error } : null]}
-            numberOfLines={shortcut ? undefined : 2}
+            numberOfLines={shortcut || command?.action === 'runChatAction' ? undefined : 2}
           >
             {label}
           </Text>
