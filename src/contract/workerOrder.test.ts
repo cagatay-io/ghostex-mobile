@@ -54,4 +54,20 @@ describe("an unfolded coordinator's workers", () => {
     workers.set('fresh', { ...worker(0, working), createdMs: NOW + 5_000 });
     expect(drawn(workers, NOW + 6_000)).toEqual(['fresh', ...before, 'w20']);
   });
+
+  test('workers the sort did not see keep one place at the end', () => {
+    const workers = crew(12);
+    drawn(workers);
+    workers.set('back-a', worker(9, working));
+    workers.set('back-b', worker(5));
+    expect(drawn(workers, NOW + 6_000).slice(-1)).toEqual(['back-a']);
+    const places = () => {
+      const order = crewOrder('lead', workers, NOW + 7_000);
+      return [placeIn(order, 'w11'), placeIn(order, 'back-b'), placeIn(order, 'back-a')];
+    };
+    const before = places();
+    expect(before).toEqual([...before].sort((left, right) => left - right));
+    workers.set('back-a', worker(0, working));
+    expect(places()).toEqual(before);
+  });
 });

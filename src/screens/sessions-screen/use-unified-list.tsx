@@ -52,6 +52,7 @@ import {
   sessionGroupInputsOf,
   type SessionGroupHeader as GroupHeader,
 } from '../../contract/unified/sessionGroups';
+import { holdWorkerOrder } from '../../contract/workerOrder';
 import { useSidebarOrganization } from '../../settingsSync/sidebarOrganization';
 import { useOpenUnifiedDraftsOnArrival } from '../../components/sessions/useDraftArrivals';
 import { groupUnifiedList, moveUnifiedProject, unifiedGroupCount, type UnifiedGroup } from '../../contract/unified/grouping';
@@ -384,6 +385,11 @@ export function useUnifiedList(deps: UnifiedListDeps) {
   const [snoozeFor, setSnoozeFor] = useState<{ machine: MachineRecord; session: GhostexSession; anchor: MenuAnchor } | null>(
     null,
   );
+  const listMenuOpen = filterMenuOpen || groupMenuFor !== null || snoozeFor !== null;
+  useEffect(() => {
+    holdWorkerOrder('listMenu', listMenuOpen);
+    return () => holdWorkerOrder('listMenu', false);
+  }, [listMenuOpen]);
 
   const computers = useMemo((): UnifiedComputer[] => {
     if (!on) return [];

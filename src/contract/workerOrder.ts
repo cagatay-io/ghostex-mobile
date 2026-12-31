@@ -29,11 +29,13 @@ export type WorkerFacts = {
 
 export type CrewOrder = { places: Map<string, number>; listed: Set<string>; sortedAtMs: number };
 
+type WorkerOrderHold = 'finger' | 'menu' | 'listMenu';
+
 const kept = new Map<string, CrewOrder>();
-const holds = new Set<'finger' | 'menu'>();
+const holds = new Set<WorkerOrderHold>();
 
 /** A finger is on the list, or a menu is open over it: nothing is sorted under it. */
-export function holdWorkerOrder(by: 'finger' | 'menu', on: boolean): void {
+export function holdWorkerOrder(by: WorkerOrderHold, on: boolean): void {
   if (on) holds.add(by);
   else holds.delete(by);
 }
@@ -75,22 +77,28 @@ export function crewOrder(key: string, workers: ReadonlyMap<string, WorkerFacts>
   }
   const isNew = (id: string, facts: WorkerFacts): boolean =>
     !before.places.has(id) && facts.createdMs + NEW_SLACK_MS > before.sortedAtMs;
-  const late = [...workers].filter(([id, facts]) => !before.listed.has(id) && (facts.held || isNew(id, facts)));
+  const late = [...workers].filter(
+    ([id, facts]) => !before.places.has(id) || (facts.held && !before.listed.has(id)),
+  );
   if (late.length === 0) return before;
   const places = new Map(before.places);
   const listed = new Set(before.listed);
-  // One started since the sort goes on top, the newest of several first.
-  let top = Math.min(0, ...places.values());
-  for (const [id, facts] of late.sort(([, left], [, right]) => left.atMs - right.atMs)) {
-    listed.add(id);
-    if (isNew(id, facts)) places.set(id, (top -= 1));
-  }
+  // One started since the sort goes on top; one that is no new one (its computer came back, or it was handed over) to
+  // the end, listed at once only when it is active. Of several the newest is the highest, in both places.
+  const top = Math.min(0, ...places.values()) - late.length;
+  const end = Math.max(0, ...places.values()) + 1;
+  late.sort(([leftId, left], [rightId, right]) => right.atMs - left.atMs || (leftId < rightId ? -1 : 1));
+  late.forEach(([id, facts], nth) => {
+    const fresh = isNew(id, facts);
+    if (fresh || facts.active || facts.held) listed.add(id);
+    if (!places.has(id)) places.set(id, (fresh ? top : end) + nth);
+  });
   const next = { places, listed, sortedAtMs: before.sortedAtMs };
   kept.set(key, next);
   return next;
 }
 
-/** A worker's place; one the sort did not see waits at the end. */
+/** A worker's place; a smaller one is drawn higher. */
 export function placeIn(order: CrewOrder, id: string): number {
   return order.places.get(id) ?? Number.MAX_SAFE_INTEGER;
 }
