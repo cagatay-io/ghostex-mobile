@@ -246,6 +246,7 @@ export function openWorkReply(
       ...(obj(reply.send) !== null ? { send: obj(reply.send) ?? undefined, key: str(reply, 'key') } : {}),
       ...(pill !== undefined ? { pill } : {}),
       ...(isTrue(reply, 'sendOnly') ? { sendOnly: true } : {}),
+      ...(isTrue(reply, 'toChat') ? { toChat: true } : {}),
       ...(str(reply, 'sendLabel').length > 0 ? { sendLabel: str(reply, 'sendLabel'), hint: str(reply, 'hint') } : {}),
       ...(str(reply, 'words').length > 0 ? { words: str(reply, 'words') } : {}),
       ...(str(reply, 'refuseKeys').length > 0 ? { refuseKeys: str(reply, 'refuseKeys'), holdsTyped } : {}),
