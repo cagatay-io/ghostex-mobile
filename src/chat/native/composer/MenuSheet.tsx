@@ -452,7 +452,7 @@ export function MenuRowView({
       <View style={styles.heading}>
         <View style={styles.headingLine}>
           <Text style={[styles.headingText, styles.labelText]}>{label}</Text>
-          {headingInfo.length > 0 ? <InfoHint hint={headingInfo} style={styles.info} /> : null}
+          {headingInfo.length > 0 ? <InfoHint hint={headingInfo} style={styles.info} onOpen={confirm?.disarm} /> : null}
         </View>
         {description.length > 0 ? <Text style={styles.headingDescription}>{description}</Text> : null}
       </View>
@@ -527,7 +527,7 @@ export function MenuRowView({
         ) : null}
         {shortcut && detail.length > 0 ? <Text style={styles.description}>{t(detail)}</Text> : null}
       </View>
-      {info.length > 0 ? <InfoHint hint={info} style={styles.info} /> : null}
+      {info.length > 0 ? <InfoHint hint={info} style={styles.info} onOpen={confirm?.disarm} /> : null}
       {!shortcut && detail.length > 0 ? (
         <Text style={styles.detail} numberOfLines={1}>
           {detail}
@@ -603,7 +603,7 @@ function MenuTilesView({
             <View key={slot} style={styles.tileNote}>
               <View style={styles.headingLine}>
                 <Text style={[styles.label, styles.labelText]}>{`${slot} · ${t(str(tile, 'label'))}`}</Text>
-                {info ? <InfoHint hint={t(info)} style={styles.tileInfo} /> : null}
+                {info ? <InfoHint hint={t(info)} style={styles.tileInfo} onOpen={tileProps.confirm?.disarm} /> : null}
               </View>
               {detail ? <Text style={styles.description}>{t(detail)}</Text> : null}
               {description ? <Text style={styles.description}>{description}</Text> : null}

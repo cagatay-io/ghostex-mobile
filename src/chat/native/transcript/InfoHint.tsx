@@ -32,11 +32,13 @@ const HINT_WIDTH = 236;
  */
 export function InfoHint({
   hint,
+  onOpen,
   style,
   size = 17,
   color,
 }: {
   hint: string;
+  onOpen?: (() => void) | undefined;
   style?: StyleProp<ViewStyle>;
   /** The glyph's size (the Switch to Native pill's is 13). */
   size?: number;
@@ -69,7 +71,10 @@ export function InfoHint({
         accessibilityRole="button"
         accessibilityLabel={hint}
         hitSlop={12}
-        onPress={() => icon.current?.measureInWindow((x, y, width, height) => setAnchor({ x, y, width, height }))}
+        onPress={() => {
+          onOpen?.();
+          icon.current?.measureInWindow((x, y, width, height) => setAnchor({ x, y, width, height }));
+        }}
         style={[styles.info, style]}
       >
         <Glyph name="info-circle" size={size} color={color ?? theme.muted} />
