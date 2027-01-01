@@ -5451,7 +5451,7 @@
  "Normal": "Обычный",
  "Show this screen on my other devices": "Показывать этот экран на других моих устройствах",
  "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "«Сводка» сворачивает каждый старый ответ в одну строку. «Обычный» показывает все ответы. «Подробный» показывает ещё и всю работу между ответами. «Ещё действия» > «Вид» в чате выбирает вид этого чата.",
- "Stash": "Отложить",
+ "Queue & Pause": "В очередь на паузе",
  "Update {name}?": "Обновить {name}?",
  "1 terminal or agent is running there. The update ends it. Your chats, projects and settings stay.": "Там работает 1 терминал или агент. Обновление его завершит. Чаты, проекты и настройки сохранятся.",
  "{count} terminals and agents are running there. The update ends them. Your chats, projects and settings stay.": "Работающие там терминалы и агенты: {count}. Обновление их завершит. Чаты, проекты и настройки сохранятся.",

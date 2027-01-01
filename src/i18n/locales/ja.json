@@ -5451,7 +5451,7 @@
  "Normal": "通常",
  "Show this screen on my other devices": "ほかのデバイスにこの画面を表示",
  "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "「要約」は古い返信をそれぞれ1行に折りたたみます。「通常」はすべての返信を表示します。「詳細」は返信の間のすべての作業も表示します。チャットの「その他の操作 > 表示」で、そのチャットの表示を選べます。",
- "Stash": "一時退避",
+ "Queue & Pause": "キューに追加して一時停止",
  "Update {name}?": "{name} をアップデートしますか？",
  "1 terminal or agent is running there. The update ends it. Your chats, projects and settings stay.": "そのコンピューターでターミナルまたはエージェントが 1 つ実行中です。アップデートすると終了します。チャット、プロジェクト、設定は残ります。",
  "{count} terminals and agents are running there. The update ends them. Your chats, projects and settings stay.": "そのコンピューターでターミナルとエージェントが {count} 個実行中です。アップデートするとすべて終了します。チャット、プロジェクト、設定は残ります。",

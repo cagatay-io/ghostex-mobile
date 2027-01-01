@@ -5449,7 +5449,7 @@
  "Normal": "Normal",
  "Show this screen on my other devices": "Montrer cet écran sur mes autres appareils",
  "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "Résumé replie chaque ancienne réponse sur une ligne. Normal affiche toutes les réponses. Détaillé affiche aussi tout le travail entre les réponses. Plus d'actions > Vue dans un chat choisit la vue de ce chat.",
- "Stash": "Mettre de côté",
+ "Queue & Pause": "Mettre en file et en pause",
  "Update {name}?": "Mettre à jour {name} ?",
  "1 terminal or agent is running there. The update ends it. Your chats, projects and settings stay.": "1 terminal ou agent y est en cours d'exécution. La mise à jour l'arrête. Vos chats, projets et réglages sont conservés.",
  "{count} terminals and agents are running there. The update ends them. Your chats, projects and settings stay.": "{count} terminaux et agents y sont en cours d'exécution. La mise à jour les arrête. Vos chats, projets et réglages sont conservés.",

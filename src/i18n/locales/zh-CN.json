@@ -5451,7 +5451,7 @@
  "Normal": "常规",
  "Show this screen on my other devices": "在我的其他设备上显示这个屏幕",
  "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "摘要将每条较早的回复折叠成一行。常规显示所有回复。详细还会显示回复之间的全部工作。聊天中的 更多操作 > 视图 可为该聊天选择视图。",
- "Stash": "暂存",
+ "Queue & Pause": "加入队列并暂停",
  "Update {name}?": "更新 {name}？",
  "1 terminal or agent is running there. The update ends it. Your chats, projects and settings stay.": "那台电脑上有 1 个终端或智能体正在运行。更新会结束它。您的聊天、项目和设置都会保留。",
  "{count} terminals and agents are running there. The update ends them. Your chats, projects and settings stay.": "那台电脑上有 {count} 个终端和智能体正在运行。更新会结束它们。您的聊天、项目和设置都会保留。",

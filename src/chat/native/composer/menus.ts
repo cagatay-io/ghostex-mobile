@@ -243,7 +243,7 @@ export function sendChoiceRows({
   });
   if (canStash) {
     rows.push({
-      label: 'Stash',
+      label: 'Queue & Pause',
       iconPath: 'titlebar/player-pause.svg',
       disabled: !ready,
       command: { type: 'submit', mode: 'stash' },

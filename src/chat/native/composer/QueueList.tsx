@@ -83,39 +83,38 @@ function setRowHeight(id: string, height: number | null): void {
 export const queueLineHeight = (document: ChatDocument | null): number =>
   document === null || queueRows(document).length === 0 ? 0 : FOLDED_HEIGHT + LIST_GAP;
 
-/** The folded queue: how many messages wait, how many of them are paused, and how many were not sent. */
+/** The folded queue: how many messages wait, how many are paused, and how many were not sent. */
 export function QueueLine({ document, open, onPress }: { document: ChatDocument; open: boolean; onPress: () => void }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
   const prompts = queueRows(document);
-  const paused = prompts.filter((prompt) => prompt.paused === true).length;
+  // Each message counts once, as on the computer (native_chat/queue.rs `queue_line`).
   const failed = prompts.filter((prompt) => prompt.state === 'failed').length;
-  const parts = [
-    fill('{count} queued', { count: prompts.length }),
+  const paused = prompts.filter((prompt) => prompt.paused === true && prompt.state !== 'failed').length;
+  const queued = prompts.length - failed - paused;
+  const waiting = [
+    queued > 0 ? fill('{count} queued', { count: queued }) : '',
     paused > 0 ? fill('{count} paused', { count: paused }) : '',
-    failed > 0 ? fill('{count} not sent', { count: failed }) : '',
-  ];
+  ].filter((part) => part.length > 0);
+  const notSent = failed > 0 ? fill('{count} not sent', { count: failed }) : '';
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={parts.filter((part) => part.length > 0).join(', ')}
+      accessibilityLabel={[...waiting, notSent].filter((part) => part.length > 0).join(', ')}
       accessibilityState={{ expanded: open }}
       hitSlop={{ bottom: 4 }}
       onPress={onPress}
       style={({ pressed }) => [styles.folded, pressed ? styles.actionPressed : null]}
     >
       <Glyph name="stack-push" size={16} color={P.muted} />
-      <Text style={styles.foldedCount} numberOfLines={1}>
-        {parts[0]}
-      </Text>
-      {paused > 0 ? (
-        <Text style={styles.foldedPart} numberOfLines={1}>
-          {parts[1]}
+      {waiting.map((part, index) => (
+        <Text key={part} style={index === 0 ? styles.foldedCount : styles.foldedPart} numberOfLines={1}>
+          {part}
         </Text>
-      ) : null}
+      ))}
       {failed > 0 ? (
         <Text style={[styles.foldedPart, styles.foldedFailed]} numberOfLines={1}>
-          {parts[2]}
+          {notSent}
         </Text>
       ) : null}
       <View style={styles.foldedChevron}>

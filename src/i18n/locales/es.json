@@ -5450,7 +5450,7 @@
  "Normal": "Normal",
  "Show this screen on my other devices": "Mostrar esta pantalla en mis otros dispositivos",
  "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.": "Resumen pliega cada respuesta anterior en una línea. Normal muestra todas las respuestas. Detallado muestra también todo el trabajo entre respuestas. Más acciones > Vista en un chat elige la vista de ese chat.",
- "Stash": "Apartar",
+ "Queue & Pause": "Poner en cola y pausar",
  "Update {name}?": "¿Actualizar {name}?",
  "1 terminal or agent is running there. The update ends it. Your chats, projects and settings stay.": "Allí hay 1 terminal o agente en ejecución. La actualización lo cierra. Tus chats, proyectos y ajustes se conservan.",
  "{count} terminals and agents are running there. The update ends them. Your chats, projects and settings stay.": "Allí hay {count} terminales y agentes en ejecución. La actualización los cierra. Tus chats, proyectos y ajustes se conservan.",
