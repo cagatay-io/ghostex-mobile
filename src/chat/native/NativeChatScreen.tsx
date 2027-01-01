@@ -35,6 +35,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { useShallow } from 'zustand/react/shallow';
 
 import { openAccountsOfThread } from '../../accounts/relayedSignIn';
 import { DocsCopy } from '../../copy';
@@ -98,6 +99,16 @@ import { PageAnswersWaiting } from './cards/PageAnswersWaiting';
 import { PassingLines, PassingPlaceContext, passingPlace } from './cards/PassingLines';
 import { ConnectionLostNotice, SpinnerNotice, useConnectionLostNoticeShown } from './cards/ConnectionLostNotice';
 import type { BoardFocus } from './cards/CoordinatorBoard';
+import {
+  closeWorkPanel,
+  forgetWayToWorkPanel,
+  openWorkPanel,
+  openedFromWorkPanel,
+  putWorkPanelAside,
+  runWorkPanelBack,
+  useWorkPanels,
+  workPanelBack,
+} from './workPanel/store';
 import { num, obj, str } from './cards/json';
 import { remoteWorkerNotice, remoteWorkerOfAction, signInThereNotice } from './cards/remoteWorker';
 import { PILLS_IN_DOCK_BAR, PillsStrip, type PillsStripLinks } from './cards/PillsStrip';
@@ -765,6 +776,7 @@ export default function NativeChatScreen({
     const pending = takeSessionChatSearch(machine.id, projectId, sessionId);
     if (pending === null) return;
     const { query, messageId } = pending;
+    putWorkPanelAside(attachSessionKey(machine.id, sessionId));
     chat.dispatch({ type: 'searchOpen', query, ...(messageId.length > 0 ? { messageId } : {}) });
   }, [chat, machine.id, projectId, screenFocused, sessionId, visible]);
   // Opened for an Inbox item it sent: to where that was, marked for a moment, with the way back.
@@ -776,6 +788,8 @@ export default function NativeChatScreen({
     if (visit === null) return;
     setLandAt(visit.at);
     setWayBack(visit.back);
+    // The message it was opened for is in the chat, under an open panel.
+    if (visit.at !== null) putWorkPanelAside(attachSessionKey(machine.id, sessionId));
     if (visit.card !== undefined) openWaitingCard(visit.card);
   }, [chat, machine.id, projectId, screenFocused, sessionId, visible]);
   // In a chat this phone never showed, the core drops the jump until it has read its store: it waits for the first rows.
@@ -838,10 +852,7 @@ export default function NativeChatScreen({
   // The card a board pill in the chat asked to see (gx-chat-core `show_item`): the board opens at
   // it once per tap. The first document a chat shows leaves an older tap alone.
   const [boardFocus, setBoardFocus] = useState<BoardFocus | null>(null);
-  const closePillMenu = useCallback(() => {
-    setPillMenu(null);
-    setBoardFocus(null);
-  }, []);
+  const closePillMenu = useCallback(() => setPillMenu(null), []);
 
   /*
    * CDXC:SessionChat 2026-11-12 DECISION:
@@ -867,11 +878,23 @@ export default function NativeChatScreen({
     // A screen that lets go of a host it shared leaves it shown.
     return () => setShown(true);
   }, [closePillMenu, parked, setShown]);
-  // The dock bar's Work items button: the Work sheet, as the Work pill opens it.
+  // The dock bar's Work items button and the Work pill open the Work panel (`WorkDock` draws it).
+  const chatKey = attachSessionKey(machine.id, sessionId);
   const openWorkSheet = useCallback(() => {
-    setBoardFocus(null);
-    setPillMenu('board');
-  }, []);
+    Keyboard.dismiss();
+    openWorkPanel(chatKey);
+  }, [chatKey]);
+  const onPillMenu = useCallback(
+    (menu: string | null) => (menu === 'board' ? openWorkSheet() : setPillMenu(menu)),
+    [openWorkSheet],
+  );
+  // Of two chats side by side the active one's panel is the one over the screen.
+  const selectedChat = useTerminalStore((store) => store.selectedSessionKey);
+  // Back to the panel this chat was opened from, or to its own put aside for something in the chat.
+  const openTabs = useTerminalStore((store) => store.tabs);
+  const panelBack = useWorkPanels(
+    useShallow((panels) => workPanelBack(panels, chatKey, openTabs.map((tab) => tab.sessionKey))),
+  );
   const focus = obj(obj(document?.coordinatorBoard)?.focus);
   const focusKey = str(focus, 'key');
   const focusGroup = str(focus, 'group');
@@ -911,8 +934,8 @@ export default function NativeChatScreen({
     }
     seenFocus.current = focusSeq;
     setBoardFocus({ key: focusKey, group: focusGroup || undefined, seq: focusSeq });
-    setPillMenu('board');
-  }, [focusKey, focusGroup, focusSeq, hasDocument]);
+    openWorkSheet();
+  }, [focusKey, focusGroup, focusSeq, hasDocument, openWorkSheet]);
   const [dropActive, setDropActive] = useState(false);
   const receiveImages = useCallback(
     (event: { nativeEvent: unknown }) => attachIntakeImages(chat, event.nativeEvent, (message) => show(message, true)),
@@ -1144,6 +1167,9 @@ export default function NativeChatScreen({
                     sessionId={sessionId}
                     status={dockStatus}
                     onOpenWork={openWorkSheet}
+                    panelKey={chatKey}
+                    panelShown={visible && !parked && selectedChat === chatKey}
+                    focus={boardFocus}
                     onAskSettled={(title) => show(title, false)}
                     onUndoToast={showUndo}
                     typing={composerShown && ((composerFocused && keyboardUp) || composerLong)}
@@ -1201,11 +1227,22 @@ export default function NativeChatScreen({
                                 controlPanel={controlPanel}
                                 air={air === null ? null : { ...air, box }}
                                 menu={pillMenu}
-                                onMenuChange={setPillMenu}
+                                onMenuChange={onPillMenu}
                                 armed={armed}
                                 links={links}
                                 hiddenPages={hiddenPages}
-                                {...(wayBack !== null
+                                {...(panelBack !== null && panelBack.kind !== 'close'
+                                  ? {
+                                      wayBack: {
+                                        onPress: () =>
+                                          runWorkPanelBack(panelBack, chatKey, useTerminalStore.getState().selectTab),
+                                        onClose: () =>
+                                          panelBack.kind === 'raise'
+                                            ? closeWorkPanel(chatKey)
+                                            : forgetWayToWorkPanel(chatKey),
+                                      },
+                                    }
+                                  : wayBack !== null
                                   ? {
                                       wayBack: {
                                         title: wayBack.title,
@@ -1248,16 +1285,13 @@ export default function NativeChatScreen({
                 {composerShown || document === null ? null : (
                   <QuestionModelSheet chat={chat} document={document} openRequestId={modelRequestId} />
                 )}
-                {/* The Work sheet stays up while the chat's masks are held, so an open Topic editor keeps its words
-                    (`CoordinatorBoardList`); it draws nothing of the chat until they are in. */}
-                {document !== null || (pillMenu === 'board' && chat.state?.masksStale === true) ? (
+                {document !== null ? (
                   <PillMenuSheet
                     chat={chat}
-                    document={document ?? HELD_DOCUMENT}
+                    document={document}
                     open={pillMenu}
                     onClose={closePillMenu}
                     onHost={hostAction}
-                    boardFocus={boardFocus}
                   />
                 ) : null}
                 <RewindDialog chat={chat} />
@@ -1370,9 +1404,6 @@ export default function NativeChatScreen({
 }
 
 const NO_HOST_ACTIONS: readonly string[] = [];
-/** The Work sheet's document while the chat's masks are held: nothing of the chat. */
-const HELD_DOCUMENT = {} as ChatDocument;
-
 /** Longest a raised `switchingHostMode` is ignored after this phone's own switch answered (the list's push lag). */
 const OWN_SWITCH_SETTLE_MS = 8_000;
 
@@ -1726,13 +1757,20 @@ function useChatViewRequests(
               }
               // A coordinator's thread opens like a fork branch, as its tab. gxserver already resumed it when it was
               // closed (`openCoordinatorThread`), so the action carries no lifecycleState and nothing is woken here.
-              void openForkBranch(machine, request.params, undefined, { projectId, sessionId }).catch(() =>
-                show(
-                  'Open it from your chat list.',
-                  true,
-                  "Couldn't open that worker",
-                ),
-              );
+              // Opened from the Work panel, one back comes to the panel again, not to the row's card.
+              const from = attachSessionKey(machineId, sessionId);
+              const opened = attachSessionKey(machineId, str(request.params, 'sessionId'));
+              const fromPanel = useWorkPanels.getState().panels[from] !== undefined;
+              if (fromPanel) openedFromWorkPanel(opened, from);
+              void openForkBranch(
+                machine,
+                request.params,
+                undefined,
+                fromPanel ? undefined : { projectId, sessionId },
+              ).catch(() => {
+                forgetWayToWorkPanel(opened);
+                show('Open it from your chat list.', true, "Couldn't open that worker");
+              });
             } else if (request.action === 'openSideChat') {
               // A side chat (gx-chat-core `extras/side_chats.rs`) opens as its own chat tab, like a worker.
               void openForkBranch(machine, request.params).catch(() =>

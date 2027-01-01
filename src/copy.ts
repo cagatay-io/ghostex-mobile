@@ -2528,6 +2528,8 @@ export const InboxCopy = localized({
   /** The Catch up of what is finished: its ▶ beside the Finished line. */
   catchUpFinished: 'Go through what finished',
   suggestions: 'Suggestions',
+  /** The full-screen Inbox with nothing in it. */
+  nothingOpen: 'Nothing open',
   /** The ⋯ of the whole Inbox and of a project. */
   allActions: 'More for the whole Inbox',
   collapseAll: 'Collapse All',
