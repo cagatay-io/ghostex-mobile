@@ -17,6 +17,7 @@
 
 import type { ChatImage } from './overlayStore';
 import { MAX_BLURRED_DATA_URI_CHARS, type BlurredArtwork } from './pageArtBackdrop';
+import { readPageBar, type PageBar } from './pageBar';
 
 /**
  * Added to every document the sheet loads (before the content where the WebView can, and again once
@@ -290,6 +291,8 @@ export type PageMessage =
   | { type: 'askPlace'; inBar: boolean }
   /** Whether the page's floating "Write notes" box above the Send bar is open (`kit/setup.js`). */
   | { type: 'notesBox'; open: boolean }
+  /** What is in the bar the page leaves to Catch up (`pageBar.ts`). */
+  | { type: 'pageBar'; bar: PageBar | null }
   /** The page started sending its answers (`body` is what it posts to `/answers`). */
   | { type: 'sending'; body: string }
   /** gxserver refused the answers (anything but stored, already stored, or a 5xx). */
@@ -531,6 +534,7 @@ export function readPageMessage(payload: string): PageMessage | null {
     };
   }
   if (message.type === 'askPlace') return { type: 'askPlace', inBar: message.inBar === true };
+  if (message.type === 'pageBar') return { type: 'pageBar', bar: readPageBar(message.bar) };
   if (message.type === 'notesBox') return { type: 'notesBox', open: message.open === true };
   if (message.type === 'dictate') {
     return message.action === 'toggle' || message.action === 'cancel' || message.action === 'restore'

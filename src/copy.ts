@@ -2642,6 +2642,7 @@ export const InboxCopy = localized({
     finished: 'Finished',
   },
   stop: 'Stop Catch Up',
+  fullScreen: 'Full screen',
   showList: 'Show the List',
   place: (at: number, of: number) => `${at} of ${of}`,
   snooze: 'Snooze',

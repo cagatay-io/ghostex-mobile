@@ -90,6 +90,7 @@ import { PAGE_DICTATION_SCRIPT, usePageDictation } from './pageDictation';
 import { SHEET_BAR_MIN_HEIGHT, SHEET_BAR_PADDING_LEFT, SHEET_TITLE_SIZE } from './pageSheetSize';
 import { PageArtBackdropView } from './PageArtBackdropView';
 import { usePageArtBackdrop, type PageOrigin, type SheetSize } from './pageArtBackdrop';
+import { PAGE_BAR_SCRIPT, pageBarPressScript, type PageBarHost } from './pageBar';
 import { useSwipeBack } from './swipeBack';
 import {
   PAGE_BACK_SCRIPT,
@@ -261,6 +262,8 @@ export type PagePlace = {
   onReady: () => void;
   /** Set while the page is open: hands over what was typed and not saved yet, before it goes. */
   leaving: RefObject<(() => Promise<void>) | null>;
+  /** Draws the page's bar in its own (`pageBar.ts`). */
+  bar?: PageBarHost;
 };
 
 export type PageSheetProps = {
@@ -506,6 +509,25 @@ export function PageSheet({
     if (uri === null || !pageLoaded) return;
     webviewRef.current?.injectJavaScript(askMenuScript(canAskForChanges));
   }, [uri, pageLoaded, canAskForChanges]);
+  // Catch up draws the page's bar in its own: asked again after every load, and once a page that waited
+  // is on screen. One that waits leaves its bar out already, so it comes up without it.
+  const barHost = inside?.bar;
+  const barHostRef = useRef(barHost);
+  barHostRef.current = barHost;
+  const hasBarHost = barHost !== undefined;
+  useEffect(() => {
+    if (!hasBarHost || uri === null || !pageLoaded) return undefined;
+    const press = barHostRef.current?.press;
+    if (press !== undefined)
+      press.current = (id) => {
+        webviewRef.current?.injectJavaScript(pageBarPressScript(id));
+      };
+    webviewRef.current?.injectJavaScript(PAGE_BAR_SCRIPT);
+    return () => {
+      if (press !== undefined) press.current = null;
+      barHostRef.current?.onBar(null);
+    };
+  }, [hasBarHost, waiting, uri, pageLoaded, loadEnds]);
   /** Takes the page's answer to {@link PENDING_DRAFT_SCRIPT} while one is awaited. */
   const draftReplyRef = useRef<((reply: PendingDraft | 'tookBack' | null) => void) | null>(null);
   /** The page as it is open now handed over a draft that is kept (pageDrafts.ts). */
@@ -1071,6 +1093,7 @@ export function PageSheet({
       else if (message.type === 'askChanges' || message.type === 'askChangesAnswers') changeBoxAsked(message);
       else if (message.type === 'askPlace') setAskInPage(message.inBar);
       else if (message.type === 'notesBox') setNotesBoxOpen(message.open);
+      else if (message.type === 'pageBar') barHostRef.current?.onBar(message.bar);
       else if (message.type === 'dictate') askDictation(message.action);
       else if (message.type === 'blurredArt') receiveBlurredArt(message);
       else if (message.type === 'theme') setPageTheme(message.switchable ? message.theme : null);
