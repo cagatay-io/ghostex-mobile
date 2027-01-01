@@ -67,6 +67,7 @@ import {
   type SignInJob,
 } from './client';
 import { AgentReadsSection } from './AgentReadsSection';
+import { SignInWho, accountToPick, signInAccount, type SignInAccount } from './SignInWho';
 import { LongTokenSection } from './LongTokenSection';
 import { AntigravitySignInCard, type AntigravityCardState } from './AntigravitySignInCard';
 
@@ -74,6 +75,8 @@ import { AntigravitySignInCard, type AntigravityCardState } from './AntigravityS
 const POLL_MS = 2_000;
 /** The list is read again this often while the screen is open (the chat Accounts panel's poll). */
 const READ_EVERY_MS = 30_000;
+
+type OpeningSignIn = { readonly provider: AccountProvider; readonly accountId: string | null };
 
 /** What the screen knows about the picked computer's accounts. */
 export type AccountsReading =
@@ -115,7 +118,7 @@ export default function AccountsScreen({ navigation, route }: Props) {
   // A periodic refresh invalidates an older list, never a sign-in on the same computer.
   const connection = useRef(0);
   const starting = useRef(false);
-  const [opening, setOpening] = useState(false);
+  const [opening, setOpening] = useState<OpeningSignIn | null>(null);
   const opened = useRef<string | null>(null);
   // The computer's Antigravity sign-in: the card, the entry it signs in, and the sign-in it follows.
   const [agy, setAgy] = useState<AntigravityCardState | null>(null);
@@ -167,7 +170,7 @@ export default function AccountsScreen({ navigation, route }: Props) {
   // A new computer: its accounts from the start, its own sign-in (one still running there is picked up).
   useEffect(() => {
     setReading({ kind: 'loading' });
-    setOpening(false);
+    setOpening(null);
     setJob(null);
     setJobError(null);
     setAgy(null);
@@ -202,13 +205,13 @@ export default function AccountsScreen({ navigation, route }: Props) {
       if (machine === null) return;
       if (starting.current || signInsDenied) return;
       starting.current = true;
-      setOpening(true);
+      setOpening({ provider, accountId });
       setJobError(null);
       const mine = ++connection.current;
       void startSignIn(machine, provider, accountId).then((answer) => {
         if (mine !== connection.current) return;
         starting.current = false;
-        setOpening(false);
+        setOpening(null);
         if (!answer.ok) {
           if (answer.unreachable) setReading({ kind: 'unreachable' });
           else setJobError(answer.message);
@@ -536,6 +539,13 @@ export default function AccountsScreen({ navigation, route }: Props) {
             <AntigravitySignInCard
               key={agy.kind === 'signIn' ? agy.signIn.signInId : 'connected'}
               card={agy}
+              who={signInAccount(
+                reading.kind === 'accounts' ? reading.accounts : [],
+                'antigravity',
+                (reading.kind === 'accounts'
+                  ? reading.accounts.find((account) => account.provider === 'antigravity')?.id
+                  : undefined) ?? '',
+              )}
               computer={computer}
               sending={agySending}
               error={agyError}
@@ -623,7 +633,7 @@ export function AccountsBody({
   onCancel,
   onDone,
   onOpenCliProxy,
-  opening = false,
+  opening = null,
   agentReads,
   onPreference,
   onGrokAtLimit,
@@ -655,7 +665,8 @@ export function AccountsBody({
   onGrokAtLimit?: (choice: GrokAtLimit) => Promise<string | null>;
   /** A Claude account's Long-lasting token section. */
   longToken?: (account: ManagedAccount) => ReactNode;
-  opening?: boolean;
+  /** A sign-in just started, before the computer answered with it. */
+  opening?: OpeningSignIn | null;
   agentReads?: ReactNode;
   /** Don't allow is chosen: Ghostex reads no account, so the list is left out. */
   signInsDenied?: boolean;
@@ -695,7 +706,7 @@ export function AccountsBody({
             selected.defaultLabel ?? '',
           )
         : (selected.defaultLabel ?? '');
-  const focus = opening || activeJob || antigravityBusy;
+  const focus = opening !== null || activeJob || antigravityBusy;
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const screen = privacy ? 'privacy' : focus ? 'sign-in' : (selected?.id ?? 'overview');
   useLayoutEffect(() => scroll.current?.scrollTo({ y: 0, animated: false }), [screen]);
@@ -797,10 +808,11 @@ export function AccountsBody({
             </View>
           ) : null}
 
-          {opening ? (
-            <View style={styles.pending}>
-              <ActivityIndicator />
-              <Text style={styles.paragraph}>Opening your browser…</Text>
+          {opening !== null ? (
+            <View style={styles.card}>
+              <Text style={styles.strong}>{AccountsCopy.signingInOn(computer)}</Text>
+              <SignInWho who={signInAccount(listed, opening.provider, opening.accountId)} />
+              <OpeningLine who={signInAccount(listed, opening.provider, opening.accountId)} />
             </View>
           ) : null}
           {job !== null && activeJob && reading.kind !== 'unreachable' ? (
@@ -808,6 +820,7 @@ export function AccountsBody({
               <SignInCard
                 key={job.id}
                 job={job}
+                who={signInAccount(listed, job.provider, job.accountId.length > 0 ? job.accountId : null)}
                 computer={computer}
                 error={jobError}
                 onOpenPage={onOpenPage}
@@ -845,7 +858,12 @@ export function AccountsBody({
           ) : null}
           {reading.kind !== 'unreachable' ? antigravity : null}
 
-          {!focus && job !== null && !signInsDenied ? button('Resume sign-in', () => setLater(null)) : null}
+          {!focus && job !== null && !signInsDenied ? (
+            <View style={styles.card}>
+              <SignInWho who={signInAccount(listed, job.provider, job.accountId.length > 0 ? job.accountId : null)} />
+              {button(AccountsCopy.resumeSignIn, () => setLater(null))}
+            </View>
+          ) : null}
           {!focus && selected ? (
             <>
               {button(
@@ -1510,8 +1528,25 @@ function AccountRow({
   );
 }
 
+/** Before the page is out: the browser is about to open, and which account to pick in it. */
+function OpeningLine({ who }: { who: SignInAccount }) {
+  const appearance = useAppearance();
+  const styles = useMemo(() => createStyles(appearance), [appearance]);
+  const pick = accountToPick(who, useBroadcastMode());
+  return (
+    <>
+      {pick.length > 0 ? <Text style={styles.paragraph}>{AccountsCopy.pickAccount(pick)}</Text> : null}
+      <View style={styles.codeLine}>
+        <ActivityIndicator size="small" color={appearance.muted} />
+        <Text style={styles.paragraph}>{AccountsCopy.openingBrowser}</Text>
+      </View>
+    </>
+  );
+}
+
 function SignInCard({
   job,
+  who,
   computer,
   error,
   onOpenPage,
@@ -1521,6 +1556,7 @@ function SignInCard({
   onDone,
 }: {
   job: SignInJob;
+  who: SignInAccount;
   computer: string;
   error: string | null;
   onOpenPage: (url: string) => void;
@@ -1534,6 +1570,7 @@ function SignInCard({
   const styles = useMemo(() => createStyles(appearance), [appearance]);
   const [code, setCode] = useState('');
   const [copied, setCopied] = useState(false);
+  const pick = accountToPick(who, broadcastMode);
   const running = signInRunning(job);
   const codex = job.userCode.length > 0;
   const address = running && job.takesAddress;
@@ -1543,22 +1580,29 @@ function SignInCard({
       <Text style={styles.strong}>
         {job.status === 'complete'
           ? job.reconnect
-            ? 'Signed in again'
+            ? AccountsCopy.signedInAgainOn(computer)
             : job.alreadySaved
-              ? 'Already saved'
-              : 'Account added'
+              ? AccountsCopy.alreadySavedOn(computer)
+              : AccountsCopy.accountAddedOn(computer)
           : job.status === 'failed'
-            ? 'Sign-in failed'
+            ? AccountsCopy.signInFailedOn(computer)
             : AccountsCopy.signingInOn(computer)}
       </Text>
+      <SignInWho who={who} />
       {job.status === 'signingIn' ? (
         <>
           <Text style={styles.paragraph}>
             {address
-              ? AccountsCopy.finishCodexAddress
+              ? pick.length > 0
+                ? AccountsCopy.finishCodexAddressAs(pick)
+                : AccountsCopy.finishCodexAddress
               : codex
-                ? AccountsCopy.finishCodex
-                : AccountsCopy.finishInBrowser}
+                ? pick.length > 0
+                  ? AccountsCopy.finishCodexAs(pick)
+                  : AccountsCopy.finishCodex
+                : pick.length > 0
+                  ? AccountsCopy.finishInBrowserAs(pick)
+                  : AccountsCopy.finishInBrowser}
           </Text>
           {job.url.length > 0 ? (
             <Pressable

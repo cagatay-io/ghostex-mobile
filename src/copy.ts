@@ -2233,6 +2233,21 @@ export const AccountsCopy = localized({
   turnedOff: 'Turned off',
   needsSignIn: 'Sign in needed',
   signingInOn: (computer: string) => `Signing in on ${computer}`,
+  signedInAgainOn: (computer: string) => `Signed in again on ${computer}`,
+  alreadySavedOn: (computer: string) => `Already saved on ${computer}`,
+  accountAddedOn: (computer: string) => `Account added on ${computer}`,
+  signInFailedOn: (computer: string) => `Sign-in failed on ${computer}`,
+  /** Which account a sign-in is for (src/accounts/SignInWho.tsx): one being added, and a saved one's number. */
+  newAccount: (agent: string) => `New ${agent} account`,
+  accountNumber: (number: string) => `Account ${number}`,
+  openingBrowser: 'Opening your browser…',
+  /** Said before the browser opens and while it is open: the account to pick there. */
+  pickAccount: (account: string) => `Pick ${account} in your browser.`,
+  finishInBrowserAs: (account: string) => `Pick ${account} in your browser. If it shows a code, paste it here.`,
+  finishCodexAs: (account: string) => `Open the page, sign in as ${account}, then enter this code there.`,
+  finishCodexAddressAs: (account: string) =>
+    `Sign in as ${account} on the page that opened. Its last page won't load: copy that page's address from the address bar and paste it here.`,
+  resumeSignIn: 'Resume sign-in',
   finishInBrowser: 'Finish in your browser with the account you want. If it shows a code, paste it here.',
   finishCodex: 'Open the page, sign in, then enter this code there.',
   openPage: 'Open the sign-in page',
@@ -2258,6 +2273,9 @@ export const AccountsCopy = localized({
   signedOutOn: (computer: string) => `Signed out on ${computer}, so its usage can't be read.`,
   /** The Antigravity sign-in card (AntigravitySignInCard.tsx), as the phone's chat card words it. */
   antigravityOpenAndPaste: 'Open the sign-in page, sign in with Google, then paste the code its last page shows.',
+  /** The computer keeps whichever Google account is picked, so the one it had is named. */
+  antigravityOpenAndPasteAs: (account: string) =>
+    `Open the sign-in page and pick ${account}, then paste the code its last page shows. Another Google account would replace it.`,
   /** A Switch Google account the computer runs: it stays on the computer from start to finish. */
   switchingTitle: 'Switching Google account',
   antigravitySwitching: (computer: string) => `This happens in Settings on ${computer}. Finish or cancel it there.`,
