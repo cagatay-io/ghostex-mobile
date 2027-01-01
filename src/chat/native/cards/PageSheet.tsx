@@ -69,6 +69,7 @@ import {
 } from '../../../webPreview/machineLinks';
 import { invalidatePreparedPage } from '../../../inbox/pagesAhead';
 import { LOOPBACK_HOST, localPreviewUrl, parseHttpUrl } from '../../../webPreview/urls';
+import type { PageStep } from '../../rust/document';
 import { chatMachineLink } from '../../rust/machine-link';
 import type { RustChat } from '../../rust/useRustChat';
 import { chatIsLightNow, themedStyles, useTranscriptTheme } from '../transcript/theme';
@@ -277,6 +278,9 @@ export type PageSheetProps = {
    * the sheet has no Hide.
    */
   onHide?: (title: string) => void;
+  /** The page's place in the Chat Resources list it was opened from: the bar has Previous and Next, which `onStep` runs. */
+  step?: PageStep;
+  onStep?: (from: string, back: boolean) => void;
   /**
    * A link the page followed, written as the computer would (`http://127.0.0.1:<port>/…`). The
    * opener decides whether it replaces the page, goes to the phone's browser, or closes the sheet
@@ -328,6 +332,8 @@ export function PageSheet({
   onWaitingState,
   onClose,
   onHide,
+  step,
+  onStep,
   onOpenLink,
 }: PageSheetProps) {
   useHoldAutoReload(page !== null && !waiting, 'live-page');
@@ -839,6 +845,22 @@ export function PageSheet({
       if (pageId !== null) void sendUnsavedDraft(target.id, pageId);
     });
   }, [keepPendingDraft, onHide, pageId, title]);
+
+  /** Previous or Next: hands over what is not saved yet as Close does, then the next page takes this one's place. */
+  const goStep = (back: boolean) => {
+    if (onStep === undefined || pageId === null || closing.current) return;
+    closing.current = true;
+    setPictures(null);
+    const target = machineRef.current;
+    void keepPendingDraft()
+      .then(() => {
+        onStep(pageId, back);
+        void sendUnsavedDraft(target.id, pageId);
+      })
+      .finally(() => {
+        closing.current = false;
+      });
+  };
 
   const closeChangeBox = useCallback(() => {
     animateNextFold();
@@ -1373,6 +1395,32 @@ export function PageSheet({
     >
       <PageArtBackdropView art={artBackdrop} />
       <View style={[styles.bar, artBackdrop.active && { borderBottomColor: P.ink(0.09) }]}>
+        {step !== undefined && onStep !== undefined ? (
+          <View style={styles.steps}>
+            {([true, false] as const).map((back) => {
+              const ends = back ? step.at <= 1 : step.at >= step.of;
+              return (
+                <Pressable
+                  key={String(back)}
+                  accessibilityRole="button"
+                  accessibilityLabel={back ? 'Previous page' : 'Next page'}
+                  accessibilityHint={`Page ${step.at} of ${step.of}`}
+                  accessibilityState={{ disabled: ends }}
+                  disabled={ends}
+                  onPress={() => goStep(back)}
+                  hitSlop={4}
+                  style={({ pressed }) => [
+                    styles.close,
+                    ends && { opacity: 0.35 },
+                    pressed && { backgroundColor: P.input },
+                  ]}
+                >
+                  <Glyph name={back ? 'chevron-left' : 'chevron-right'} size={18} color={P.primary} />
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
         <View style={styles.heading}>
           {title.length > 0 ? (
             <Text numberOfLines={1} style={styles.title}>
@@ -1446,6 +1494,7 @@ const useStyles = themedStyles((P) => ({
     borderBottomColor: P.border,
   },
   heading: { flex: 1, minWidth: 0, justifyContent: 'center' },
+  steps: { flexDirection: 'row' },
   title: { color: P.foreground, fontSize: SHEET_TITLE_SIZE, fontWeight: '600', includeFontPadding: false },
   refresh: {
     flexDirection: 'row',
