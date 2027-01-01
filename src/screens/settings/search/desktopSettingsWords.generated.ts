@@ -532,19 +532,19 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "coordinatorWork-focused": {
     "title": "Hard, focused work",
-    "subtitle": "The agent, model and effort for hard, focused work, the usual kind. Also ghostex coordinator start-thread --work focused.",
+    "subtitle": "The agent, model and effort for hard, focused work, the usual kind. Add more models and the first with room gets it. Also ghostex coordinator start-thread --work focused.",
     "options": [],
     "keywords": []
   },
   "coordinatorWork-large": {
     "title": "Large and complex work",
-    "subtitle": "The agent, model and effort a coordinator starts a thread on for large work. Also ghostex coordinator start-thread --work large.",
+    "subtitle": "The agent, model and effort a coordinator starts a thread on for large work. Add more models and the first with room gets it. Also ghostex coordinator start-thread --work large.",
     "options": [],
     "keywords": []
   },
   "coordinatorWork-simple": {
     "title": "Simple work",
-    "subtitle": "The agent, model and effort for simple work. Also ghostex coordinator start-thread --work simple.",
+    "subtitle": "The agent, model and effort for simple work. Add more models and the first with room gets it. Also ghostex coordinator start-thread --work simple.",
     "options": [],
     "keywords": []
   },
