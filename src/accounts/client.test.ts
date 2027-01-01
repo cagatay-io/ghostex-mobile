@@ -1,3 +1,4 @@
+// @ts-expect-error Bun runs the tests; the app has no types for it.
 import { describe, expect, test } from 'bun:test';
 
 import { withHubAccounts, buildUsageMeters } from '../usage/usageMeters';
