@@ -2572,7 +2572,7 @@
  "Pair again": "もう一度ペアリング",
  "Pair this phone first, or answer it on the computer.": "先にこのスマートフォンをペアリングするか、コンピューターで回答してください。",
  "Pair this phone with W": "このスマートフォンを W とペアリング",
- "Pair this phone with madda@100.77.81.4": "このスマートフォンを madda@100.77.81.4 とペアリング",
+ "Pair this phone with madda@100.x.y.z": "このスマートフォンを madda@100.x.y.z とペアリング",
  "Paired": "ペアリング済み",
  "Paired as madda · Sep 3 · connected now": "madda としてペアリング済み · 9月3日 · 現在接続中",
  "Paired before Ghostex 11.1.0, so it no longer connects. Pair it again, or remove it.": "Ghostex 11.1.0 より前にペアリングされたため、もう接続されません。もう一度ペアリングするか、削除してください。",

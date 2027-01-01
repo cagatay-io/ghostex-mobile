@@ -2570,7 +2570,7 @@
  "Pair again": "Réassocier",
  "Pair this phone first, or answer it on the computer.": "Associez d'abord ce téléphone, ou répondez sur l'ordinateur.",
  "Pair this phone with W": "Associer ce téléphone avec W",
- "Pair this phone with madda@100.77.81.4": "Associer ce téléphone avec madda@100.77.81.4",
+ "Pair this phone with madda@100.x.y.z": "Associer ce téléphone avec madda@100.x.y.z",
  "Paired": "Associé",
  "Paired as madda · Sep 3 · connected now": "Associé comme madda · 3 sept. · connecté maintenant",
  "Paired before Ghostex 11.1.0, so it no longer connects. Pair it again, or remove it.": "Associé avant Ghostex 11.1.0, donc il ne se connecte plus. Associez-le de nouveau, ou retirez-le.",

@@ -2572,7 +2572,7 @@
  "Pair again": "重新配对",
  "Pair this phone first, or answer it on the computer.": "请先配对这台手机，或在电脑上回答。",
  "Pair this phone with W": "将这部手机与 W 配对",
- "Pair this phone with madda@100.77.81.4": "将这部手机与 madda@100.77.81.4 配对",
+ "Pair this phone with madda@100.x.y.z": "将这部手机与 madda@100.x.y.z 配对",
  "Paired": "已配对",
  "Paired as madda · Sep 3 · connected now": "以 madda 配对 · 9月3日 · 当前已连接",
  "Paired before Ghostex 11.1.0, so it no longer connects. Pair it again, or remove it.": "在 Ghostex 11.1.0 之前配对，因此无法再连接。请重新配对，或将其移除。",
