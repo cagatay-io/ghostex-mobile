@@ -474,11 +474,14 @@ export const mainCount = (inbox: InboxList): number => inbox.pings + inbox.revie
 
 /**
  * A ping's place among the others in Urgent, over all projects: the newest first (`ping_order` in the desktop's copy,
- * with the user's words). Secret requests still lead, then what the computer itself is asked for, the newest first in
- * both. An approval that names no time waits now, so it is the newest.
+ * with the user's words). Secret requests still lead, then the other notices: what the computer
+ * itself is asked for, and an approval, a sign-in or a usage limit, the newest first in both. An
+ * approval that names no time waits now, so it is the newest.
  */
 export function byPingOrder(left: InboxItem, right: InboxItem): number {
-  const rank = (item: InboxItem): number => (item.kind === 'secret' ? 0 : item.approval !== null ? 1 : 2);
+  const isNotice = (item: InboxItem): boolean =>
+    item.approval !== null || item.kind === 'approval' || item.kind === 'wait';
+  const rank = (item: InboxItem): number => (item.kind === 'secret' ? 0 : isNotice(item) ? 1 : 2);
   const at = (item: InboxItem): number => item.at ?? Number.MAX_SAFE_INTEGER;
   return rank(left) - rank(right) || at(right) - at(left);
 }

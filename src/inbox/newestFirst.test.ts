@@ -15,7 +15,7 @@ const project = (projectId: string, pings: unknown[]) => ({ projectId, name: pro
 
 const projects = parseInbox('m', {
   projects: [
-    project('a', [row('secret-old', 10, 'secret'), row('a-new', 50), row('a-old', 20)]),
+    project('a', [row('secret-old', 10, 'secret'), row('a-new', 50), row('a-old', 20), row('approval-old', 12, 'approval')]),
     project('b', [row('secret-new', 15, 'secret'), row('b-now', null, 'approval'), row('b-newest', 60), row('b-middle', 30)]),
   ],
 });
@@ -23,7 +23,7 @@ const list = joinedInbox([{ machineId: 'm', name: 'Computer', online: true, proj
   gone: {},
   notSent: {},
 });
-const NEWEST_FIRST = ['secret-new', 'secret-old', 'b-now', 'b-newest', 'a-new', 'b-middle', 'a-old'];
+const NEWEST_FIRST = ['secret-new', 'secret-old', 'b-now', 'approval-old', 'b-newest', 'a-new', 'b-middle', 'a-old'];
 
 test('Urgent is newest first over all projects', () => {
   expect(urgentIn(list).map(({ item }) => item.id)).toEqual(NEWEST_FIRST);
