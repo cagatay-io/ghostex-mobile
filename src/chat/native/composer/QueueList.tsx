@@ -12,7 +12,7 @@ import { coreText } from '../../../i18n/coreText';
 import { t } from '../../../i18n';
 import { fill } from '../../../i18n/fill';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, PanResponder, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { create } from 'zustand';
 
 import type { UserAction } from '../../rust/actions';
@@ -20,6 +20,7 @@ import type { ChatDocument, QueuedPrompt, QueuedSuggestion } from '../../rust/do
 import { Glyph, type GlyphName } from './icons';
 import { Glyph as CardGlyph } from '../cards/icons';
 import { suggestionIcon } from '../cards/InboxStatuses';
+import { ToneButton } from '../cards/ToneCard';
 import { PictureTile } from './AttachmentPreviews';
 import { Markdown } from '../transcript/markdown/Markdown';
 import { Sheet } from './Sheet';
@@ -239,7 +240,16 @@ export function QueueList({
           {detail}
         </Text>
       ) : null}
-      <QueuedMessageSheet prompt={openedPrompt} dispatch={dispatch} onClose={() => setOpened(null)} />
+      <QueuedMessageSheet
+        prompt={openedPrompt}
+        actions={
+          openedPrompt === undefined
+            ? []
+            : rowActions(openedPrompt, capabilities, blocked, document.sendFailureCardPromptId === openedPrompt.id)
+        }
+        dispatch={dispatch}
+        onClose={() => setOpened(null)}
+      />
     </View>
   );
 }
@@ -253,10 +263,13 @@ export function QueueList({
  */
 function QueuedMessageSheet({
   prompt,
+  actions,
   dispatch,
   onClose,
 }: {
   prompt: QueuedPrompt | undefined;
+  /** The row's own buttons (`rowActions`). */
+  actions: readonly RowAction[];
   dispatch: (action: UserAction) => void;
   onClose: () => void;
 }) {
@@ -273,6 +286,17 @@ function QueuedMessageSheet({
       : prompt.state === 'failed'
         ? coreText('Not sent')
         : coreText((prompt.waitLabel ?? '').trim());
+  const footButton = ({ name, label, action }: RowAction) => (
+    <ToneButton
+      key={name}
+      label={t(label)}
+      kind={name === 'remove' && (prompt?.removeLabel ?? '').length === 0 ? 'danger' : 'secondary'}
+      onPress={() => {
+        dispatch(action);
+        if (name !== 'pause' && name !== 'retry') onClose();
+      }}
+    />
+  );
   return (
     <Sheet
       visible={prompt !== undefined}
@@ -284,7 +308,15 @@ function QueuedMessageSheet({
       {prompt !== undefined ? (
         <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetContent}>
           {(prompt.suggestions ?? []).length > 0 ? (
-            <QueuedSuggestions suggestions={prompt.suggestions ?? []} going={prompt.busy} dispatch={dispatch} />
+            <QueuedSuggestions
+              suggestions={prompt.suggestions ?? []}
+              going={
+                prompt.busy ||
+                // The foot's Take back is a single suggestion's own.
+                (prompt.suggestions?.length === 1 && actions.some((entry) => entry.name === 'remove'))
+              }
+              dispatch={dispatch}
+            />
           ) : null}
           {marked.length > 0 ? (
             <Markdown
@@ -308,6 +340,17 @@ function QueuedMessageSheet({
             </View>
           ) : null}
         </ScrollView>
+      ) : null}
+      {actions.length > 0 ? (
+        // CDXC:SessionChat 2027-01-01 DECISION: User, of the desktop's popup: "put buttons bottom right here like we do
+        // for other cards so i can action on a queued message easier please". Delete stands apart at the left, Send now
+        // is the last; all but Pause and Retry close the sheet (queued_prompt_panel.rs `queued_prompt_foot`).
+        <View style={styles.sheetFoot}>
+          {actions.filter((entry) => entry.name === 'remove').map(footButton)}
+          <View style={styles.sheetFootRight}>
+            {actions.filter((entry) => entry.name !== 'remove').map(footButton)}
+          </View>
+        </View>
       ) : null}
     </Sheet>
   );
@@ -366,6 +409,74 @@ function waitReason(prompt: QueuedPrompt): string {
   return prompt.state === 'failed' ? '' : coreText((prompt.waitReason ?? '').trim());
 }
 
+type RowAction = {
+  name: 'retry' | 'edit' | 'pause' | 'send' | 'remove';
+  glyph: GlyphName;
+  label: string;
+  action: UserAction;
+  words?: boolean;
+};
+
+/**
+ * What a queued message can do now, in its buttons' order: the row's and its sheet's. A row on its way to the agent
+ * can't be changed any more, so it has none (desktop native_chat/queue.rs `queue_row_actions`).
+ */
+function rowActions(
+  prompt: QueuedPrompt,
+  capabilities: ChatDocument['queue']['capabilities'],
+  blocked: boolean,
+  onCard: boolean,
+): RowAction[] {
+  if (prompt.busy) return [];
+  const failed = prompt.state === 'failed';
+  const paused = prompt.paused === true;
+  const removeLabel = coreText(prompt.removeLabel ?? '');
+  const actions: (RowAction & { show: boolean })[] = [
+    {
+      name: 'retry',
+      glyph: 'refresh',
+      label: 'Retry',
+      action: { type: 'retryQueue', promptId: prompt.id },
+      show: capabilities.canRetry && failed && !onCard && !blocked,
+      words: true,
+    },
+    {
+      name: 'edit',
+      glyph: 'pencil',
+      label: 'Edit',
+      action: { type: 'removeQueue', promptId: prompt.id, edit: true },
+      show: capabilities.canEdit,
+    },
+    // CDXC:SessionChat 2026-12-12 DECISION: User: "let me please pause sending a queued item so it stays bottom of
+    // queue". Pause / Resume sits beside Send now as on the desktop (native_chat/queue.rs); gxserver keeps a paused row
+    // at the bottom and never sends it on its own (session_chat_queue.rs `deliverable_head`).
+    {
+      name: 'pause',
+      glyph: paused ? 'player-play' : 'mode-pause',
+      label: paused ? 'Resume' : 'Pause',
+      action: { type: 'pauseQueue', promptId: prompt.id, paused: !paused },
+      show: prompt.canPause === true,
+      words: true,
+    },
+    {
+      name: 'send',
+      glyph: 'arrow-up',
+      label: 'Send now',
+      action: { type: 'sendQueue', promptId: prompt.id },
+      show: capabilities.canSendNow && !blocked,
+    },
+    {
+      // Taking queued suggestions out puts them back in the Inbox.
+      name: 'remove',
+      glyph: removeLabel.length > 0 ? 'arrow-back-up' : 'trash',
+      label: removeLabel.length > 0 ? removeLabel : 'Delete',
+      action: { type: 'removeQueue', promptId: prompt.id },
+      show: capabilities.canRemove,
+    },
+  ];
+  return actions.filter((entry) => entry.show);
+}
+
 function QueueRow({
   prompt,
   index,
@@ -416,7 +527,6 @@ function QueueRow({
   const moreLines = prompt.moreLines ?? '';
   const fullText = prompt.fullText ?? '';
   const pictures = prompt.images?.length ?? 0;
-  const removeLabel = coreText(prompt.removeLabel ?? '');
   // A row gxserver has not answered for yet (core `QUEUEING_PROMPT_ID_PREFIX`) has no id to show it by; a suggestion's
   // is known by the suggestion.
   const opens = !prompt.id.startsWith('queueing:') || (prompt.suggestions ?? []).length > 0;
@@ -465,46 +575,7 @@ function QueueRow({
     }),
   ).current;
 
-  // A row on its way to the agent can't be changed any more, so it has no buttons (desktop native_chat/queue.rs).
-  const actions: { glyph: GlyphName; label: string; action: UserAction; show: boolean; words?: boolean }[] = [
-    {
-      glyph: 'refresh',
-      label: 'Retry',
-      action: { type: 'retryQueue', promptId: prompt.id },
-      show: capabilities.canRetry && failed && !onCard && !blocked,
-      words: true,
-    },
-    {
-      glyph: 'pencil',
-      label: 'Edit',
-      action: { type: 'removeQueue', promptId: prompt.id, edit: true },
-      show: capabilities.canEdit,
-    },
-    // CDXC:SessionChat 2026-12-12 DECISION: User: "let me please pause sending a queued item so it stays bottom of
-    // queue". Pause / Resume sits beside Send now as on the desktop (native_chat/queue.rs); gxserver keeps a paused row
-    // at the bottom and never sends it on its own (session_chat_queue.rs `deliverable_head`).
-    {
-      glyph: paused ? 'player-play' : 'mode-pause',
-      label: paused ? 'Resume' : 'Pause',
-      action: { type: 'pauseQueue', promptId: prompt.id, paused: !paused },
-      show: prompt.canPause === true,
-      words: true,
-    },
-    {
-      glyph: 'arrow-up',
-      label: 'Send now',
-      action: { type: 'sendQueue', promptId: prompt.id },
-      show: capabilities.canSendNow && !blocked,
-    },
-    {
-      // Taking queued suggestions out puts them back in the Inbox.
-      glyph: removeLabel.length > 0 ? 'arrow-back-up' : 'trash',
-      label: removeLabel.length > 0 ? removeLabel : 'Delete',
-      action: { type: 'removeQueue', promptId: prompt.id },
-      show: capabilities.canRemove,
-    },
-  ];
-
+  const actions = rowActions(prompt, capabilities, blocked, onCard);
   const why = failed ? whyNotSent(prompt.errorMessage) : '';
   return (
     <Animated.View
@@ -589,7 +660,6 @@ function QueueRow({
           </View>
           <View style={styles.actions}>
             {actions
-              .filter((entry) => entry.show && !busy)
               .map((entry) => (
                 <Pressable
                   key={entry.glyph === 'player-play' ? 'mode-pause' : entry.glyph}
@@ -696,5 +766,15 @@ const useStyles = themedStyles((P) => ({
     lineHeight: SUGGESTION_LINE,
   },
   suggestionBack: { width: 40, height: 40, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  sheetFoot: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: P.ink(0.08),
+  },
+  sheetFootRight: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 6 },
   sheetPictures: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
 }));
