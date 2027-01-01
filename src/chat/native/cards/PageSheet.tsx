@@ -93,6 +93,7 @@ import { usePageArtBackdrop, type PageOrigin, type SheetSize } from './pageArtBa
 import { PAGE_BAR_SCRIPT, pageBarPressScript, type PageBarHost } from './pageBar';
 import { useSwipeBack } from './swipeBack';
 import {
+  LIGHT_CARDS_SCRIPT,
   PAGE_BACK_SCRIPT,
   PAGE_LAID_OUT_SCRIPT,
   PAGE_SCRIPT,
@@ -208,17 +209,21 @@ function askMenuScript(inMenu: boolean): string {
 })();true;`;
 }
 
+/** How wide a page's large pictures come, in the screen's own pixels: one of phone_pictures.rs `WIDTHS`. */
+const PICTURE_WIDTH = 1080;
+
 /**
  * `path` asking the page for no Dark / Light switch of its own, which the sheet's ⋯ menu holds
  * (`?gx-theme-menu=1`, server/src/visual_pages/serve.rs `THEME_MENU_QUERY`), and for its large
  * pictures as their own files the WebView caches, which the page script's viewer takes
- * (`?gx-assets=1`, server/src/visual_pages/assets.rs). A gxserver from before either ignores it.
+ * (`?gx-assets=1`, server/src/visual_pages/assets.rs), at the width a phone shows them
+ * (`?gx-pictures=1080`, server/src/visual_pages/phone_pictures.rs). A gxserver from before any of them ignores it.
  */
 function withThemeMenuQuery(path: string): string {
   const hash = path.indexOf('#');
   let base = hash < 0 ? path : path.slice(0, hash);
   const fragment = hash < 0 ? '' : path.slice(hash);
-  for (const wanted of ['gx-theme-menu=1', 'gx-assets=1']) {
+  for (const wanted of ['gx-theme-menu=1', 'gx-assets=1', `gx-pictures=${PICTURE_WIDTH}`]) {
     if (!new RegExp(`[?&]${wanted}(&|$)`, 'u').test(base)) base = `${base}${base.includes('?') ? '&' : '?'}${wanted}`;
   }
   return `${base}${fragment}`;
@@ -492,6 +497,7 @@ export function PageSheet({
     () =>
       [
         pageSleepGuardScript(waiting),
+        LIGHT_CARDS_SCRIPT,
         PAGE_SCRIPT,
         dictation.available ? PAGE_DICTATION_SCRIPT : null,
         artBackdrop.glassScript,
@@ -502,7 +508,7 @@ export function PageSheet({
   );
   const afterContentScript = useMemo(
     () =>
-      `${PAGE_SCRIPT}\n${artBackdrop.glassScript}\n${LINK_LONG_PRESS_SCRIPT}\n${askMenuScript(canAskForChanges)}\nif(window.__gxWaiting){if(window.__gxSetWaiting)window.__gxSetWaiting(true);${PAGE_LAID_OUT_SCRIPT}}\ntrue;`,
+      `${LIGHT_CARDS_SCRIPT}\n${PAGE_SCRIPT}\n${artBackdrop.glassScript}\n${LINK_LONG_PRESS_SCRIPT}\n${askMenuScript(canAskForChanges)}\nif(window.__gxWaiting){if(window.__gxSetWaiting)window.__gxSetWaiting(true);${PAGE_LAID_OUT_SCRIPT}}\ntrue;`,
     [artBackdrop.glassScript, canAskForChanges],
   );
   useEffect(() => {
