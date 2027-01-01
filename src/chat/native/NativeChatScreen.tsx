@@ -54,7 +54,7 @@ import type { RootStackParamList } from '../../navigation/types';
 import { classifyMachineLink, visualPageAddress, type ComputerAddress } from '../../webPreview/machineLinks';
 import { useOpenMachineLink } from '../../webPreview/useOpenMachineLink';
 import type { ChatViewRequest } from '../rust/effects';
-import type { ChatDocument, NativeSwitchOffer } from '../rust/document';
+import type { ChatDocument, NativeSwitchOffer, PageStep } from '../rust/document';
 import { chatMachineLink } from '../rust/machine-link';
 import { rustChatKey } from '../rust/host';
 import { notePaintedRoom } from '../rust/paintedChat';
@@ -294,6 +294,15 @@ export default function NativeChatScreen({
     },
     [hiddenChat],
   );
+  /** Where the open page stands in the Chat Resources list, while it is one opened from there. */
+  const [pageStep, setPageStep] = useState<{ page: ComputerAddress; step: PageStep } | null>(null);
+  const openPage = useCallback(
+    (next: ComputerAddress, step?: PageStep) => {
+      setPageStep(step === undefined ? null : { page: next, step });
+      setPage(next);
+    },
+    [setPage],
+  );
   // The GBot whose settings the "GBot added" card's Open settings opened (the core's `openGbotSettings`).
   // A "Routine set" card's Edit opens the same sheet on its Routines tab (`editGbotRoutine`).
   const [gbotSettings, setGbotSettings] = useState<{ botId: string; tab?: GbotSettingsTab } | null>(null);
@@ -310,7 +319,7 @@ export default function NativeChatScreen({
     requestSwitchToTerminal,
     openHandoff,
     openChiefAgentChange,
-    setPage,
+    openPage,
     setGbotSettings,
     parked,
   );
@@ -318,6 +327,11 @@ export default function NativeChatScreen({
   useChatExtensionUndo(chat, document?.chatExtensionUndo ?? null, showUndo);
   const openPageLink = usePageLinks(machine, projectId, setPage, show);
   const closePage = useCallback(() => setPage(null), [setPage]);
+  const dispatchChat = chat.dispatch;
+  const stepPage = useCallback(
+    (from: string, back: boolean) => dispatchChat({ type: 'stepPage', from, back }),
+    [dispatchChat],
+  );
   // Undo on what this chat's page sent opens it again (`cards/pageReopen.ts`).
   const inView = visible && !parked && screenFocused;
   useEffect(
@@ -1335,6 +1349,7 @@ export default function NativeChatScreen({
                   starredPages={document?.starredPages ?? []}
                   onClose={closePage}
                   {...(pageIdOfPath(page?.path ?? '') !== null ? { onHide: hidePage } : {})}
+                  {...(pageStep !== null && pageStep.page === page ? { step: pageStep.step, onStep: stepPage } : {})}
                   onOpenLink={openPageLink}
                 />
                 <ResourceSheet chat={chat} document={document} />
@@ -1454,7 +1469,7 @@ function useChatViewRequests(
   onCoreSwitchToTerminal: () => void,
   onHandoff: (request: HandoffRequest) => void,
   onChangeChiefAgent: (pick: ChiefAgentPick) => void,
-  onOpenPage: (page: ComputerAddress) => void,
+  onOpenPage: (page: ComputerAddress, step?: PageStep) => void,
   onOpenGbotSettings: (settings: { botId: string; tab?: GbotSettingsTab }) => void,
   parked: boolean,
 ): {
@@ -1577,7 +1592,7 @@ function useChatViewRequests(
               // A page card's Open (or a link to a published page) opens the chat's page sheet.
               const page = visualPageAddress(request.target.url);
               if (page !== null) {
-                onOpenPage(page);
+                onOpenPage(page, request.target.step);
                 return;
               }
               // An address the session printed is the computer's (`webPreview/machineLinks.ts`).

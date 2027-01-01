@@ -1399,7 +1399,14 @@ export type OpenQuestionsState = {
   filters?: { id: 'all' | 'html' | 'qa' | 'charts'; label: string; count: number }[];
   /** The picked filter's id; `questionListFilter` picks one. */
   filter?: string;
+  /** The words the list is searched for; they stay when it closes. */
+  query?: string;
+  /** What the list last opened, or a page's Previous or Next stepped to: its row reads "Last opened". */
+  lastOpened?: string;
 };
+
+/** Where an open page stands among the pages of the list it was opened from, from 1. */
+export type PageStep = { at: number; of: number };
 
 /** One folding section of the ? pill's list (gx-chat-core `questions/open_questions.rs`). */
 export type QuestionListSection = {

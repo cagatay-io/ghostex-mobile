@@ -24,6 +24,7 @@
  */
 
 import type { ChatCoreClockFormat } from './clockFormat';
+import type { PageStep } from './document';
 
 /** A client-storage record the chat owns: the catalog store id plus the per-session suffix. */
 export type ChatStorageKey = { store: string; suffix: string };
@@ -240,7 +241,7 @@ export type ChatCoreEffect =
   | { type: 'swapComposerText'; expected: string; content: string }
   | {
       type: 'open';
-      target: { kind: 'url'; url: string } | { kind: 'file'; path: string; line?: number; column?: number };
+      target: { kind: 'url'; url: string; step?: PageStep } | { kind: 'file'; path: string; line?: number; column?: number };
     }
   | { type: 'copy'; text: string }
   | { type: 'toast'; level: string; message: string }
