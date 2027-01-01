@@ -141,6 +141,8 @@ export type InboxItem = {
   reply: InboxReply | null;
   /** A suggestion's Comment + queue: `words` are those of a comment that was taken back. Null where none is taken. */
   comment: { words: string; command: Record<string, unknown> } | null;
+  /** A suggestion's Queue & Pause; null from a Ghostex that would send it. */
+  pause: InboxAnswer | null;
   /** Set on a secret request, which has no answers and no reply of its own; null for the rest. */
   secret: InboxSecret | null;
   /** The command that marks a finished item seen. */
@@ -301,6 +303,7 @@ function itemOf(row: Fields): InboxItem {
   const link = fields(row.link);
   const reply = fields(row.reply);
   const comment = fields(row.comment);
+  const pause = fields(row.pause);
   const secret = fields(row.secret);
   const pageMenu = fields(row.pageMenu);
   const suggestion = fields(row.suggestionType);
@@ -369,6 +372,10 @@ function itemOf(row: Fields): InboxItem {
     reply:
       typeof reply.command === 'object' && reply.command !== null
         ? { name: text(reply.name), command: fields(reply.command) }
+        : null,
+    pause:
+      typeof pause.command === 'object' && pause.command !== null
+        ? { label: coreText(text(pause.label)), command: pause.command }
         : null,
     comment:
       typeof comment.command === 'object' && comment.command !== null

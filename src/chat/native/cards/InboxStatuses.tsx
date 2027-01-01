@@ -660,7 +660,10 @@ export function SuggestionFoot({
   const given = obj(actions.reply);
   const reply = given === null ? null : toChat(given);
   const doIt = obj(actions.doIt);
-  const guard = useAnswerGuard(card, [...quiet, doIt].map((action) => realStr(action, 'label')));
+  // Queue & Pause, left of Queue it: absent from a gxserver that would send it.
+  const pause = obj(actions.pause);
+  const pauseCommand = pause === null ? null : obj(pause.command);
+  const guard = useAnswerGuard(card, [...quiet, pause, doIt].map((action) => realStr(action, 'label')));
   const comment = obj(actions.comment);
   const commented = useReplyDraft(scope, comment !== null ? str(comment, 'key') : null) || str(comment, 'words');
   const openReply = (target: JsonRecord) => {
@@ -701,6 +704,18 @@ export function SuggestionFoot({
             hasDot={commented.trim().length > 0}
             disabled={busy}
             onPress={() => openReply(comment)}
+          />
+        ) : null}
+        {pause !== null && pauseCommand !== null ? (
+          <WorkButton
+            iconOnly
+            icon="player-pause"
+            label={coreText(str(pause, 'label'))}
+            disabled={busy}
+            onPress={(queueWaits ? guard.press : guard.tapThrough)(() => {
+              if (onQueue !== undefined) onQueue(pauseCommand);
+              else if (guard.armed()) dispatch(pauseCommand as never);
+            })}
           />
         ) : null}
         {doIt !== null ? (
