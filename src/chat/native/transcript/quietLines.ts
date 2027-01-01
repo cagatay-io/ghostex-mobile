@@ -103,6 +103,12 @@ export function withoutHeldCards(index: WorkCardIndex, document: ChatDocument | 
   return { ...index, byAnchor };
 }
 
+/** What of `row` stays in view while `line` is shut (gx-chat-core `QuietStretch::tail_at`). */
+export function tailAt(line: QuietStretch, row: number): NonNullable<QuietStretch['tail']> | null {
+  if (line.tail?.row === row) return line.tail;
+  return line.kept?.find((kept) => kept.row === row) ?? null;
+}
+
 /** The work item cards `line` holds. */
 export function lineCards(lines: QuietLines, line: QuietStretch): JsonRecord[] {
   const held = line.cards ?? [];

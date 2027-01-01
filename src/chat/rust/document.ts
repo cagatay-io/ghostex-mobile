@@ -387,6 +387,9 @@ export type QuietStretch = {
   /** Not drawn while it is shut: older compactions alone. */
   hidden?: boolean;
   tail?: { row: number; turns: QuietTurnTail[] };
+  /** Rows inside the line that stay in view while it goes on past them: what threads sent. One without
+   *  `turns` is a row of its own, which an opened line leaves off its rail too. */
+  kept?: { row: number; turns: QuietTurnTail[] }[];
   /** The keys of the work item lines the line holds, drawn at the top of the opened line. */
   cards?: string[];
   /** How the finished turns the line holds draw once it is open; absent when they draw as in the
