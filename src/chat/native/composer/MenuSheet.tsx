@@ -307,15 +307,7 @@ export function MenuSheet({
 
   // The `confirm` row or tile waiting for its second tap; any other tap in the sheet, or the sheet closing, ends it.
   const confirm = useConfirmInPlace(page !== null);
-  const { fontScale } = useWindowDimensions();
-  const question =
-    liveChat && fontScale >= TILES_ICONS_ONLY_FONT_SCALE
-      ? page?.rows
-          .flatMap((row) => rowsOf(row.tiles))
-          .find((tile) => num(tile, 'slot') !== null && isTrue(tile, 'confirm') && confirm.isArmed(confirmKey(tile)))
-      : undefined;
-  const lastTiles = question && page?.rows.filter((row) => Array.isArray(row.tiles)).at(-1);
-  // A withdrawn offer must not come back armed. A tile becoming a lone row is still the same offer.
+  // A withdrawn offer must not come back armed.
   useLayoutEffect(() => {
     if (!liveChat) return;
     const armed = (row: MenuRow) =>
@@ -366,7 +358,7 @@ export function MenuSheet({
           {opened.length === 0 && search && page.rows.length === 0 ? (
             <Text style={styles.empty}>No matches</Text>
           ) : null}
-          {page.rows.map((row, index) => [
+          {page.rows.map((row, index) => (
             <MenuRowView
               key={`${index}:${str(row, 'id') || str(row, 'label')}`}
               row={row}
@@ -378,16 +370,8 @@ export function MenuSheet({
                 setPath([...opened, { id: child.id ?? '', label: submenuTitle }]);
               }}
               confirm={confirm}
-            />,
-            question && row === lastTiles ? (
-              <View key="question" style={styles.tileNote}>
-                <Text
-                  style={[styles.label, styles.center]}
-                >{`${num(question, 'slot')} · ${t(str(question, 'label'))}`}</Text>
-                <Text style={[styles.label, styles.center, styles.question]}>{ChatMenuCopy.confirm}</Text>
-              </View>
-            ) : null,
-          ])}
+            />
+          ))}
         </ScrollView>
       ) : null}
     </Sheet>
@@ -400,11 +384,9 @@ export function MenuSheet({
  */
 const confirmKey = (row: MenuRow): string => JSON.stringify(row.command);
 
-function spokenName(row: MenuRow, label: string, armed: boolean): string {
+function spokenName(row: MenuRow, label: string): string {
   const slot = num(row, 'slot');
-  if (slot === null) return armed ? CONFIRM_ARMED_LABEL : label;
-  const name = ChatMenuCopy.position(slot, label);
-  return armed ? `${name}. ${ChatMenuCopy.confirm}` : name;
+  return slot === null ? label : ChatMenuCopy.position(slot, label);
 }
 
 export function MenuRowView({
@@ -444,7 +426,7 @@ export function MenuRowView({
   const ownLabel = shortcut ? t(str(row, 'label')) : str(row, 'label');
   const asks = confirm !== undefined && isTrue(row, 'confirm');
   const armed = asks && confirm.isArmed(confirmKey(row));
-  const label = armed ? (shortcut ? ChatMenuCopy.confirm : CONFIRM_ARMED_LABEL) : ownLabel;
+  const label = armed ? CONFIRM_ARMED_LABEL : ownLabel;
   const destructive = isTrue(row, 'destructive');
   if (isTrue(row, 'heading')) {
     const description = str(row, 'description');
@@ -480,7 +462,7 @@ export function MenuRowView({
     <Pressable
       accessibilityRole={turnedOn === null ? 'menuitem' : 'switch'}
       accessibilityState={{ disabled, checked: turnedOn ?? checked }}
-      accessibilityLabel={spokenName(row, ownLabel, armed)}
+      accessibilityLabel={spokenName(row, label)}
       {...(asks ? ANSWER_TOUCH : {})}
       // VoiceOver reads the row as one element, so its (i) text is the row's hint.
       {...(info.length > 0 ? { accessibilityHint: info.replace(/\n/gu, ' ') } : {})}
@@ -493,7 +475,12 @@ export function MenuRowView({
           confirm.press(confirmKey(row), () => onRun(command, isTrue(row, 'keepOpen')));
         else if (command !== null) onRun(command, isTrue(row, 'keepOpen'));
       }}
-      style={({ pressed }) => [styles.row, pressed ? styles.rowPressed : null, disabled ? styles.rowDisabled : null]}
+      style={({ pressed }) => [
+        styles.row,
+        pressed ? styles.rowPressed : null,
+        armed ? styles.armed : null,
+        disabled ? styles.rowDisabled : null,
+      ]}
     >
       {character.length > 0 ? (
         <Text style={styles.character} accessibilityElementsHidden importantForAccessibility="no">
@@ -510,7 +497,7 @@ export function MenuRowView({
       <View style={styles.rowText}>
         <View style={styles.labelLine}>
           <Text
-            style={[styles.label, styles.labelText, destructive ? { color: P.error } : null]}
+            style={[styles.label, styles.labelText, destructive ? { color: P.error } : null, armed ? styles.armedLabel : null]}
             numberOfLines={shortcut || command?.action === 'runChatAction' ? undefined : 2}
           >
             {label}
@@ -651,7 +638,8 @@ function MenuTilesRow({
         const ownLabel = shortcut ? t(str(tile, 'label')) : str(tile, 'label');
         const asks = confirm !== undefined && isTrue(tile, 'confirm');
         const armed = asks && confirm.isArmed(confirmKey(tile));
-        const label = armed && !shortcut ? CONFIRM_ARMED_LABEL : ownLabel;
+        const label = armed ? CONFIRM_ARMED_LABEL : ownLabel;
+        const lines = shortcut ? undefined : 2;
         const children = Array.isArray(tile.children) ? (tile.children as MenuRow[]) : null;
         const command = obj(tile.command);
         const disabled = isTrue(tile, 'disabled') || (children === null && command === null);
@@ -666,7 +654,7 @@ function MenuTilesRow({
             key={str(tile, 'id') || str(tile, 'tileKey')}
             accessibilityRole="menuitem"
             accessibilityState={{ disabled, checked }}
-            accessibilityLabel={spokenName(tile, ownLabel, armed)}
+            accessibilityLabel={spokenName(tile, label)}
             {...(asks ? ANSWER_TOUCH : {})}
             disabled={disabled}
             onPress={() => {
@@ -678,24 +666,15 @@ function MenuTilesRow({
             style={({ pressed }) => [
               styles.tile,
               iconsOnly ? styles.tileIconOnly : null,
-              checked || (iconsOnly && asks && shortcut) ? styles.tileChecked : null,
-              iconsOnly && asks && shortcut && !armed && !checked && styles.tilePending,
+              checked ? styles.tileChecked : null,
               pressed ? styles.tilePressed : null,
+              armed ? styles.armed : null,
               disabled ? styles.rowDisabled : null,
             ]}
           >
             {icon}
-            {!iconsOnly && shortcut && asks ? (
-              <View style={styles.confirmLabels} accessible={false}>
-                <Text accessible={false} style={[styles.tileLabel, styles.full, armed && styles.invisible]}>
-                  {t(str(tile, 'tileLabel')) || ownLabel}
-                </Text>
-                <Text accessible={false} style={[styles.tileLabel, styles.overName, !armed && styles.invisible]}>
-                  {ChatMenuCopy.confirm}
-                </Text>
-              </View>
-            ) : iconsOnly && (!armed || shortcut) ? null : (
-              <Text style={styles.tileLabel} numberOfLines={shortcut ? undefined : 2}>
+            {iconsOnly && !armed ? null : (
+              <Text style={[styles.tileLabel, armed ? styles.armedLabel : null]} numberOfLines={lines}>
                 {shortcut ? t(str(tile, 'tileLabel')) || label : armed ? label : str(tile, 'tileLabel') || label}
               </Text>
             )}
@@ -761,6 +740,9 @@ const useStyles = themedStyles((P) => ({
     borderRadius: 10,
   },
   rowPressed: { backgroundColor: P.controlPressed },
+  // Waiting for its second tap: the links sheet's armed look (SessionLinksSheet.tsx), so the question can't be missed.
+  armed: { backgroundColor: P.destructiveFill },
+  armedLabel: { color: P.error, fontWeight: '600' },
   // The quick row, styled like the session card's (components/sessions/ContextMenu.tsx `quickRow`).
   tiles: { flexDirection: 'row', gap: 6, paddingHorizontal: 4, paddingTop: 2, paddingBottom: 6 },
   tile: {
@@ -787,14 +769,6 @@ const useStyles = themedStyles((P) => ({
     backgroundColor: P.controlPressed,
   },
   tileInfo: { alignSelf: 'center', width: 44, height: 44 },
-  tilePending: { borderColor: 'transparent' },
-  confirmLabels: { flexDirection: 'row', width: '100%', alignItems: 'center' },
-  full: { width: '100%' },
-  // WHY: Both captions overlap in layout so the row keeps its height when the question replaces the name.
-  overName: { width: '100%', marginStart: '-100%' },
-  invisible: { opacity: 0 },
-  center: { textAlign: 'center' },
-  question: { fontWeight: '700' },
   tileBadge: { position: 'absolute', top: 6, right: 6 },
   tileChecked: { borderWidth: StyleSheet.hairlineWidth, borderColor: P.menuBorder },
   tilePressed: { opacity: 0.7 },

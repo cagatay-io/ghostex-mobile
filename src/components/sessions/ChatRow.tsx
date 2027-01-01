@@ -21,8 +21,10 @@ import { Animated, I18nManager, Pressable, StyleSheet, Text, View, type ViewInst
 
 import { AGENT_ICONS } from '../../assets/agentIcons.generated';
 import { useWasmMaskedText } from '../../broadcast/wasmMask';
+import { GHOSTEX_AI_STATUS_WORDS, type GhostexAiStatus } from '../../contract/ghostexAiElsewhere';
 import { CHIEF_LABEL } from '../../contract/chief';
 import { isWorker, showsWorkerWorkingDot } from '../../contract/coordinatorTree';
+import { gbotChatSign } from '../../contract/gbots';
 import { resolveGitHostProvider } from '../../contract/gitProvider';
 import type { SessionItem } from '../../contract/grouping';
 import {
@@ -66,7 +68,7 @@ import {
   timerTrailingLabel,
   unsentDotLabel,
 } from './sessionStatus';
-import StatusDotStack from './StatusDotStack';
+import StatusDotStack, { GhostexAiDot } from './StatusDotStack';
 import { ChipGlyph, type WorkChipActions } from './WorkChips';
 
 /** The list's side margin, where a project's arrow stands. */
@@ -88,6 +90,8 @@ const ROW_PADDING = 10;
 
 export type ChatRowProps = {
   item: SessionItem;
+  /** On Ghostex AI's one row: another computer's dot, in place of its own (contract/ghostexAiElsewhere.ts). */
+  elsewhere?: GhostexAiStatus | null;
   /** The chat that is open. */
   active: boolean;
   /** The computer whose list this is; the chat itself may run on another one (`item.machineId`). */
@@ -153,9 +157,19 @@ function ChatRow(props: ChatRowProps) {
   const away = useAway(machineId);
   const awayOpacity = useAwayOpacity(away);
   const awayValue = useAwayValue(machineId, away);
+  const elsewhere = props.elsewhere ?? null;
+  const spokenValue =
+    elsewhere === null
+      ? awayValue
+      : {
+          text: [`${GHOSTEX_AI_STATUS_WORDS[elsewhere]} on another computer`, awayValue?.text]
+            .filter(Boolean)
+            .join(', '),
+        };
   const opacity = useMemo(() => Animated.multiply(flash, awayOpacity), [flash, awayOpacity]);
   const shake = useRenameShake(session);
   const showAge = useSettingsStore((state) => state.settings.sessionsShowLastActive);
+  const gbotSign = gbotChatSign(session);
   const showAgentIcon = useSettingsStore((state) => state.settings.sessionsShowAgentIcons);
   const boldCoordinator = useSettingsStore((state) => state.settings.sessionsBoldCoordinatorTitle);
 
@@ -179,8 +193,11 @@ function ChatRow(props: ChatRowProps) {
   const look = useComputerTabIcon(machineId) ?? PLAIN_COMPUTER;
   /** What the row reads in place of its chat's title. */
   const fixedName = item.chiefRow === true ? CHIEF_LABEL : item.machineFold?.machineLabel;
+  // The row under a GBot's name is what it said last, as on the desktop (native_sidebar/gbots_rows.rs `bot_line`).
+  const said = session.gbotsChat?.main === true ? session.gbotsChat.lastMessage?.text.trim() : undefined;
   const name =
     fixedName ??
+    (said || undefined) ??
     (session.displayTitle.length > 0 ? session.displayTitle : SessionCopy.fallbackTitle);
   const merged =
     !session.linksHidden &&
@@ -224,9 +241,13 @@ function ChatRow(props: ChatRowProps) {
       <PencilGlyph size={18} color={ink.muted} />
     ) : session.isCoordinator && nesting?.containsActive === true ? (
       <View style={[styles.ring, { borderColor: ink.activeRing }]} />
+    ) : gbotSign === 'byGhostexAi' ? (
+      <View accessible accessibilityLabel="Opened by Ghostex AI">
+        <FlowerGlyph size={LIST_ICON} color={ink.muted} />
+      </View>
     ) : session.isCoordinator && session.isChief ? (
       <CrownGlyph size={17} color={ink.crown} />
-    ) : session.isCoordinator ? (
+    ) : session.isCoordinator && gbotSign === undefined ? (
       <CoordinatorGlyph size={19} color={session.isMainCoordinator ? ink.mainCrown : ink.crown} />
     ) : showAgentIcon ? (
       <AgentIcon size={17} color={agentIconColor(iconId, ink.light, ink.text)} />
@@ -246,7 +267,9 @@ function ChatRow(props: ChatRowProps) {
   };
 
   const status =
-    folded !== undefined ? (
+    elsewhere !== null ? (
+      <GhostexAiDot status={elsewhere} size={ds(STATUS_DOT_SIZE)} />
+    ) : folded !== undefined ? (
       <View style={styles.stack}>
         <StatusDotStack
           questionCount={folded.question ? 1 : 0}
@@ -271,7 +294,9 @@ function ChatRow(props: ChatRowProps) {
       <View
         style={[
           styles.dot,
-          { backgroundColor: indicator === null ? SidebarPalette.ROW_QUESTION : DOT_COLOR[indicator] },
+          indicator === 'news'
+            ? { borderWidth: 1.5, borderColor: SidebarPalette.ROW_ATTENTION }
+            : { backgroundColor: indicator === null ? SidebarPalette.ROW_QUESTION : DOT_COLOR[indicator] },
         ]}
       />
     ) : null;
@@ -335,11 +360,13 @@ function ChatRow(props: ChatRowProps) {
   return (
     <Animated.View style={{ opacity: dimSleeping && asleep ? 0.5 : opacity }}>
       <Pressable
+        // Android keeps the last spoken words when label and value go away; a new view starts without any.
+        key={spokenValue === undefined ? 'plain' : 'spoken'}
         ref={rowRef}
         accessibilityRole="button"
         // On Android a value alone would take the place of the words in the row.
-        accessibilityLabel={awayValue === undefined ? undefined : shownName}
-        accessibilityValue={awayValue}
+        accessibilityLabel={spokenValue === undefined ? undefined : shownName}
+        accessibilityValue={spokenValue}
         onPress={() => actions.open(item)}
         onLongPress={openMenu}
         style={({ pressed }) => [

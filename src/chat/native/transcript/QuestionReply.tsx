@@ -32,8 +32,12 @@ import { replyHoldsKey } from '../../rust/secretLike';
 import type { RustChat } from '../../rust/useRustChat';
 import { useChatInView, useOptionalNativeChatUi, useTranscriptEnv } from './context';
 import { ReplySheet } from './ReplySheet';
+import { withOpenNote } from '../cards/answers';
+import { putWorkPanelAside } from '../workPanel/store';
+import { attachSessionKey } from '../../../terminal/sessions';
 import {
   dropReplyDrafts,
+  isOwnDraft,
   keepReplyDraft,
   replyDraft,
   replyDraftRow,
@@ -48,6 +52,8 @@ export type QuestionReplyTarget = {
   tag: string;
   item?: string;
   key?: string;
+  /** The ask's answers that were ticked and not sent yet: the words go as the note beside them. */
+  picks?: readonly string[];
   /**
    * A whole form's or page's id (its dock row's Reply), and what its words go after: its open tags
    * ("Q12 Q13") or, for a page that asks nothing, its mention. They go as one message
@@ -67,6 +73,8 @@ export type QuestionReplyTarget = {
    * message's Mention: the message's reference, gx-chat-core `extras::being_built_reading`).
    */
   pill?: string;
+  /** With `pill`: it goes straight into the chat box, whatever the reply arrow's setting says (a suggestion's Add to Chat). */
+  toChat?: boolean;
   /** With `send`: the words only go through it, with no Reply in chat box (a secret request's Reply). */
   sendOnly?: boolean;
   /**
@@ -75,6 +83,8 @@ export type QuestionReplyTarget = {
    */
   sendLabel?: string;
   hint?: string;
+  /** What it opens with while nothing was typed: a comment that was queued with its suggestion and taken back. */
+  words?: string;
   /**
    * A secret request's Reply: said instead of sending words that hold its key (by their look, or by `holdsTyped`, what
    * is typed in its private field). Such words are never kept as a draft either.
@@ -116,7 +126,7 @@ export type QuestionReplyTarget = {
  */
 export type ReplyOwner = { instanceId: string; machineId: string; projectId: string; sessionId: string };
 
-type Opened = { target: QuestionReplyTarget; owner: ReplyOwner; row: string | null; initial: string };
+type Opened = { target: QuestionReplyTarget; owner: ReplyOwner; row: string; initial: string };
 
 const useQuestionReply = create<{ opened: Opened | null }>(() => ({ opened: null }));
 
@@ -149,6 +159,15 @@ export function useQuestionReplyOwner(): ReplyOwner | null {
   );
 }
 
+/**
+ * The draft row of `target`: the session's one, or a suggestion's own for its comment and for why it is dismissed. Those
+ * are no replies, so a reply begun elsewhere never becomes them (desktop `open_reply_popover`).
+ */
+function draftRowOf(target: QuestionReplyTarget): string {
+  const key = target.key ?? '';
+  return isOwnDraft(key) ? key : (replyDraftRow(target) ?? SESSION_REPLY_ROW);
+}
+
 /** Opens `target`'s Reply in `owner`'s chat; with no owner (outside a chat) there is none to open. */
 export function openQuestionReply(target: QuestionReplyTarget, owner: ReplyOwner | null): void {
   if (owner === null) return;
@@ -161,36 +180,35 @@ export function openQuestionReply(target: QuestionReplyTarget, owner: ReplyOwner
   )
     return;
   const scope = target.scope ?? null;
-  const row = target.sendLabel !== undefined ? null : (replyDraftRow(target) ?? SESSION_REPLY_ROW);
-  const initial = row === null ? (reasons.get(reasonKey(owner, target)) ?? '') : replyDraft(scope, row);
+  const row = draftRowOf(target);
+  const initial = replyDraft(scope, row);
   useQuestionReply.setState({ opened: { target, owner, row, initial } });
 }
 
-/** The last Reply that went out from an Inbox row, while its Undo can bring it back. */
-let lastSent: { target: QuestionReplyTarget; owner: ReplyOwner } | null = null;
+/**
+ * What went out from an Inbox row and its Undo can bring back, by chat and by the row (a Reply) or the draft (a
+ * suggestion's own words).
+ */
+const sentFrom = new Map<string, { target: QuestionReplyTarget; owner: ReplyOwner; scope: ReplyDraftScope | null }>();
+const sentKey = ({ machineId, projectId, sessionId }: ReplyOwner, name: string): string =>
+  [machineId, projectId, sessionId, name].join('\n');
 
 /**
  * After `command`, an Undo of gx-chat-core's: the words of a Reply that still waited (`typed`) are the draft again, and
  * the Reply they were written in opens with them (desktop `reopen_undone_reply`).
  */
-export function reopenReply({ typed, row }: Record<string, unknown>): void {
-  const sent = lastSent;
-  if (typeof typed !== 'string' || sent === null || sent.target.undoable !== row) return;
-  lastSent = null;
-  const { target, owner } = sent;
-  const scope = target.scope ?? null;
-  const draftRow = target.sendLabel !== undefined ? null : (replyDraftRow(target) ?? SESSION_REPLY_ROW);
-  if (scope !== null && draftRow !== null) keepReplyDraft(scope, draftRow, typed);
+export function reopenReply({ typed, row, draft }: Record<string, unknown>, from: ReplyOwner | null): void {
+  const name = typeof draft === 'string' ? draft : row;
+  if (typeof typed !== 'string' || typeof name !== 'string' || from === null) return;
+  const key = sentKey(from, name);
+  const sent = sentFrom.get(key);
+  if (sent === undefined) return;
+  sentFrom.delete(key);
+  const { target, owner, scope } = sent;
+  const draftRow = draftRowOf(target);
+  if (scope !== null) keepReplyDraft(scope, draftRow, typed);
   useQuestionReply.setState({ opened: { target, owner, row: draftRow, initial: typed } });
 }
-
-/**
- * Why a suggestion is dismissed, typed and not sent. It is no reply, so it stays with its own suggestion instead of the
- * session's one Reply draft: a reply begun elsewhere never becomes the reason (desktop `open_reply_popover`).
- */
-const reasons = new Map<string, string>();
-const reasonKey = (owner: ReplyOwner, target: QuestionReplyTarget): string =>
-  [owner.machineId, owner.projectId, owner.sessionId, target.key ?? ''].join('\n');
 
 /**
  * Drops `waiting` (a Reply's opening that waits for a sheet to go) when this chat screen's Reply owner is no longer the
@@ -229,7 +247,7 @@ function namesATag(target: QuestionReplyTarget): boolean {
     .some((tag) => /^([WwQq]\d+|page:[A-Za-z0-9]+)$/.test(tag));
 }
 
-/** Reply in chat box: what `target` answers into the chat box as a pill, with `reply` after it; the kept draft of `scope`'s `row` goes. */
+/** Reply in chat box: what `target` answers into the chat box as a pill, with what is ticked and `reply` after it; the kept draft of `scope`'s `row` goes. */
 function addToChatBox(
   chat: RustChat,
   target: QuestionReplyTarget,
@@ -238,10 +256,10 @@ function addToChatBox(
   row: string | null,
 ): void {
   const { tags, settles } = pillTags(target);
+  const draft = chat.state?.composer.text ?? '';
+  const words = target.picks === undefined ? reply : withOpenNote(target.picks, reply);
   void chat
-    .queryAsync('answerInChatBox', [
-      { draft: chat.state?.composer.text ?? '', name: target.realName ?? target.name ?? '', tags, settles, reply },
-    ])
+    .queryAsync('answerInChatBox', [{ draft, name: target.realName ?? target.name ?? '', tags, settles, reply: words }])
     .then((draft) => {
       if (typeof draft !== 'string' || chat.composer === null) return;
       if (scope !== null && row !== null) dropReplyDrafts(scope, [row]);
@@ -272,19 +290,23 @@ export function QuestionReplyHost({ chat }: { chat: RustChat }) {
   // own, so it takes its chat's (the dock registers it, `replyDrafts.ts`).
   const scope = target === null ? null : (target.scope ?? replyDraftScopeOf(chat.dispatch));
   const row = opened?.row ?? null;
-  const initial = opened === null ? '' : opened.initial.length > 0 ? opened.initial : replyDraft(scope, row);
+  const initial = opened === null ? '' : opened.initial || replyDraft(scope, row) || (target?.words ?? '');
   /*
    * CDXC:SessionChat 2026-11-26 SEE-ALSO: the reply arrow straight to the chat box is opt-in, off;
    * the user decision is on `open_row_reply` in apps/desktop/src/app/native_chat/row_reply.rs.
    */
+  const pill = target?.toChat === true ? target.pill : undefined;
   const direct =
-    target !== null && target.arrow === true && chat.state?.document?.inboxReplyInChat === true && namesATag(target);
+    pill !== undefined ||
+    (target !== null && target.arrow === true && chat.state?.document?.inboxReplyInChat === true && namesATag(target));
   useEffect(() => {
     if (!direct || target === null || self === null) return;
     closeQuestionReplyOf(self);
+    putWorkPanelAside(attachSessionKey(self.machineId, self.sessionId));
     // The sheet's kept words stay for its next opening: nothing of them goes in.
-    addToChatBox(chat, target, '', null, null);
-  }, [direct, target, chat, self]);
+    if (pill !== undefined) dispatch({ type: 'appendToDraft', text: pill, draft: chat.state?.composer.text ?? '' });
+    else addToChatBox(chat, target, '', null, null);
+  }, [direct, target, chat, self, pill, dispatch]);
   const close = () => {
     if (self !== null) closeQuestionReplyOf(self);
   };
@@ -306,11 +328,9 @@ export function QuestionReplyHost({ chat }: { chat: RustChat }) {
       chat={chat}
       initialText={initial}
       onChangeText={
-        target?.sendLabel !== undefined && self !== null
-          ? (text) => reasons.set(reasonKey(self, target), text)
-          : scope !== null && row !== null
-            ? (text) => keepReplyDraft(scope, row, holdsKey(text) ? '' : text)
-            : undefined
+        scope !== null && row !== null
+          ? (text) => keepReplyDraft(scope, row, holdsKey(text) ? '' : text)
+          : undefined
       }
       sendOnly={target?.sendOnly === true}
       refuse={(words) => (holdsKey(words) ? (target?.refuseKeys ?? null) : null)}
@@ -325,6 +345,8 @@ export function QuestionReplyHost({ chat }: { chat: RustChat }) {
         // `questions/answer_pills.rs`, CDXC:Coordinators 2026-11-16 DECISION). It goes also with
         // no words yet, to say them in the chat box, beside other answers.
         if (action === 'add') {
+          // The chat box it goes into is under an open Work panel.
+          if (self !== null) putWorkPanelAside(attachSessionKey(self.machineId, self.sessionId));
           if (target.send !== undefined && target.pill !== undefined) {
             if (scope !== null && row !== null) dropReplyDrafts(scope, [row]);
             dispatch({ type: 'appendToDraft', text: `${target.pill}${text}`, draft: chat.state?.composer.text ?? '' });
@@ -333,13 +355,15 @@ export function QuestionReplyHost({ chat }: { chat: RustChat }) {
           addToChatBox(chat, target, text, scope, row);
           return;
         }
-        if (text.length === 0 && target.sendLabel === undefined) return;
+        if (text.length === 0 && target.picks === undefined && target.sendLabel === undefined) return;
         // Sent: the draft has done its job.
-        if (self !== null) reasons.delete(reasonKey(self, target));
         if (scope !== null && row !== null) dropReplyDrafts(scope, [row]);
         // On an Inbox row the words wait behind its Undo.
         const undo = target.undoable !== undefined ? { undoable: target.undoable } : {};
-        if (target.undoable !== undefined && self !== null) lastSent = { target, owner: self };
+        // By its row too: a core from before 15.1 tells no draft with its Undo.
+        const names = [target.undoable, isOwnDraft(target.key ?? '') ? target.key : undefined];
+        for (const name of names)
+          if (name !== undefined && self !== null) sentFrom.set(sentKey(self, name), { target, owner: self, scope });
         // Its own command (a suggestion's Reply): the words as its `text`.
         if (target.send !== undefined) {
           dispatch({ ...target.send, ...undo, text } as never);
@@ -361,6 +385,11 @@ export function QuestionReplyHost({ chat }: { chat: RustChat }) {
         // "W7: words" for an item that asks no question), settled at once.
         if (target.item !== undefined && target.item.length > 0) {
           const ask = target.tag;
+          if (target.picks !== undefined) {
+            const { item, key = '', picks } = target;
+            dispatch({ type: 'coordinatorBoardAnswer', key, item, ask, picks, note: text, ...undo } as never);
+            return;
+          }
           dispatch({
             type: 'coordinatorBoardAnswer',
             op: 'reply',

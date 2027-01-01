@@ -38,6 +38,12 @@
  * User: "to actually switch between machines or switch agents it's all done from the machine picker pill". While
  * the chat can move (`pill.movable`), its sheet starts with the project and the computer as two rows that open the
  * new chat bar's own lists, and a pick moves the chat there (`../chatMove.ts`).
+ *
+ * CDXC:Chief 2026-12-30 DECISION:
+ * User (Q3689), of the Ghostex AI chat's pill: "I don't want to see the Ghostex AI icon. Take that off. Just mention the
+ * name of the machine. I can click on the menu to change it", and that the dot stands outside the pill. On that chat the
+ * pill is the computer, its icon and name, and the other computers' dot stands after the pill. Every other chat keeps
+ * naming no computer (2026-11-18 above). Desktop: `where_pill.rs`.
  */
 
 import type { ComputerLook } from '../../../machines/computerLook';
@@ -49,13 +55,22 @@ import type { UserAction } from '../../rust/actions';
 import { ComputerIconGlyph } from '../../../components/sessions/ComputerIconGlyph';
 import { ComputerNameText } from '../../../broadcast/ComputerName';
 import { ComputerIcon } from '../../../components/common/computerSearch';
-import { FlowerGlyph } from '../../../components/sessions/icons';
+import { GhostexAiDot } from '../../../components/sessions/StatusDotStack';
 import { CopyPathCopy } from '../../../copy/copyPath';
+import { GhostexAiCopy } from '../../../copy/ghostexAi';
 import { computerLook, useComputerIconsStore } from '../../../machines/computerIcons';
 import { machineNameById } from '../../../machines/store';
 import type { UnifiedChoiceMachine } from '../../../contract/unified/choices';
 import { chatMoveComputers, chatMoveProjects } from '../chatMove';
-import { ghostexAiComputers, openGhostexAiOn } from '../ghostexAiComputers';
+import {
+  elsewhereComputerName,
+  ghostexAiComputers,
+  openGhostexAiOn,
+  useElsewhereStatus,
+  useGhostexAiComputers,
+  useGhostexAiActivity,
+  type GhostexAiComputer,
+} from '../ghostexAiComputers';
 import { useServerMachineId } from '../transcript/mentionedSession';
 import { Glyph, type GlyphName } from '../composer/icons';
 import { MachinePickerSheet } from '../composer/MachinePickerSheet';
@@ -63,10 +78,14 @@ import { MenuSheet, menuRows } from '../composer/MenuSheet';
 import { ProjectPickerSheet } from '../composer/ProjectPickerSheet';
 import { Sheet } from '../composer/Sheet';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
+import { PILL_RADIUS } from './pillShape';
 
 /** How much of the pill shows, widest first. */
 export type WhereTier = 'full' | 'short' | 'icon';
 export const WHERE_TIERS: readonly WhereTier[] = ['full', 'short', 'icon'];
+
+/** The widest a Ghostex AI chat's computer may be at the `icon` tier, where any other chat's project is hidden. */
+const COMPUTER_ICON_CAP = 90;
 
 /** The widest the project and the branch may be at each tier; 0 hides one. */
 const CAPS: Record<WhereTier, { project: number; branch: number }> = {
@@ -111,10 +130,14 @@ function machineGlyph(pill: WherePillState): GlyphName {
   }
 }
 
-/** The computer's own icon with its letters, as its tabs wear it, or null while the phone has not read it. */
-function useMachineLook(pill: WherePillState): ComputerLook | null {
+/** The phone's id of the computer the chat runs on; empty while it is not known, and for a box. */
+function usePillMachineId(pill: WherePillState): string {
   const own = pill.machine.kind === 'this' || pill.machine.kind === 'remote';
-  const machineId = useServerMachineId(own ? (pill.machine.serverId ?? '') : '');
+  return useServerMachineId(own ? (pill.machine.serverId ?? '') : '');
+}
+
+/** The computer's own icon with its letters, as its tabs wear it, or null while the phone has not read it. */
+function useMachineLook(machineId: string): ComputerLook | null {
   const facts = useComputerIconsStore((state) => (machineId.length > 0 ? state.facts[machineId] : undefined));
   return facts !== undefined ? computerLook(facts) : null;
 }
@@ -140,32 +163,38 @@ export function WherePill({
   const styles = useStyles();
   const P = useTranscriptTheme();
   const caps = CAPS[tier];
-  const look = useMachineLook(pill);
+  const computerCap = Math.max(caps.project, COMPUTER_ICON_CAP);
+  const machineId = usePillMachineId(pill);
+  const look = useMachineLook(machineId);
+  const switches = pill.mainHub === true && pill.movable !== true;
+  const elsewhere = useElsewhereStatus(switches && machineId.length > 0 ? machineId : null);
+  const label =
+    elsewhere === null
+      ? pill.ariaLabel
+      : `${pill.ariaLabel}, ${GhostexAiCopy.elsewhere[elsewhere](elsewhereComputerName(machineId, elsewhere))}`;
   const menu = pill.branchMenu ?? null;
   const place = (
     <>
-      {pill.mainHub === true ? (
-        // Main Hub's flower stands for the session's place; its sheet names the computer.
-        <FlowerGlyph size={14} color={P.cardMuted} />
-      ) : look !== null ? (
+      {look !== null ? (
         <ComputerIconGlyph look={look} size={14} color={P.cardMuted} />
       ) : (
         <Glyph name={machineGlyph(pill)} size={14} color={P.cardMuted} />
       )}
-      {caps.project > 0 ? (
+      {pill.mainHub === true ? (
+        <ComputerNameText
+          machineId={machineId.length > 0 ? machineId : undefined}
+          style={[styles.text, { maxWidth: computerCap }]}
+          numberOfLines={1}
+        >
+          {pill.machine.name}
+        </ComputerNameText>
+      ) : caps.project > 0 ? (
         <Text style={[styles.text, { maxWidth: caps.project }]} numberOfLines={1}>
           {pill.project}
         </Text>
       ) : null}
-      {pill.mainHub === true && pill.movable !== true && ghostexAiComputers().length > 0 ? (
-        <>
-          {look !== null ? (
-            <ComputerIconGlyph look={look} size={14} color={P.cardMuted} />
-          ) : (
-            <Glyph name={machineGlyph(pill)} size={14} color={P.cardMuted} />
-          )}
-          <Glyph name="chevron-down" size={12} color={P.cardMuted} />
-        </>
+      {switches && ghostexAiComputers().length > 0 ? (
+        <Glyph name="chevron-down" size={12} color={P.cardMuted} />
       ) : null}
     </>
   );
@@ -190,7 +219,7 @@ export function WherePill({
       <View style={styles.pill}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={pill.ariaLabel}
+          accessibilityLabel={label}
           accessibilityState={{ expanded: open }}
           onPress={onPress}
           onLongPress={onPress}
@@ -218,10 +247,10 @@ export function WherePill({
       </View>
     );
   }
-  return (
+  const whole = (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={pill.ariaLabel}
+      accessibilityLabel={label}
       accessibilityState={{ expanded: open }}
       onPress={onPress}
       onLongPress={onPress}
@@ -237,6 +266,15 @@ export function WherePill({
         </>
       ) : null}
     </Pressable>
+  );
+  // The other computers' dot stands outside the pill, which is about this one.
+  return elsewhere === null ? (
+    whole
+  ) : (
+    <View style={styles.withDot}>
+      {whole}
+      <GhostexAiDot status={elsewhere} size={8} />
+    </View>
   );
 }
 
@@ -286,6 +324,46 @@ export function BranchSheet({
         )
       }
     />
+  );
+}
+
+/** A computer in the sheet: a check on the one this chat is on, beside another what its Ghostex AI does. An offline one is greyed. */
+function GhostexAiRow({ computer, on, onPress }: { computer: GhostexAiComputer; on: boolean; onPress: () => void }) {
+  const styles = useStyles();
+  const P = useTranscriptTheme();
+  const activity = useGhostexAiActivity(computer.machineId);
+  const wants = on || computer.offline || activity === 'working' ? null : activity;
+  const words = on
+    ? null
+    : computer.offline
+      ? GhostexAiCopy.offline
+      : activity !== null
+        ? GhostexAiCopy.activity[activity]
+        : null;
+  // The open one stays pickable: from an earlier chat it leads back to the one of now.
+  const opens = on || !computer.offline;
+  const name = `Ghostex AI on ${computer.label}`;
+  return (
+    <View style={styles.row}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={words === null ? name : `${name}, ${words}`}
+        accessibilityState={{ selected: on, disabled: !opens }}
+        onPress={onPress}
+        disabled={!opens}
+        style={({ pressed }) => [styles.rowLine, pressed && styles.rowPressed, !opens && styles.rowOffline]}
+      >
+        <ComputerIcon machineId={computer.machineId} size={15} color={P.cardMuted} />
+        <View style={styles.rowValue}>
+          <ComputerNameText machineId={computer.machineId} numberOfLines={1} style={styles.value}>
+            {computer.label}
+          </ComputerNameText>
+        </View>
+        {on ? <Glyph name="check" size={15} color={P.cardMuted} /> : null}
+        {words !== null ? <Text style={styles.detail}>{words}</Text> : null}
+        {wants !== null ? <GhostexAiDot status={wants} size={8} /> : null}
+      </Pressable>
+    </View>
   );
 }
 
@@ -354,7 +432,7 @@ export function WhereSheet({
   );
   // A Ghostex AI chat's sheet starts with every computer's Ghostex AI.
   const switches = open && !movable && pill?.mainHub === true;
-  const ghostexAi = useMemo(() => (switches ? ghostexAiComputers() : []), [switches]);
+  const ghostexAi = useGhostexAiComputers(switches);
   const elsewhere = computers !== null && computers.machines.length > 1;
   const move = (machine: UnifiedChoiceMachine | undefined, projectId: string, project: string) => {
     onClose();
@@ -422,7 +500,8 @@ export function WhereSheet({
       visible={open && pill != null}
       onClose={onClose}
       title={movable ? 'Where this chat is' : (pill?.card.title ?? '')}
-      subtitle={movable ? '' : (pill?.card.subtitle ?? '')}
+      // The computers' list below names it already.
+      subtitle={movable || ghostexAi.length > 0 ? '' : (pill?.card.subtitle ?? '')}
       nested={
         <>
           <ProjectPickerSheet
@@ -451,31 +530,17 @@ export function WhereSheet({
     >
       {pill ? (
         <View style={styles.body}>
-          {ghostexAi.map((computer) => {
-            const on = computer.machineId === chat?.machineId;
-            return (
-              <View key={computer.machineId} style={styles.row}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Ghostex AI on ${computer.label}`}
-                  accessibilityState={{ selected: on }}
-                  onPress={() => {
-                    onClose();
-                    void openGhostexAiOn(computer);
-                  }}
-                  style={({ pressed }) => [styles.rowLine, pressed && styles.rowPressed]}
-                >
-                  <ComputerIcon machineId={computer.machineId} size={15} color={P.cardMuted} />
-                  <View style={styles.rowValue}>
-                    <ComputerNameText machineId={computer.machineId} numberOfLines={1} style={styles.value}>
-                      {computer.label}
-                    </ComputerNameText>
-                  </View>
-                  {on ? <Glyph name="check" size={15} color={P.cardMuted} /> : null}
-                </Pressable>
-              </View>
-            );
-          })}
+          {ghostexAi.map((computer) => (
+            <GhostexAiRow
+              key={computer.machineId}
+              computer={computer}
+              on={computer.machineId === chat?.machineId}
+              onPress={() => {
+                onClose();
+                void openGhostexAiOn(computer);
+              }}
+            />
+          ))}
           {movable ? placeRow('project', pill.card.title) : null}
           {movable ? placeRow('computer', pill.card.subtitle) : null}
           {pill.card.rows.map((row) => {
@@ -556,9 +621,16 @@ const useStyles = themedStyles((P) => ({
     alignItems: 'center',
     flexShrink: 0,
     height: 25,
-    borderRadius: 999,
+    borderRadius: PILL_RADIUS,
     borderWidth: 1,
     borderColor: P.ink(0.1),
+  },
+  /** The pill and the other computers' dot after it. */
+  withDot: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 0,
+    gap: 8,
   },
   pillPressed: {
     backgroundColor: P.ink(0.08),
@@ -573,13 +645,13 @@ const useStyles = themedStyles((P) => ({
   /** The halves as buttons of their own: each fills the pill's height and keeps its round end. */
   placeHalf: {
     alignSelf: 'stretch',
-    borderTopLeftRadius: 999,
-    borderBottomLeftRadius: 999,
+    borderTopLeftRadius: PILL_RADIUS - 1,
+    borderBottomLeftRadius: PILL_RADIUS - 1,
   },
   branchHalf: {
     alignSelf: 'stretch',
-    borderTopRightRadius: 999,
-    borderBottomRightRadius: 999,
+    borderTopRightRadius: PILL_RADIUS - 1,
+    borderBottomRightRadius: PILL_RADIUS - 1,
   },
   /** A switch in flight, in the branch icon's place and size. */
   spinner: {
@@ -636,6 +708,9 @@ const useStyles = themedStyles((P) => ({
     gap: 10,
     minHeight: 36,
     borderRadius: 8,
+  },
+  rowOffline: {
+    opacity: 0.5,
   },
   rowPressed: {
     backgroundColor: P.ink(0.06),

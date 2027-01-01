@@ -202,18 +202,22 @@ test('a standard shortcut names its configured place even when its neighbour is 
   expect(drawn(rows[1]).controls.at(-1).accessibilityLabel).toBe('Tile 8: Find');
 });
 
-test('a pending confirmation names Make Coordinator at its place without adding a second button', () => {
-  const armed = { isArmed: () => true, label: () => 'Are you sure?' };
-  for (const other of ['attach', 'retired']) {
-    const chatMenuTiles = ['makeCoordinator', other, ...blank.slice(2)];
-    const rows = menu({ sessionRows: sessionRows(), chatMenuTiles });
-    const row = rows.find((item) => item.tiles || item.label === 'Make Coordinator');
-    const { controls, words } = drawn(row, undefined, undefined, armed);
-    expect(controls).toHaveLength(other === 'attach' ? 2 : 1);
-    expect(controls[0].accessibilityLabel).toContain('Tile 1: Make Coordinator');
-    expect(controls[0].accessibilityLabel).toContain('Are you sure?');
-    expect(words).toContain('Are you sure?');
-    if (other === 'attach') expect(inspect(controls[0].children).words).toContain('Are you sure?');
+test('a saved parent shortcut leaves a gap even when an older core still lists it', async () => {
+  const { chatTileGroups } = await import('./chatMenuTiles');
+  const old = structuredClone(layout);
+  const id = 'bringBackToParent';
+  old.entries[id] = { label: 'Bring Back to Parent', icon: 'arrow-back-up' };
+  const more = old.spots.phoneChat.find((node) => node.more);
+  more.groups.find((node) => node.group === 'Chat').rows.push({ row: id });
+  more.more.push({ row: id });
+  const chatMenuTiles = [id, 'branches', 'makeCoordinator', ...defaults.slice(3)];
+  for (const source of [layout, old]) {
+    expect(chatTileGroups(source, []).flatMap((group) => group.ids)).not.toContain(id);
+    const side = sessionRows({ sideChatParentSessionId: 'parent' });
+    const rows = menu({ layout: source, chatMenuTiles, sessionRows: side });
+    expect(grids(rows)[0]).toEqual([undefined, 'Branches', undefined, 'Attach']);
+    expect(labels(all(rows))).not.toContain('Make Coordinator');
+    expect(labels(all(rows))).not.toContain('Bring Back to Parent');
   }
 });
 
@@ -459,7 +463,6 @@ test('each function keeps its command or submenu at each of the eight positions 
     export: 'Export',
     fullReload: 'Full Reload',
     sleep: 'Sleep',
-    bringBackToParent: 'Bring Back to Parent',
     closeAfterDone: 'Close After Done',
     makeCoordinator: 'Make Coordinator',
     postponeBy: 'Postpone By',
@@ -478,13 +481,12 @@ test('each function keeps its command or submenu at each of the eight positions 
     const fields = {
       coordinator: { coordinatorRole: 'coordinator' },
       markThreadDone: { coordinatorSessionId: 'parent', coordinatorThreadState: 'working' },
-      bringBackToParent: { forkedFromSessionId: 'parent' },
       postponeBy: { delayedSendDeadlineAt: '2027-01-03T10:00:00Z' },
     };
     const source = { sessionRows: sessionRows(fields[id]), projectActions };
     const original = id === 'projectActions' ? projectActions : all(menu(source)).find((item) => label(item) === name);
     if (!original?.command && !original?.children) throw new Error('No action at origin: ' + name);
-    if (id === 'makeCoordinator') expect(original.confirm).toBe(true);
+    if (id === 'makeCoordinator') expect(original.confirm).not.toBe(true);
     if (id === 'markThreadDone') expect(original.disabled).toBe(true);
     for (let position = 0; position < 8; position++) {
       const tiles = defaults.slice();
@@ -517,10 +519,6 @@ test('each function keeps its command or submenu at each of the eight positions 
         expect(control.disabled).toBe(id === 'markThreadDone');
         if (control.disabled) continue;
         control.onPress();
-        if (id === 'makeCoordinator') {
-          expect(calls).toHaveLength(1);
-          calls.shift()();
-        }
         expect(calls).toEqual([original.children ?? original.command]);
       }
     }
@@ -530,7 +528,8 @@ test('each function keeps its command or submenu at each of the eight positions 
 test('Back cancels a child choice and the next press targets the current session and offer', () => {
   const chatMenuTiles = 'view coordinator markThreadDone skills branches switchAccount sleep postponeBy'.split(' ');
   const branch = { type: 'selectForkBranch', sessionId: 'fork', projectId: 'P2' };
-  const forkBranches = { menu: [{ label: 'Child', command: { ...branch } }] };
+  const send = { label: 'Send to Original Chat', command: { type: 'bringBackFork' } };
+  const forkBranches = { menu: [{ label: 'Child', command: { ...branch } }, send] };
   const document = { ...doc, ghostexSkills: [{ name: 'review' }], forkBranches };
   const host = (action, params = {}) => ({ type: 'host', action, ...params });
   const target = (menuCommand) => host('sessionMenu', { machineId: 'm', sessionId: 'S1', menuCommand });
@@ -569,6 +568,7 @@ test('Back cancels a child choice and the next press targets the current session
   choose('Tile 2: Coordinator', 'View Playbook', host('viewPlaybook'));
   choose('Tile 4: Skills', 'review', { type: 'insertSkill', name: 'review' });
   choose('Tile 5: Branches', 'Child', branch);
+  choose('Tile 5: Branches', 'Send to Original Chat', { type: 'bringBackFork' });
   choose('Tile 6: Switch Account', 'Other', host('switchAccount', { agentId: 'other' }));
   const postpone = 'Tile 8: Postpone By';
   choose(postpone, 'Edit Delayed Send', target({ type: 'sessionAction', sessionId: 'S1', action: 'delayedSend' }));
@@ -652,7 +652,6 @@ test('the editor offers only enabled extensions from computers with a summary an
     'export',
     'fullReload',
     'sleep',
-    'bringBackToParent',
     'closeAfterDone',
     'makeCoordinator',
     'postponeBy',

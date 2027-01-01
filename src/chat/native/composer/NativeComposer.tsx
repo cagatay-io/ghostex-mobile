@@ -29,6 +29,7 @@ import {
   type LayoutChangeEvent,
   type ViewInstance,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { UserAction } from '../../rust/actions';
 import type { ChatDocument } from '../../rust/document';
@@ -49,6 +50,7 @@ import { isTrue, obj, str, type JsonRecord } from './json';
 import { useInventoryStore } from '../../../inventory/store';
 import { useChatAutoList } from '../../../settingsSync/chatAutoList';
 import { useWasmMaskedText } from '../../../broadcast/wasmMask';
+import { savedNewChatsView, type ChatViewLevel } from '../../../settings/newChatsOpenIn';
 import { useChatEnterSends } from '../../../settingsSync/chatEnterSends';
 import { useSessionMenuLayout } from '../../../session-menu/layout';
 import { useSettingsStore, useWordsInUse } from '../../../settings/store';
@@ -62,6 +64,7 @@ import {
   prefetchCoordinatorDetails,
   prefetchCoordinatorPlaybook,
 } from '../../../coordinators/coordinatorCache';
+import { useCoordinatorControlPanelOn } from '../../../coordinators/controlPanelSwitch';
 import { sessionMenuInputFromSummary, sessionMenuPlaces } from '../../../screens/sessions-screen/sidebar-menus';
 import { useOnlyChatView } from '../../../sessions/agentsInTerminalSwitch';
 import { delayedSendOnIn } from '../../../sessions/delayedActionsSwitch';
@@ -87,6 +90,7 @@ import type { AirBoxActions } from '../../../gxAir/AirDetails';
 import { TalkButton } from '../../../gxAir/TalkButton';
 import { BoxNotes } from './BoxNotes';
 import { CatchUpCard } from '../cards/CatchUpCard';
+import { PassingFromBox } from '../cards/PassingLines';
 import { CompactPromptCard } from '../cards/CompactPromptCard';
 import type { DraftStripToggles } from '../cards/PillsStrip';
 import { sessionDetailsRingOf } from '../cards/SessionDetailsSheet';
@@ -97,7 +101,6 @@ import { SecretSendWarning } from './SecretSendWarning';
 import { OptionPills, hasModeRow, modeLook, modeName, optionPillsLeadIn, type PillKind } from './OptionPills';
 import { RunLocationRow } from './RunLocationRow';
 import { ClearArmedLine } from './ClearArmedLine';
-import { SavedCopyLine } from './SavedCopyLine';
 import { ProjectPickerSheet } from './ProjectPickerSheet';
 import {
   commitPendingDraftSend,
@@ -107,11 +110,18 @@ import {
   mainHubMachineChoice,
   NO_PROJECT_NAME,
   NO_PROJECT_REPO_KEY,
-  takeCarryCoordinatorDraft,
   type PendingDraftTarget,
 } from './draftProjectChoices';
 import { carriedWhere, draftWhere, wherePart, type DraftWhere } from './draftWhere';
-import { FIRST_LINE } from '../../../screens/sessions-screen/NewCoordinatorSheet';
+import {
+  coordinatorFirstMessage,
+  promoteDraft,
+  sendAsCoordinator,
+  setCoordinatorDraft,
+  takeCoordinatorHint,
+  useCoordinatorDrafts,
+} from '../coordinatorDrafts';
+import { CoordinatorStartCopy } from '../../../copy/coordinatorStart';
 import { chatBoxFocused } from '../../../components/common/keyboard/letGoOfKeyboard';
 import { attachSessionKey, useTerminalStore } from '../../../terminal/sessions';
 import { CoordinatorControl, type CoordinatorDraft } from './CoordinatorControl';
@@ -128,7 +138,8 @@ import { WorktreeTray } from './WorktreeTray';
 import { useChatInView, useOptionalNativeChatUi } from '../transcript/context';
 import { useChatGlassFills } from '../transcript/glassFills';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
-import { LIST_GAP, QueueList } from './QueueList';
+import { LIST_GAP, QueueLine, QueueList, QueuePanelList, queueRows } from './QueueList';
+import { useQueuePanel } from './useQueuePanel';
 import { createDraftReferenceParser, type ComposerReference } from './references';
 import { SendControl } from './SendControl';
 import { StatusLine, statusLineReserved } from './StatusLine';
@@ -136,6 +147,7 @@ import { Suggestions } from './Suggestions';
 import {
   EXPAND_SHOWS_FROM_LINES,
   fieldMaxHeight,
+  fieldMinHeight,
   INBOX_FOLDS_PAST_LINES,
   linesOf,
   measuredText,
@@ -248,8 +260,6 @@ const SEND_WIDTH = 32;
 const FOOTER_GAP = 8;
 /** The box's inset on either side, up to the leading icon and to Send. */
 const CARD_PADDING = 14;
-/** The Expand button at a long text's top right. */
-const EXPAND_SIZE = 26;
 const CLEARANCE = 8;
 /** The chat's height before the screen has measured it, for the field's share of it. */
 const CHAT_HEIGHT_ESTIMATE = 640;
@@ -387,6 +397,7 @@ export function NativeComposer({
   const styles = useStyles();
   const P = useTranscriptTheme();
   const glassFills = useChatGlassFills(P);
+  const insets = useSafeAreaInsets();
   // A chat in a pane slot: the compact form (see the head of this file).
   const compact = useChatPlacement().inPane;
   const serves = useCallback(
@@ -408,7 +419,15 @@ export function NativeComposer({
   const lastReplaceSequenceRef = useRef(model?.replaceSequence ?? 0);
   const [control, setControl] = useState<CoordinatorDraft>();
   const opening = control?.firstRequest.trim() ?? '';
-  const [draftCoordinatorMode, setDraftCoordinatorMode] = useState<boolean>(() => takeCarryCoordinatorDraft());
+  /** This chat among the new ones with Coordinator on (`coordinatorDrafts.ts`); a page's own box never is one. */
+  const draftKey = pageBox || chat.machine === null ? '' : attachSessionKey(chat.machine.id, sessionId);
+  const draftCoordinatorMode = useCoordinatorDrafts((store) => store.on[draftKey] === true);
+  const setDraftCoordinatorMode = useCallback(
+    (on: boolean): void => {
+      if (draftKey.length > 0) setCoordinatorDraft(draftKey, on);
+    },
+    [draftKey],
+  );
   const [pendingTarget, setPendingTarget] = useState<PendingDraftTarget | null>(null);
   const [pendingTrayAnswer, setPendingTrayAnswer] = useState<{
     projectId: string;
@@ -427,13 +446,13 @@ export function NativeComposer({
   const controlMachine = draftCoordinatorMode && pendingTarget && pendingTarget.machineId !== chat.machine?.id
     ? machineTargetFor(pendingTarget.machineId)
     : chat.machine;
+  const controlPanelOn = useCoordinatorControlPanelOn(controlMachine?.id);
   const effectiveProjectId = pendingTarget?.projectId ?? projectId;
   const isHome = pendingTarget !== null ? pendingTarget.isMainHub : chat.machine !== null && isHomeProject(chat.machine.id, projectId);
   const previousSessionId = useRef(sessionId);
   useEffect(() => {
     if (previousSessionId.current !== sessionId) {
       previousSessionId.current = sessionId;
-      setDraftCoordinatorMode(takeCarryCoordinatorDraft());
       setPendingTarget(null);
       setPendingTrayAnswer(null);
       setPendingWhere(null);
@@ -453,6 +472,21 @@ export function NativeComposer({
     coordinatorTold.current = draftCoordinatorMode;
     dispatch({ type: 'setDraftCoordinator', on: draftCoordinatorMode });
   }, [dispatch, documentReady, draftCoordinatorMode, pageBox, pendingMoveInFlight, sessionId]);
+  // Started on another device since it was left here: it is an ordinary chat now.
+  useEffect(() => {
+    if (chat.machine === null || draftKey.length === 0) return;
+    const summary = useInventoryStore.getState().inventoriesByMachineId[chat.machine.id]?.summary;
+    const known = summary?.sessions.find((entry) => entry.sessionId === sessionId);
+    // A coordinator that is still a draft waits for its first message: the computer's answer to our Send got lost.
+    const begun = known?.isCoordinator === true && known.isDraft !== true;
+    // Not by a missing draft mark alone: an older computer sends none.
+    if (begun || (known?.lastUserMessageAt ?? '').length > 0) setCoordinatorDraft(draftKey, false);
+  }, [chat.machine, draftKey, sessionId]);
+  // Opened with Coordinator: what comes next, as the computer says it. Not in Bots mode, whose small box has no model.
+  useEffect(() => {
+    if (!documentReady || !draftCoordinatorMode || !takeCoordinatorHint(draftKey) || air !== null) return;
+    onHostAction?.('toast', { title: CoordinatorStartCopy.title, message: CoordinatorStartCopy.next });
+  }, [air, documentReady, draftCoordinatorMode, draftKey, onHostAction]);
   const homeProjectId = effectiveMachineId.length > 0 ? homeProjectIdForMachine(effectiveMachineId) : null;
   const noProjectOn = isHome && (pendingTarget?.isMainHub === true || homeProjectId !== null);
   const setPendingTargetHere = useCallback(
@@ -573,7 +607,7 @@ export function NativeComposer({
     const next = !draftCoordinatorMode;
     setDraftCoordinatorMode(next);
     if (next) {
-      onHostAction?.('toast', { message: 'Pick a model, then tap Send to start the coordinator.' });
+      onHostAction?.('toast', { title: CoordinatorStartCopy.title, message: CoordinatorStartCopy.next });
     }
   };
   const projectChipLabel = pendingTarget !== null ? pendingTarget.label : (document?.worktreeTray?.projectName ?? null);
@@ -623,8 +657,16 @@ export function NativeComposer({
     );
   }, []);
   const field = useRef<ComposerInputHandle>(null);
+  const focusField = useCallback(() => field.current?.focus(), []);
+  // A Live page's own box has no queue of its own to fold.
+  const queuePanel = useQueuePanel({
+    messages: document === null || pageBox ? 0 : queueRows(document).length,
+    chat: `${projectId}:${sessionId}`,
+    focusField,
+  });
   const chatEnterSends = useChatEnterSends();
   const chatAutoList = useChatAutoList();
+  const chatMinLines = useSettingsStore((state) => state.settings.chatComposerMinLines);
   const [text, setText] = useState(model?.text ?? '');
   const [caret, setCaret] = useState(0);
   const [menu, setMenu] = useState<OpenMenu>(null);
@@ -766,9 +808,12 @@ export function NativeComposer({
     !(document !== null && rowFolded(document, 'terminal'));
   const [footerWidth, setFooterWidth] = useState(0);
   const [optionsWidth, setOptionsWidth] = useState(0);
-  // More actions, Terminal View, the headset and Dictate never fold, so their width is fixed with Send's.
+  // More actions, Terminal View, the headset and Dictate never fold, so their width is fixed with Send's. Expand's
+  // counts whether it shows or not, so nothing folds, and no button moves, when a text gets long.
+  const canExpand = onExpandedChange !== undefined && !compact;
   const fixedToolbarWidth =
     (1 +
+      (canExpand ? 1 : 0) +
       (terminalFixed ? 1 : 0) +
       (voiceShown ? 1 : 0) +
       (available('dictate') ? 1 : 0)) *
@@ -971,6 +1016,8 @@ export function NativeComposer({
             return;
           }
           onExpandedChange?.(true);
+          // From More actions, whose sheet closed the keyboard; the box's own button leaves the keyboard as it is, so
+          // the button stays under the finger.
           field.current?.focus();
           return;
         case 'terminalView':
@@ -1030,6 +1077,13 @@ export function NativeComposer({
         }
         case 'submit':
           if (!holdSend) input?.submit((str(command, 'mode') || 'send') as SubmitMode);
+          return false;
+        case 'alwaysUseView':
+          // This chat stays in its view whichever way the switch goes.
+          dispatch({ type: 'setDetailLevel', level: command.level as ChatViewLevel });
+          useSettingsStore
+            .getState()
+            .setSetting('sessionChatDetailedView', savedNewChatsView(command.opensIn as ChatViewLevel));
           return false;
         case 'composerHost':
           // Attach swaps this sheet's rows for the Attach rows; closing it would close those too.
@@ -1186,6 +1240,12 @@ export function NativeComposer({
         setMenu({ kind: 'model' });
         return;
       }
+      if (kind === 'account') {
+        if (obj(document.accountPanel) !== null) {
+          setMenu({ kind: 'rows', rows: [{ accounts: document.accountPanel }] });
+        }
+        return;
+      }
       if (kind === 'context') {
         setMenu({ kind: 'rows', rows: [{ context: document.contextMeter }] });
         return;
@@ -1256,6 +1316,7 @@ export function NativeComposer({
   const layout = useSessionMenuLayout();
   useWordsInUse();
   const slots = useSettingsStore((state) => (moreTarget ? state.settings.chatMenuTiles : undefined));
+  const newChatsOpenIn = useSettingsStore((state) => state.settings.sessionChatDetailedView);
   const summary = useInventoryStore((state) =>
     moreTarget ? state.inventoriesByMachineId[moreTarget.machineId]?.summary : undefined,
   );
@@ -1266,11 +1327,18 @@ export function NativeComposer({
   );
   let moreRows: MenuRow[] | null = null;
   if (moreTarget && !afterDismiss && document !== null && inView) {
-    const session = summary?.sessions.find((entry) => entry.sessionId === sessionId);
+    const session = summary?.sessions.find((entry) => entry.sessionId === sessionId) ?? null;
     const menuLayout = chatMenuLayout(layout, slots !== undefined);
+    // Computers before 15.1 omit `sideChatParentSessionId` from `mobile-summary`, while the live chat frame already
+    // carries `sideChatOf`; merge it here so a side chat's More sheet never offers Make Coordinator on 15.0.2 either.
+    const sideChatOf = obj(document.sideChatOf);
+    const sessionForMenu =
+      session !== null && session.sideChatParentSessionId.length === 0 && sideChatOf !== null
+        ? { ...session, sideChatParentSessionId: str(sideChatOf, 'parentSessionId') || 'side-chat' }
+        : session;
     const places =
-      session && serves('sessionMenu')
-        ? sessionMenuPlaces(sessionMenuInputFromSummary(summary, session), menuLayout)
+      machineId !== null && sessionForMenu !== null && serves('sessionMenu')
+        ? sessionMenuPlaces(sessionMenuInputFromSummary(summary, sessionForMenu), menuLayout)
         : null;
     const target = { machineId: moreTarget.machineId, sessionId };
     moreRows = moreActionsRows({
@@ -1289,6 +1357,7 @@ export function NativeComposer({
       allFolded: compact,
       sleeping,
       delayedSend: delayedSendOnIn(summary),
+      newChatsOpenIn,
       ...(onExpandedChange !== undefined ? { expanded: expanded === true } : {}),
     });
   }
@@ -1340,6 +1409,7 @@ export function NativeComposer({
         sendWillQueue: document.sendWillQueue,
         ready: model.ready,
         canQueue: document.queue.capabilities.canQueue === true,
+        canStash: document.queue.capabilities.canStash === true,
         hasDraft:
           model.text.trim().length > 0 || (document.pendingAttachments ?? 0) > 0 || model.failedPictures.length > 0,
         hasText: model.text.trim().length > 0,
@@ -1384,8 +1454,7 @@ export function NativeComposer({
         const agentId = document?.sessionAgentId ?? null;
         if (to === null || agentId === null) return false;
         const fullPrompt = (held: string) => {
-          if (!startingCoordinator) return held;
-          return skillOnlyStart ? FIRST_LINE : [FIRST_LINE, opening, held].filter(Boolean).join('\n\n');
+          return startingCoordinator ? coordinatorFirstMessage(opening, held) : held;
         };
         const selectedOptions = obj(document?.selectedOptions);
         const agentModel = str(obj(selectedOptions?.model), 'value').trim() || null;
@@ -1435,33 +1504,14 @@ export function NativeComposer({
       if (from === null) return false;
       const userPrompt = draftAt.current.text.trim();
       const skillOnlyStart = userPrompt.length === 0 && !opening;
-      const fullPrompt = skillOnlyStart ? FIRST_LINE : [FIRST_LINE, opening, userPrompt].filter(Boolean).join('\n\n');
-      setDraftCoordinatorMode(false);
-      void (async () => {
-        try {
-          const answer = await sessionChatRpc(from, 'promoteCoordinator', {
-            projectId,
-            sessionId,
-            forDraft: true,
-            skillOnlyStart,
-            control,
-          });
-          if (answer.error !== null) {
-            setDraftCoordinatorMode(true);
-            onHostAction?.('toast', { message: answer.error.message, level: 'error' });
-            return;
-          }
-          input.replace(fullPrompt);
-          input.submit('send', options);
-        } catch (error: unknown) {
-          setDraftCoordinatorMode(true);
-          onHostAction?.('toast', {
-            message: error instanceof Error ? error.message : String(error),
-            level: 'error',
-          });
-        }
-      })();
-      return true;
+      return sendAsCoordinator(
+        input,
+        draftKey,
+        () => promoteDraft(from, { projectId, sessionId, skillOnlyStart, control }),
+        (refused) => onHostAction?.('toast', { message: refused, level: 'error' }),
+        opening,
+        options,
+      );
     },
     [
       chat.machine,
@@ -1469,6 +1519,8 @@ export function NativeComposer({
       document?.selectedOptions,
       document?.sessionAgentId,
       draftCoordinatorMode,
+      draftKey,
+      setDraftCoordinatorMode,
       control,
       opening,
       holdSend,
@@ -1574,6 +1626,12 @@ export function NativeComposer({
   const inputMaxHeightFor = (bottom: number): number =>
     Math.max(INPUT_MIN_HEIGHT, fillsRoom ? roomForField(bottom) : Math.min(shareOfChat, roomForField(bottom)));
 
+  // The compact form, Gx Air's small box and a Live page's own box keep their one line.
+  const inputMinHeightFor = (bottom: number): number | undefined =>
+    fillsRoom
+      ? inputMaxHeightFor(bottom)
+      : fieldMinHeight(compact || calm || pageBox ? 1 : chatMinLines, inputMaxHeightFor(bottom));
+
   const draftToggles: DraftStripToggles | null =
     document?.worktreeTray != null && document.worktreeTray.status == null
       ? {
@@ -1587,7 +1645,9 @@ export function NativeComposer({
         }
       : null;
   const controlPanel =
-    controlMachine && (document?.coordinatorControl || document?.firstMessageCard || draftCoordinatorMode) ? (
+    controlPanelOn &&
+    controlMachine &&
+    (document?.coordinatorControl || document?.firstMessageCard || draftCoordinatorMode) ? (
       <CoordinatorControl
         key={sessionId + controlMachine.id}
         machine={controlMachine}
@@ -1606,8 +1666,7 @@ export function NativeComposer({
       />
     ) : null;
   const toolbarPanel = compact || !renderStrip ? controlPanel : null;
-  const expandShown =
-    onExpandedChange !== undefined && !compact && (expanded === true || lines >= EXPAND_SHOWS_FROM_LINES);
+  const expandShown = canExpand && (expanded === true || lines >= EXPAND_SHOWS_FROM_LINES);
   const options = (
                       <View
                         style={[
@@ -1637,6 +1696,17 @@ export function NativeComposer({
   const toolbar = (
                       <View style={styles.toolbar}>
                         {toolbarPanel}
+                        {/* Directly left of •••, or where ••• would be (desktop `toolbar.rs`, CDXC:SessionChat 2026-12-31). */}
+                        {expandShown ? (
+                          <ToolbarButton
+                            glyph={expanded === true ? 'minimize' : 'maximize'}
+                            label={expanded === true ? 'Collapse' : 'Expand'}
+                            onPress={() => onExpandedChange?.(expanded !== true)}
+                          />
+                        ) : canExpand && !oneRow ? (
+                          // Its place stays empty while it is away, so the model's name keeps its width.
+                          <View pointerEvents="none" style={styles.expandPlace} />
+                        ) : null}
                         {calm ? null : pageBox ? (
                           <ToolbarButton
                             glyph="paperclip"
@@ -1744,8 +1814,47 @@ export function NativeComposer({
         })
       : strip;
 
+  // The lines that come and go: above the Inbox in a chat that has one (`PassingLines.tsx`), or else on the box.
+  const passing =
+    attachError === null && !document?.clearArmed && dictation.phase === 'idle' ? null : (
+      <>
+        {attachError !== null ? (
+          <DictationCard
+            icon="alert-circle"
+            hue={toneLook('error', P.light).hue}
+            title="Couldn't attach"
+            text={shownAttachError}
+            onDismiss={() => setAttachError(null)}
+            dismissLabel="Dismiss"
+          />
+        ) : null}
+        {document?.clearArmed ? <ClearArmedLine line={document.clearArmed} dispatch={dispatch} /> : null}
+        <DictationBar
+          phase={dictation.phase}
+          elapsedMs={dictation.phase === 'waiting' ? dictation.waitingMs : dictation.elapsedMs}
+          failure={dictation.failure}
+          retrying={dictation.retrying}
+          onShare={dictation.canShare ? () => void dictation.share() : undefined}
+          engine={dictation.onPhone ? 'This phone' : (dictation.engine?.label ?? null)}
+          fix={dictation.fix}
+          problem={unavailableProblem(dictation.unavailable, machineLabel)}
+          recordingId={dictation.recordingId}
+          notice={dictation.notice}
+          heard={dictation.heard}
+          kept={dictation.kept}
+          onCancel={() => void dictation.cancel()}
+          onRetry={() => void dictation.retry()}
+          onFix={() => {
+            // Open settings: the computer's Dictation settings, where the engine and the keys are.
+            if (chat.machine !== null) host('voiceSettings', { machineId: chat.machine.id });
+          }}
+          onSetUpHex={setUpHex}
+        />
+      </>
+    );
+
   return (
-    <KeyboardLiftedView style={styles.root} padBelow={false} floating>
+    <KeyboardLiftedView style={styles.root} padBelow={false} floating standsOn={queuePanel.height}>
       {(bottom) => (
         <>
           {/* A draft saved elsewhere is offered by the Saved draft pill in the box's pill strip (`cards/SavedDraftPill.tsx`). */}
@@ -1755,41 +1864,16 @@ export function NativeComposer({
           {document !== null ? (
             <CompactPromptCard offer={document.compactBeforeSend} composer={input} dispatch={dispatch} />
           ) : null}
-          {document !== null ? <FilesLinksCard filesLinks={document.filesLinks} dispatch={dispatch} /> : null}
-          {document?.suggestions ? <Suggestions data={document.suggestions} dispatch={dispatchSuggestion} /> : null}
-          {document?.savedCopy ? <SavedCopyLine notice={document.savedCopy} dispatch={dispatch} /> : null}
-          {document?.runLocation ? <RunLocationRow row={document.runLocation} dispatch={dispatch} /> : null}
-          {attachError !== null ? (
-            <DictationCard
-              icon="alert-circle"
-              hue={toneLook('error', P.light).hue}
-              title="Couldn't attach"
-              text={shownAttachError}
-              onDismiss={() => setAttachError(null)}
-              dismissLabel="Dismiss"
+          {document !== null ? (
+            <FilesLinksCard
+              filesLinks={document.filesLinks}
+              file={chat.machine === null ? null : { machineId: chat.machine.id, projectId, sessionId }}
+              dispatch={dispatch}
             />
           ) : null}
-          <DictationBar
-            phase={dictation.phase}
-            elapsedMs={dictation.phase === 'waiting' ? dictation.waitingMs : dictation.elapsedMs}
-            failure={dictation.failure}
-            retrying={dictation.retrying}
-            onShare={dictation.canShare ? () => void dictation.share() : undefined}
-            engine={dictation.onPhone ? 'This phone' : (dictation.engine?.label ?? null)}
-            fix={dictation.fix}
-            problem={unavailableProblem(dictation.unavailable, machineLabel)}
-            recordingId={dictation.recordingId}
-            notice={dictation.notice}
-            heard={dictation.heard}
-            kept={dictation.kept}
-            onCancel={() => void dictation.cancel()}
-            onRetry={() => void dictation.retry()}
-            onFix={() => {
-              // Open settings: the computer's Dictation settings, where the engine and the keys are.
-              if (chat.machine !== null) host('voiceSettings', { machineId: chat.machine.id });
-            }}
-            onSetUpHex={setUpHex}
-          />
+          {document?.suggestions ? <Suggestions data={document.suggestions} dispatch={dispatchSuggestion} /> : null}
+          {document?.runLocation ? <RunLocationRow row={document.runLocation} dispatch={dispatch} /> : null}
+          <PassingFromBox lines={passing} />
           <PhoneDictationSheet
             visible={dictation.choices}
             computer={machineLabel ?? 'Your computer'}
@@ -1927,7 +2011,6 @@ export function NativeComposer({
               noProject={noProjectOn}
             />
           ) : null}
-          {document?.clearArmed ? <ClearArmedLine line={document.clearArmed} dispatch={dispatch} /> : null}
           {/*
             CDXC:SessionChat 2026-12-26 DECISION:
             User: "Can we please make the chat box not full width? I know I changed this recently, but it feels not right. It
@@ -1982,7 +2065,11 @@ export function NativeComposer({
                       onDropFailed={chat.dropFailedPicture}
                     />
                   ) : null}
-                  {document !== null ? <QueueList document={document} dispatch={dispatch} /> : null}
+                  {document === null ? null : pageBox ? (
+                    <QueueList document={document} dispatch={dispatch} />
+                  ) : queueRows(document).length > 0 ? (
+                    <QueueLine document={document} open={queuePanel.open} onPress={queuePanel.toggle} />
+                  ) : null}
                   <View style={[styles.editorRow, oneRow ? styles.oneRowEditor : null]}>
                         <View
                           ref={fieldRef}
@@ -1996,6 +2083,7 @@ export function NativeComposer({
                               ...input,
                               focused: () => {
                                 setFocused(true);
+                                queuePanel.focused();
                                 if (machineId !== null) chatBoxFocused(attachSessionKey(machineId, sessionId));
                                 onFocusChange?.(true);
                                 input.focused();
@@ -2013,8 +2101,8 @@ export function NativeComposer({
                             parse={parseDraftReferences}
                             placeholder={placeholder}
                             maxHeight={inputMaxHeightFor(bottom)}
-                            {...(fillsRoom ? { minHeight: inputMaxHeightFor(bottom) } : {})}
-                            rightRoom={oneRow ? 0 : CARD_PADDING + (expandShown ? EXPAND_SIZE + FOOTER_GAP : 0)}
+                            minHeight={inputMinHeightFor(bottom)}
+                            rightRoom={oneRow ? 0 : CARD_PADDING}
                             onTextChange={(next) => {
                               pendingSuggestionPickRef.current = false;
                               sendAfterSuggestionPickRef.current = false;
@@ -2076,17 +2164,6 @@ export function NativeComposer({
                             }}
                           />
                         </View>
-                    {expandShown ? (
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={expanded === true ? 'Collapse' : 'Expand'}
-                        hitSlop={8}
-                        onPress={() => performComposerAction('toggleExpanded')}
-                        style={({ pressed }) => [styles.expand, pressed ? styles.controlPressed : null]}
-                      >
-                        <Glyph name={expanded === true ? 'minimize' : 'maximize'} size={16} color={P.muted} />
-                      </Pressable>
-                    ) : null}
                   </View>
                   {oneRow ? (
                     <View pointerEvents="box-none" style={[styles.footer, styles.oneRowFooter]}>
@@ -2153,6 +2230,22 @@ export function NativeComposer({
               </View>
             ) : null}
           </View>
+          {document !== null && queuePanel.height > 0 ? (
+            <View style={styles.queuePanel}>
+              <QueuePanelList
+                document={document}
+                dispatch={(action) => {
+                  dispatch(action);
+                  // Its words go into the box, to be changed there. One with pictures stays (core `PICTURES_NOT_EDITED`).
+                  if (action.type !== 'removeQueue' || action.edit !== true) return;
+                  const edited = queueRows(document).find((prompt) => prompt.id === action.promptId);
+                  if ((edited?.images?.length ?? 0) === 0) focusField();
+                }}
+                height={queuePanel.height}
+                bottomInset={insets.bottom}
+              />
+            </View>
+          ) : null}
           <MenuSheet
             rows={menu?.kind === 'rows' ? menu.rows : moreRows}
             liveChat={moreTarget !== null}
@@ -2277,6 +2370,7 @@ const useStyles = themedStyles((P) => ({
     overflow: 'hidden',
   },
   dockFocused: { borderColor: P.ring },
+  queuePanel: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   card: { overflow: 'hidden' },
   statusLine: { paddingHorizontal: 10, paddingBottom: 4 },
   /** The box's content under the strip. */
@@ -2287,7 +2381,7 @@ const useStyles = themedStyles((P) => ({
     gap: LIST_GAP,
   },
   /**
-   * CDXC:SessionChat 2026-12-25 DECISION: User, of the computer's chat box: "Why is the scroll bar in the wrong spot here? It used to be always on the very right. Now it's being pushed. This is wrong." The field reaches the box's right edge, where the iPhone draws its scroll bar, and the Expand button stands in the field's own right padding (`rightRoom`), never beside the field. SEE-ALSO: `SCROLLBAR_EDGE` in apps/desktop/src/app/native_chat/composer_rows.rs.
+   * CDXC:SessionChat 2026-12-25 DECISION: User, of the computer's chat box: "Why is the scroll bar in the wrong spot here? It used to be always on the very right. Now it's being pushed. This is wrong." The field reaches the box's right edge, where the iPhone draws its scroll bar, and nothing ever stands beside it: its text ends in its own right padding (`rightRoom`). SEE-ALSO: `SCROLLBAR_EDGE` in apps/desktop/src/app/native_chat/composer_rows.rs.
    */
   editorRow: { flexDirection: 'row', alignItems: 'flex-start', gap: FOOTER_GAP, marginRight: -CARD_PADDING },
   oneRowEditor: {
@@ -2298,16 +2392,7 @@ const useStyles = themedStyles((P) => ({
   },
   // Up into the text's row (`cardBody`'s gap is 6).
   oneRowFooter: { height: ONE_ROW_HEIGHT, marginTop: -(ONE_ROW_HEIGHT + 6) },
-  expand: {
-    position: 'absolute',
-    top: 0,
-    right: CARD_PADDING,
-    width: EXPAND_SIZE,
-    height: EXPAND_SIZE,
-    borderRadius: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  expandPlace: { width: CONTROL_WIDTH },
   grow: { flex: 1, minWidth: 0 },
   /** Pulled up to 4pt under the text (`CONTROLS_GAP` in `composer_rows.rs`), so two rows stay as low as they can. */
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: FOOTER_GAP, marginTop: -2 },

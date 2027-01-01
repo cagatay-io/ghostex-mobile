@@ -5,15 +5,18 @@ import { useEffect, useState } from 'react';
 import type { RootStackParamList } from '../../navigation/types';
 import { CHAT_MENU_TITLE, ChatMenuCopy } from '../../copy';
 import {
+  CHAT_COMPOSER_MIN_LINES_MAX,
+  CHAT_COMPOSER_MIN_LINES_MIN,
   CHAT_TEXT_SCALE_MAX,
   CHAT_TEXT_SCALE_MIN,
   CHAT_TEXT_SCALE_STEP,
+  normalizeChatComposerMinLines,
   normalizeChatTextScale,
-  DEFAULT_QUIET_VIEW,
   READ_ALOUD_RATES,
   useSettingsStore,
   type PreferredAgentInterface,
 } from '../../settings/store';
+import { NEW_CHATS_OPEN_IN_OPTIONS, newChatsView, savedNewChatsView } from '../../settings/newChatsOpenIn';
 import { useAgentsInTerminalShownAnywhere } from '../../sessions/agentsInTerminalSwitch';
 import { editSyncedEntry } from '../../settingsSync/settingsSync';
 import { QUEUE_WHILE_WORKING_KEY, queueWhileWorking, useSyncedEntriesStore } from '../../settingsSync/syncedEntries';
@@ -27,7 +30,7 @@ import {
   LinkRow,
   PickerRow,
   SectionHeader,
-  SettingBoolChoice,
+  SegmentedRow,
   SettingsGroup,
   SettingsScreenLayout,
   SettingToggle,
@@ -67,7 +70,8 @@ export default function ChatPage() {
   const preferredAgentInterface = useSettingsStore((state) => state.settings.preferredAgentInterface);
   const markedHandoversStyle = useSettingsStore((state) => state.settings.markedHandoversStyle);
   const setSetting = useSettingsStore((state) => state.setSetting);
-  const quietView = useSettingsStore((state) => state.settings.chatQuietView);
+  const minLines = useSettingsStore((state) => state.settings.chatComposerMinLines);
+  const newChatsOpenIn = useSettingsStore((state) => state.settings.sessionChatDetailedView);
   const agentsInTerminal = useAgentsInTerminalShownAnywhere();
   const queues = useSyncedEntriesStore(queueWhileWorking);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -98,14 +102,12 @@ export default function ChatPage() {
       <SettingsSection name="settings:chat:messages">
         <SectionHeader title="Messages" />
         <SettingsGroup>
-          <SettingBoolChoice
-            settingKey="sessionChatDetailedView"
+          <SegmentedRow
             label="New chats open in"
-            help="Detailed view shows the work under each reply. In a chat, More actions › View changes it for that chat."
-            choices={[
-              ['Normal view', false],
-              ['Detailed view', true],
-            ]}
+            help="Summary shuts older replies to one line each. Detailed also shows the work between replies. In a chat, More actions › View changes it for that chat."
+            options={NEW_CHATS_OPEN_IN_OPTIONS}
+            value={newChatsView(newChatsOpenIn)}
+            onChange={(view) => setSetting('sessionChatDetailedView', savedNewChatsView(view))}
           />
           <ToggleRow
             label="Queue while working"
@@ -123,20 +125,6 @@ export default function ChatPage() {
             help="Shows the first seven lines of code of each edit. Off, an edit shows only the file and how many lines changed."
           />
           <SettingToggle settingKey="sessionChatMutedThinking" label="Grey thinking" />
-          <ToggleRow
-            label="Calm Quiet View"
-            help="The running turn stays one line with its time, and lines name only reports."
-            value={quietView?.calm === true}
-            onValueChange={(calm) => setSetting('chatQuietView', { ...(quietView ?? DEFAULT_QUIET_VIEW), calm })}
-          />
-          <SettingToggle
-            settingKey="chatToolCallLines"
-            label="Tool call lines (experimental)"
-            help={[
-              'Draws each run of tool calls as one quiet line that says what the agent did. Tap the line to see the calls.',
-              "If the computer's Agent work is Reduced or Quiet, that look is used here instead.",
-            ]}
-          />
           <LinkRow
             title="Marked handovers"
             value={MARKED_HANDOVERS_STYLES.find(({ value }) => value === markedHandoversStyle)?.label}
@@ -154,6 +142,14 @@ export default function ChatPage() {
             title={CHAT_MENU_TITLE}
             help={ChatMenuCopy.help}
             onPress={() => navigation.navigate('SettingsPage', { page: 'customizeMenu' })}
+          />
+          <StepperRow
+            label="Lines in the chat box"
+            help="How many lines of text the chat box shows while it is empty. It still grows with a longer message."
+            value={String(minLines)}
+            canDecrease={minLines > CHAT_COMPOSER_MIN_LINES_MIN}
+            canIncrease={minLines < CHAT_COMPOSER_MIN_LINES_MAX}
+            onStep={(delta) => setSetting('chatComposerMinLines', normalizeChatComposerMinLines(minLines + delta))}
           />
           <SettingToggle
             settingKey="chatComposerContextRing"

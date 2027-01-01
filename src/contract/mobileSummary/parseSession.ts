@@ -246,7 +246,6 @@ export function parseSession(value: unknown): GhostexSession | null {
     kind: trimmedValue(value, 'kind'),
     surface: trimmedValue(value, 'surface'),
     createdAt: trimmedValue(value, 'createdAt'),
-    forkedFromSessionId: trimmedValue(value, 'forkedFromSessionId') || undefined,
     isDraft: value.isDraft === true ? true : undefined,
     agentbox: parseAgentbox(value.agentbox),
     cloudBox: parseCloudBox(value.cloudBox),
@@ -293,6 +292,10 @@ export function parseSession(value: unknown): GhostexSession | null {
     sessionNote: trimmedValue(value, 'sessionNote'),
     isCoordinator: trimmedValue(value, 'coordinatorRole') === 'coordinator',
     isMainCoordinator: trimmedValue(value, 'coordinatorRole') === 'coordinator' && value.isMainCoordinator === true,
+    ...(value.isMainCoordinator === true ? { isComputersMain: true } : {}),
+    ...(trimmedValue(value, 'mainCoordinatorPickedAt') === ''
+      ? {}
+      : { mainCoordinatorPickedAt: trimmedValue(value, 'mainCoordinatorPickedAt') }),
     isChief: value.isChief === true,
     ...(value.chiefEarlier === true ? { chiefEarlier: true as const } : {}),
     ...(value.startedByCoordinator === true ? { startedByCoordinator: true as const } : {}),
@@ -303,6 +306,7 @@ export function parseSession(value: unknown): GhostexSession | null {
     lastUserMessageAt: trimmedValue(value, 'lastUserMessageAt') || undefined,
     coordinatorProjectId: trimmedValue(value, workerSubworker ? 'leadProjectId' : 'coordinatorProjectId'),
     coordinatorSessionId: trimmedValue(value, workerSubworker ? 'leadSessionId' : 'coordinatorSessionId'),
+    ...(value.coordinatorStandsIn === true && !workerSubworker ? { coordinatorStandsIn: true as const } : {}),
     coordinatorThreadState: trimmedValue(value, 'coordinatorThreadState'),
     coordinatorRemoteThreads: parseRemoteThreads(value.coordinatorRemoteThreads),
     leadProjectId: workerSubworker ? '' : trimmedValue(value, 'leadProjectId'),
@@ -321,6 +325,7 @@ export function parseSession(value: unknown): GhostexSession | null {
         ? Math.max(0, Math.floor(value.pendingQuestionCount))
         : 0,
     backgroundWorkDetectedAt: trimmedValue(value, 'backgroundWorkDetectedAt'),
+    unseenNewsAt: trimmedValue(value, 'unseenNewsAt'),
     awaitingApproval: boolValue(value, 'awaitingApproval', false),
     awaitingAnswer: boolValue(value, 'awaitingAnswer', false),
     programStatusLine: programStatusLine(value.programStatus),

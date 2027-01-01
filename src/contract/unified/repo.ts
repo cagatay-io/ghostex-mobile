@@ -108,7 +108,7 @@ export function repoIdentity(
 }
 
 /** The `owner/repo` part of an origin key (its last two segments), which two spellings of one origin share. */
-function ownerRepo(key: string): string {
+export function ownerRepo(key: string): string {
   const parts = key.split('/').filter((part) => part !== '');
   if (parts.length >= 2) return `${parts[parts.length - 2]}/${parts[parts.length - 1]}`;
   return parts[0] ?? key;

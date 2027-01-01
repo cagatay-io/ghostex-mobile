@@ -20,6 +20,7 @@
 import { pageRow, usePageRows, type PageRowLocal } from './pageRowMenu';
 import { plural } from '../../../plural';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { create } from 'zustand';
 import * as Clipboard from 'expo-clipboard';
 import {
   Platform,
@@ -33,16 +34,19 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { ratingWords } from '../../../inbox/rating';
 import { SidebarPalette } from '../../../theme/palette';
 import { runSnoozeChoice } from '../../../components/common/dialog/pickSnoozeEnd';
 import { ANSWER_TOUCH, useAnswerGuard, type AnswerGuard } from './AnswerGuard';
+import { coreText } from '../../../i18n/coreText';
 import { AgentMark } from './agentMark';
 import { Glyph, type GlyphName } from './icons';
 import { arr, isTrue, obj, realStr, str, type JsonRecord } from './json';
 import { Sheet } from '../composer/Sheet';
 import { RecommendedStar, spokenAnswer } from './askCard';
 import { PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
-import { useChatInView } from '../transcript/context';
+import { useChatInView, useTranscriptFlags } from '../transcript/context';
+import { IN_CHAT_BOX, inBoxChoice } from '../transcript/inChatBox';
 import {
   openQuestionReply,
   useDropWaitingReply,
@@ -200,6 +204,17 @@ function replyLabel(replied: string): string {
   return replied.length > 32 ? `${replied.slice(0, 31).trimEnd()}…` : replied;
 }
 
+/**
+ * What is ticked in each pick-several ask's Choices and not sent yet, in the order the sheet shows it, by chat and
+ * ask (desktop `ask_picks`): its line, its opened card and every Reply to it read the same ticks.
+ */
+const useAskTicks = create<Record<string, readonly string[]>>(() => ({}));
+const NOTHING_TICKED: readonly string[] = [];
+/** What an Undo gave back (`row.ticked`) since the last Send, by the same key. */
+const ticksGivenBack = new Map<string, string>();
+const tickKey = (owner: ReplyOwner | null, key: string): string =>
+  JSON.stringify([owner?.machineId, owner?.projectId, owner?.sessionId, key]);
+
 /** Opens a work item's Reply sheet in `owner`'s chat, which keeps its draft for the chat (`replyDrafts.ts`). */
 export function openWorkReply(
   reply: JsonRecord,
@@ -208,6 +223,8 @@ export function openWorkReply(
   /** For a secret request: whether the words hold what is typed in its private field. */
   holdsTyped?: (words: string) => boolean,
 ): void {
+  // The answers ticked in its Choices and not sent yet go with the words, wherever its Reply is opened.
+  const picks = useAskTicks.getState()[tickKey(owner, str(reply, 'key'))] ?? NOTHING_TICKED;
   const name = str(reply, 'name');
   const realName = str(reply, 'realName') || name;
   // The whole question, where the core cut the name (gx-chat-core `reply_title`).
@@ -223,12 +240,15 @@ export function openWorkReply(
       ...(realName.length > 0 ? { realName } : {}),
       ...(realTitle.length > 0 ? { realTitle } : {}),
       ...(typeof reply.item === 'string' ? { item: reply.item, key: str(reply, 'key') } : {}),
+      ...(picks.length > 0 ? { picks } : {}),
       ...(typeof reply.questions === 'string' ? { questions: reply.questions, to } : {}),
       ...(typeof reply.page === 'string' && reply.page.length > 0 ? { page: reply.page } : {}),
       ...(obj(reply.send) !== null ? { send: obj(reply.send) ?? undefined, key: str(reply, 'key') } : {}),
       ...(pill !== undefined ? { pill } : {}),
       ...(isTrue(reply, 'sendOnly') ? { sendOnly: true } : {}),
+      ...(isTrue(reply, 'toChat') ? { toChat: true } : {}),
       ...(str(reply, 'sendLabel').length > 0 ? { sendLabel: str(reply, 'sendLabel'), hint: str(reply, 'hint') } : {}),
+      ...(str(reply, 'words').length > 0 ? { words: str(reply, 'words') } : {}),
       ...(str(reply, 'refuseKeys').length > 0 ? { refuseKeys: str(reply, 'refuseKeys'), holdsTyped } : {}),
       ...(str(reply, 'undoable').length > 0 ? { undoable: str(reply, 'undoable') } : {}),
       scope,
@@ -276,7 +296,7 @@ export function TextArea({ style, children }: { style?: StyleProp<ViewStyle>; ch
 }
 
 /** A Markdown text as words to copy: a link becomes its label. */
-function plainWords(markdown: string): string {
+export function plainWords(markdown: string): string {
   return markdown.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
 }
 
@@ -409,6 +429,7 @@ export function WorkButton({
   iconOnly,
   hitSlop,
   hasDot,
+  chosen,
 }: {
   label: string;
   icon?: GlyphName;
@@ -425,6 +446,8 @@ export function WorkButton({
   keep?: boolean;
   /** Small top-right dot when the inline Reply button has an unsent draft. */
   hasDot?: boolean;
+  /** The answer that waits in the chat box: filled, as the chosen answer under a question is. */
+  chosen?: boolean;
 }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
@@ -441,13 +464,21 @@ export function WorkButton({
         styles.button,
         keep === true && styles.kept,
         iconOnly === true && styles.iconButton,
-        { backgroundColor: pressed ? P.neutralFillPressed : P.neutralFill },
+        { backgroundColor: chosen === true ? P.foreground : pressed ? P.neutralFillPressed : P.neutralFill },
         disabled === true && styles.disabled,
       ]}
     >
       {icon !== undefined ? <Glyph name={icon} size={iconOnly === true ? 16 : 14} color={P.foreground} /> : null}
       {iconOnly === true ? null : (
-        <Text style={[styles.buttonLabel, keep === true && styles.kept, { color: P.foreground }]}>{label}</Text>
+        <Text
+          style={[
+            styles.buttonLabel,
+            keep === true && styles.keptLabel,
+            { color: chosen !== true ? P.foreground : P.light ? '#fafafa' : '#111113' },
+          ]}
+        >
+          {label}
+        </Text>
       )}
       {iconOnly === true ? null : trailing}
       {hasDot === true ? (
@@ -576,13 +607,16 @@ export function InlineChoices({
 function PickChoices({
   answers,
   ticked,
+  intoChat,
   disabled,
   onToggle,
   onSend,
 }: {
   answers: JsonRecord[];
   /** By their real words, which are what Send sends (`realStr`). */
-  ticked: string[];
+  ticked: readonly string[];
+  /** Send puts them in the chat box (`answersGoInChat`). */
+  intoChat: boolean;
   disabled: boolean;
   onToggle: (realLabel: string) => void;
   onSend: () => void;
@@ -590,7 +624,7 @@ function PickChoices({
   const styles = useStyles();
   const P = useTranscriptTheme();
   const count = answers.filter((answer) => ticked.includes(realStr(answer, 'label'))).length;
-  const sendLabel = count > 0 ? `Send ${count}` : 'Send';
+  const sendLabel = intoChat ? coreText('Put in chat') : count > 0 ? `Send ${count}` : 'Send';
   return (
     <View>
       {answers.map((answer, index) => {
@@ -658,7 +692,7 @@ export function askIdentity(key: string, title: string, answers: JsonRecord[]): 
 /**
  * What a row's button can send that answers nothing (Open thread, Seen, Retry, Pick model): it goes at once. Anything
  * else among a row's answers waits (`useAnswerGuard`), so a new kind of answer is never let through by mistake. Review's
- * Approve is Seen's command with `approve`: the agent goes ahead on it, so it waits too.
+ * Merge is Seen's command with `approve`: the agent goes ahead on it, so it waits too.
  */
 const ANSWER_NOTHING = ['openCoordinatorThread', 'markAllInboxRead', 'computerRetry', 'hostAction'];
 export const answersNothing = (command: JsonRecord | null) =>
@@ -774,19 +808,33 @@ export function WorkAnswerLine({
   const words = answers.map((choice) => realStr(choice, 'label'));
   const guard = useAnswerGuard(card, words);
   const inView = useChatInView();
-  // A pick-several ask's boxes ticked so far (`PickChoices`), sent together by its Send. Another question or list
-  // starts with none, and so does this one when it comes back.
-  const [ticked, setTicked] = useState<string[]>([]);
-  const [tickedIn, setTickedIn] = useState(guard.asked);
-  if (tickedIn !== guard.asked) {
-    setTickedIn(guard.asked);
-    setTicked([]);
-  }
+  // The answer that waits in the chat box, not sent yet (gx-chat-core `questions/box_answers.rs`).
+  const { answersInBox, answersGoInChat } = useTranscriptFlags();
+  const boxTag = answers
+    .map((choice) => obj(choice.command))
+    .find((command) => command !== null && str(command, 'ask').length > 0);
+  const boxWords = boxTag != null ? answersInBox[str(boxTag, 'ask').toUpperCase()] : undefined;
+  const inBox = boxWords === undefined ? null : inBoxChoice(words, boxWords);
+  // A Reply opens in the chat this line is drawn in.
+  const owner = useQuestionReplyOwner();
+  // A pick-several ask's boxes ticked so far (`PickChoices`), sent together by its Send.
+  const several = answers.find((choice) => isTrue(choice, 'multiple') && obj(choice.command) !== null);
+  const ticksOf = tickKey(owner, several === undefined ? '' : str(obj(several.command), 'key'));
+  const ticked = useAskTicks((all) => all[ticksOf]) ?? NOTHING_TICKED;
+  const setTicked = useCallback((labels: readonly string[]) => useAskTicks.setState({ [ticksOf]: labels }), [ticksOf]);
+  // An answer its agent took off the question since is ticked no longer: the computer would refuse it each time, and
+  // it has no box to clear it.
+  const offered = several === undefined ? ticked : ticked.filter((label) => words.includes(label));
+  useEffect(() => {
+    if (offered.length < ticked.length) setTicked(offered);
+  }, [offered, setTicked, ticked]);
   const back = JSON.stringify(Array.isArray(givenBack) ? givenBack : []);
   useEffect(() => {
-    const labels = JSON.parse(back) as string[];
-    if (labels.length > 0) setTicked(labels);
-  }, [back]);
+    // Once for each Undo: what is ticked after it stays, also when the opened card draws this line anew.
+    if (back === '[]' || ticksGivenBack.get(ticksOf) === back) return;
+    ticksGivenBack.set(ticksOf, back);
+    setTicked(JSON.parse(back) as string[]);
+  }, [back, setTicked, ticksOf]);
   // The answer whose description shows under the line, by its label (`AnswerInfo`).
   const [info, setInfo] = useState<string | null>(null);
   // The line's own width and each button's whole width, measured (`measured`), so the fold holds at
@@ -806,8 +854,6 @@ export function WorkAnswerLine({
     setLineWidth((was) => (was === next ? was : next));
   }, []);
   const row = reply !== null ? replyDraftRow(reply as never) : null;
-  // A Reply opens in the chat this line is drawn in.
-  const owner = useQuestionReplyOwner();
   /*
    * A Reply picked in the Choices sheet opens once that sheet has gone on iOS, which cannot present the Reply sheet
    * over one still closing (the Details and Work sheets' way, `afterSheet`); Android opens it at once. A sheet this
@@ -985,8 +1031,15 @@ export function WorkAnswerLine({
         key={answersNothing(command) ? `opens:${index}` : `answer:${index}`}
         keep={keep}
         label={label}
-        trailing={trailing}
-        accessibilityLabel={recommended ? spokenAnswer(str(choice, 'label'), true) : undefined}
+        chosen={inBox === index}
+        trailing={inBox === index ? undefined : trailing}
+        accessibilityLabel={
+          inBox === index
+            ? `${label}, ${coreText(IN_CHAT_BOX)}`
+            : recommended
+              ? spokenAnswer(str(choice, 'label'), true)
+              : undefined
+        }
         disabled={(busy || locked) && !picked}
         onPress={() => (command !== null ? answer(command) : undefined)}
       />
@@ -1000,7 +1053,9 @@ export function WorkAnswerLine({
   const chooseLabel = multiple && pickCount > 0 ? `${CHOOSE_ANSWER}: ${pickCount}` : CHOOSE_ANSWER;
   const togglePick = (label: string, by: AnswerGuard) => {
     if (!by.armed()) return;
-    setTicked((was) => (was.includes(label) ? was.filter((one) => one !== label) : [...was, label]));
+    setTicked(
+      answers.map((choice) => realStr(choice, 'label')).filter((one) => ticked.includes(one) !== (one === label)),
+    );
   };
   const sendPicks = (by: AnswerGuard) => {
     const first = answers.find((choice) => isTrue(choice, 'multiple') && obj(choice.command) !== null);
@@ -1012,6 +1067,7 @@ export function WorkAnswerLine({
     before?.('answer');
     dispatch({ ...command, picks } as never);
     setTicked([]);
+    ticksGivenBack.delete(ticksOf);
   };
   const answerKey = (choice: JsonRecord) =>
     `answer:${str(choice, 'label')}:${isTrue(choice, 'picked')}:${isTrue(choice, 'recommended')}`;
@@ -1060,6 +1116,7 @@ export function WorkAnswerLine({
           <PickChoices
             answers={answers.filter((choice) => isTrue(choice, 'multiple'))}
             ticked={ticked}
+            intoChat={answersGoInChat}
             disabled={busy || locked}
             onToggle={(label) => togglePick(label, by)}
             onSend={() => sendPicks(by)}
@@ -1225,9 +1282,9 @@ function menuAction(action: string, label: string, row: JsonRecord): WorkMenuRow
           const command = choice === null ? null : obj(choice.command);
           return command === null
             ? []
-            : [{ label: str(choice, 'label'), command, checked: isTrue(choice ?? {}, 'checked') }];
+            : [{ label: ratingWords(command.priority) || str(choice, 'label'), command, checked: isTrue(choice ?? {}, 'checked') }];
         });
-      return rows.length > 0 ? [{ label, icon: 'arrows-sort', rows }] : [];
+      return rows.length > 0 ? [{ label, icon: 'arrows-sort', rows, hint: ratingWords(row.priority) }] : [];
     }
     case 'openThread':
       return run('message-share', row.openThread).map((item) => ({ ...item, agent: str(obj(row.sender), 'agent') }));
@@ -1323,7 +1380,7 @@ export function boardActionRows(actions: JsonRecord | null): WorkMenuRow[] {
   return [
     ...menuAction('markAnswered', 'Mark answered', actions),
     ...menuAction('snooze', 'Snooze', actions),
-    ...menuAction('dismiss', str(actions, 'dismissLabel') || 'Dismiss', actions),
+    ...menuAction('dismiss', str(actions, 'dismissLabel') || 'Discard', actions),
     ...menuAction('showInChat', 'Show in chat', actions),
   ];
 }
@@ -1371,7 +1428,7 @@ export function WorkMenuList({
     ({ local }) =>
       (local?.run !== 'shareLink' || pageRows.shares) && (local?.run !== 'sendToClaude' || pageRows.claude),
   );
-  // Review's Approve waits from when the rows show, the menu open meanwhile; the other rows answer nothing.
+  // Review's Merge waits from when the rows show, the menu open meanwhile; the other rows answer nothing.
   const guard = useAnswerGuard(JSON.stringify([snoozing !== null, inside?.label ?? '']), []);
   if (snoozing !== null) {
     return (
@@ -1525,6 +1582,14 @@ const useStyles = themedStyles((P) => ({
   },
   // A button the line was measured to hold: it keeps its words' whole width.
   kept: { flexShrink: 0 },
+  /*
+   * CDXC:Coordinators 2026-12-31 WHY:
+   * On Android the recommended answer "Alder Bank" read "Alder" with a gap before its star. Yoga rounds a text's two edges to
+   * whole pixels on their own, so at some positions the label is one pixel narrower than its words were measured, and the
+   * last word wraps onto a line nobody sees. This spare room is no whole number of pixels at the usual screen densities, for
+   * which Yoga rounds the label's width up, never down.
+   */
+  keptLabel: { flexShrink: 0, paddingEnd: 1.4 },
   // The line's item pills and logos: the part that gives way, clipped rather than pushing a button.
   lead: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, minWidth: 0, overflow: 'hidden' },
   // Unseen and out of the flow: wide enough that every button lays out at its whole width.

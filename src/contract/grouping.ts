@@ -6,6 +6,7 @@
  */
 
 import { CHATS_LABEL } from './chief';
+import type { GhostexAiStatus } from './ghostexAiElsewhere';
 import { folderProblemOf, type FolderProblemView } from './folderProblem';
 import { SessionCopy } from '../copy';
 import {
@@ -16,12 +17,14 @@ import {
   needsUserOnly,
   ownRowKeys,
   nestCoordinatorThreads,
+  showsWorkerWorkingDot,
   staysUnderCoordinator,
   parentKey as threadParentKey,
   type CoordinatorBadge,
   type RowNesting,
 } from './coordinatorTree';
-import { isAutopilotProject, withoutGbots } from './gbotsFilter';
+import { amongProjects, placesOf, standsAtHome } from '../spaces/homeSpace';
+import { isAutopilotProject, withListedGbots } from './gbotsFilter';
 import { homeChatsOf } from './homeChats';
 import { isNewSidebarSession, isSidebarDraftSectionSession } from './sessionDrafts';
 import {
@@ -30,6 +33,7 @@ import {
   NO_PROJECT_ICON,
   NO_SUMMARY_CAPABILITIES,
   type GhostexAgentLauncher,
+  type GhostexGbotsBot,
   type GhostexMobileSummary,
   type GhostexProject,
   type GhostexProjectIcon,
@@ -157,10 +161,18 @@ export type ProjectHeaderItem = {
   isHome?: boolean;
   /** The No project project: titled Chats, with the message icon and a menu of its own. */
   isNoProject?: boolean;
+  /** The GBot this is the heading of: its face in the project's tile, and a tap opens its main chat. */
+  gbot?: GhostexGbotsBot;
   /** Muted, by itself or with its Space: dimmed, with a crossed bell. */
   muted?: boolean;
   /** On the home project's header: Ghostex AI's one row, on the computer it stands for (drawerModel.ts `withOneChiefRow`). */
-  chiefRow?: { machineId: string; /** `null` before its first open. */ item: SessionItem | null };
+  chiefRow?: {
+    machineId: string;
+    /** `null` before its first open. */
+    item: SessionItem | null;
+    /** The dot of another computer's Ghostex AI, drawn in place of the row's own (ghostexAiElsewhere.ts). */
+    elsewhere?: GhostexAiStatus | null;
+  };
   /** Legacy per-session groupId carried for sparse payloads. */
   legacyGroupId: string;
   title: string;
@@ -391,6 +403,7 @@ export type SessionKindSection =
   | 'pinned'
   | 'autopilot'
   | 'sessions'
+  | 'terminals'
   | 'drafts'
   | 'parked'
   | 'working'
@@ -402,6 +415,7 @@ const SESSION_KIND_LABELS: Readonly<Record<SessionKindSection, string>> = {
   pinned: SessionCopy.pinnedKindLabel,
   autopilot: SessionCopy.autopilotKindLabel,
   sessions: SessionCopy.sessionsKindLabel,
+  terminals: SessionCopy.terminalsKindLabel,
   drafts: SessionCopy.draftsKindLabel,
   parked: SessionCopy.parkedKindLabel,
   working: SessionCopy.workingKindLabel,
@@ -455,8 +469,19 @@ function isGroupedWorking(session: GhostexSession): boolean {
 }
 
 /**
+ * gx-core `is_plain_terminal`: a terminal with no agent in it.
+ *
+ * CDXC:Sidebar 2026-12-29 SEE-ALSO: the DECISION on `is_plain_terminal` in packages/gx-core/src/sidebar_view/ordering.rs:
+ * a project's plain terminals sit under Terminals, right below Sessions. It asks for no agent at all, not for an icon:
+ * one this phone doesn't know yet (a newer computer's) is still a chat.
+ */
+function isPlainTerminal(session: GhostexSession): boolean {
+  return session.kind === 'terminal' && !session.agent && !session.agentIcon && !session.agentName;
+}
+
+/**
  * gx-core `section_of` (sidebar_view/ordering.rs): Browser, Snoozed, Parked (while parking is on), Drafts, Pinned,
- * Working (while Group working sessions is on), else Sessions.
+ * Terminals, Working (while Group working sessions is on), else Sessions.
  */
 export function sessionKindSection(
   session: GhostexSession,
@@ -469,6 +494,7 @@ export function sessionKindSection(
   if (rules.autopilotProjectIds?.has(session.projectId) === true) return 'autopilot';
   if (isSidebarDraftSectionSession(session, nowMs)) return 'drafts';
   if (session.isPinned) return 'pinned';
+  if (isPlainTerminal(session)) return 'terminals';
   if (rules.groupWorking && rules.held?.has(session.sessionId) !== true && isGroupedWorking(session)) return 'working';
   return 'sessions';
 }
@@ -580,6 +606,9 @@ export function compareForSidebarOrder(
   /** The computer's Session order (`projectSessionOrder`) for the unpinned rows. */
   sessionOrder: ProjectSessionOrder = 'recent',
 ): number {
+  // A GBot's main chat, the one its name opens, leads its chats.
+  const mainDelta = Number(right.gbotsChat?.main === true) - Number(left.gbotsChat?.main === true);
+  if (mainDelta !== 0) return mainDelta;
   const kindDelta = sessionKindRank(left) - sessionKindRank(right);
   if (kindDelta !== 0) return kindDelta;
   // gx-core `order_kind` (sidebar_view/ordering.rs): a snoozed row goes to Snoozed ahead of every other section
@@ -678,6 +707,11 @@ function pinnedRank(session: GhostexSession): number {
   return session.isPinned ? 0 : 1;
 }
 
+/** Plain terminals stand last in a session group too (gx-core `order_rows_for_display`). */
+function terminalRank(session: GhostexSession): number {
+  return isPlainTerminal(session) ? 1 : 0;
+}
+
 function activityPriority(session: GhostexSession): number {
   const status = displayStatus(session);
   if (status === 'attention') return 2;
@@ -758,10 +792,98 @@ export const NO_TILE_STATUS: TileStatusCounts = {
   backgroundWorkCount: 0,
 };
 
-/** packages/gx-core view.rs `tile_status`, after rows.rs `session_failed`. */
+/**
+ * The coordinatorRowKey() of every coordinator, lead and Ghostex AI with a worker under it, at any depth and in any
+ * project, that works: Spaces, computer tabs and folded headers count it as working then, once however many do
+ * (`worksThroughCrew`). A thread on another computer counts as its coordinator's computer reports it. Read it off the
+ * whole summary: a Space or a project can hold the coordinator without its workers.
+ *
+ * CDXC:Coordinators 2026-12-28 SEE-ALSO: the user's decision on gx-core `SessionView::counted_tile_status` in
+ * packages/gx-core/src/sidebar_view/view.rs (issue #3128: one working dot per coordinator).
+ */
+export function workingCrews(summary: Pick<GhostexMobileSummary, 'sessions' | 'projects'>): ReadonlySet<string> {
+  const parents = new Map<string, string>();
+  const working: string[] = [];
+  const counting = new Set<string>();
+  const autopilot = new Set(summary.projects.filter(isAutopilotProject).map((project) => project.projectId));
+  for (const session of visibleSessions(summary.sessions)) {
+    const key = coordinatorRowKey(session);
+    if (
+      (session.isCoordinator || session.isLead || session.isChief) &&
+      !isWorker(session) &&
+      !autopilot.has(session.projectId)
+    ) {
+      counting.add(key);
+    }
+    if ((session.coordinatorRemoteThreads ?? []).some((thread) => thread.threadState === 'working')) working.push(key);
+    const parent = threadParentKey(session);
+    if (parent === null) continue;
+    parents.set(key, parent);
+    if (!session.muted && session.coordinatorThreadState !== 'done' && showsWorkerWorkingDot(session)) {
+      working.push(parent);
+    }
+  }
+  const above = new Set<string>();
+  for (const first of working) {
+    for (let key: string | undefined = first; key !== undefined && !above.has(key); key = parents.get(key)) above.add(key);
+  }
+  return new Set([...above].filter((key) => counting.has(key)));
+}
+
+/**
+ * `summary` as the lists draw it: a coordinator's finished turn (blue) waits while a worker under it works, on its row
+ * and in every count, and shows once none works. A turn that stopped to ask something keeps its mark, unless a question or
+ * an approval draws its own dot, which the blue would only stand behind. Alerts and marking a turn as seen read the
+ * computer's own summary instead.
+ *
+ * CDXC:Coordinators 2026-12-28 SEE-ALSO: the user's decision on gx-core `SessionView::counted_tile_status` in
+ * packages/gx-core/src/sidebar_view/view.rs ("ALWAYS no blue on coordinator except as i said above").
+ */
+export function holdFinishedTurns(summary: GhostexMobileSummary): GhostexMobileSummary {
+  const drawsItsOwnDot = (session: GhostexSession): boolean =>
+    session.awaitingApproval ||
+    hasQuestion(session.pendingQuestionCount, summary.capabilities.awaitingAnswer && session.awaitingAnswer);
+  const waits = (session: GhostexSession): boolean =>
+    session.activity === 'attention' &&
+    (session.attentionKind !== 'needsInput' || drawsItsOwnDot(session)) &&
+    !session.programStatusFailed;
+  if (!summary.sessions.some(waits)) return summary;
+  const crews = workingCrews(summary);
+  if (crews.size === 0) return summary;
+  return {
+    ...summary,
+    sessions: summary.sessions.map((session) =>
+      waits(session) && crews.has(coordinatorRowKey(session))
+        ? {
+            ...session,
+            activity: 'idle',
+            status: session.status === 'attention' ? 'idle' : session.status,
+            finishedTurnHeld: true,
+          }
+        : session,
+    ),
+  };
+}
+
+/** Whether `session`, no worker itself, counts as working for a worker under it: nothing on it waits on the user. */
+function worksThroughCrew(
+  session: GhostexSession,
+  capabilities: GhostexSummaryCapabilities,
+  crews: ReadonlySet<string>,
+): boolean {
+  return (
+    crews.has(coordinatorRowKey(session)) &&
+    !session.awaitingApproval &&
+    session.activity !== 'attention' &&
+    !hasQuestion(session.pendingQuestionCount, capabilities.awaitingAnswer && session.awaitingAnswer)
+  );
+}
+
+/** packages/gx-core view.rs `tile_status`, after rows.rs `session_failed`; `crews` is `workingCrews`. */
 export function countTileStatus(
   sessions: readonly GhostexSession[],
   capabilities: GhostexSummaryCapabilities,
+  crews: ReadonlySet<string>,
 ): TileStatusCounts {
   const counts = { ...NO_TILE_STATUS };
   for (const session of sessions) {
@@ -785,7 +907,7 @@ export function countTileStatus(
     else if (hasQuestion(session.pendingQuestionCount, capabilities.awaitingAnswer && session.awaitingAnswer))
       counts.questionCount++;
     else if (session.activity === 'attention') counts.attentionCount++;
-    else if (session.activity === 'working') counts.workingCount++;
+    else if (session.activity === 'working' || worksThroughCrew(session, capabilities, crews)) counts.workingCount++;
     else if (session.backgroundWorkDetectedAt.length > 0) counts.backgroundWorkCount++;
   }
   return counts;
@@ -838,11 +960,12 @@ export function headerStatusCounts(
  * project, collection, Space or machine header draws. Read off the raw
  * activity the row draws, so a header never disagrees with its rows; a question
  * by the row's rule, read with the computer's `capabilities`. The awake and sleeping counts take only `ownRows`, when
- * given.
+ * given. `crews` is `workingCrews`.
  */
 export function countSessions(
   sessions: readonly GhostexSession[],
   capabilities: GhostexSummaryCapabilities,
+  crews: ReadonlySet<string>,
   ownRows?: ReadonlySet<string>,
 ): SessionCounts {
   const counts: SessionCounts = {
@@ -865,11 +988,12 @@ export function countSessions(
         session.pendingQuestionCount,
         capabilities.awaitingAnswer && session.awaitingAnswer,
       );
-      if (session.activity === 'working') counts.workingCount++;
+      const crewWorks = worksThroughCrew(session, capabilities, crews);
+      if (session.activity === 'working' || crewWorks) counts.workingCount++;
       // A session waiting for approval counts in red only (gx-core `SessionRow::needs_you`).
       if (session.awaitingApproval) counts.approvalCount++;
       else if (session.activity === 'attention' || question) counts.attentionCount++;
-      if (showsBackgroundWork(session)) counts.backgroundWorkCount++;
+      if (showsBackgroundWork(session) && !crewWorks) counts.backgroundWorkCount++;
       if (question && !session.awaitingApproval) counts.questionCount++;
     }
     if (ownRows !== undefined && !ownRows.has(coordinatorRowKey(session))) continue;
@@ -901,11 +1025,12 @@ export type SectionStatusCounts = {
 
 /**
  * packages/gx-core/src/sidebar_view/sections.rs `project_session_sections`, one section's counts; a question by the
- * row's rule, read with the computer's `capabilities`.
+ * row's rule, read with the computer's `capabilities`. `crews` is `workingCrews`.
  */
 export function countSectionSessions(
   sessions: readonly GhostexSession[],
   capabilities: GhostexSummaryCapabilities,
+  crews: ReadonlySet<string>,
   ownRows: ReadonlySet<string>,
 ): SectionStatusCounts {
   const counts: SectionStatusCounts = {
@@ -924,8 +1049,9 @@ export function countSectionSessions(
       if (needsUserOnly(session)) counts.approvalCount++;
       continue;
     }
-    if (session.activity === 'working') counts.workingCount++;
-    if (showsBackgroundWork(session)) counts.backgroundWorkCount++;
+    const crewWorks = worksThroughCrew(session, capabilities, crews);
+    if (session.activity === 'working' || crewWorks) counts.workingCount++;
+    if (showsBackgroundWork(session) && !crewWorks) counts.backgroundWorkCount++;
     // gx-core `SessionRow::needs_you`: red, else pink, else blue, each row in one count.
     if (session.awaitingApproval) counts.approvalCount++;
     else if (hasQuestion(session.pendingQuestionCount, capabilities.awaitingAnswer && session.awaitingAnswer)) {
@@ -941,8 +1067,8 @@ export function countSectionSessions(
  * unselected tab still says something needs the user (desktop machine-tabs.tsx).
  */
 export function machineSessionCounts(summary: GhostexMobileSummary | null): TileStatusCounts {
-  if (summary === null) return countTileStatus([], NO_SUMMARY_CAPABILITIES);
-  return countTileStatus(visibleSessions(summary.sessions), summary.capabilities);
+  if (summary === null) return { ...NO_TILE_STATUS };
+  return countTileStatus(visibleSessions(summary.sessions), summary.capabilities, workingCrews(summary));
 }
 
 export type DrawerBuildInput = {
@@ -980,6 +1106,8 @@ export type DrawerBuildInput = {
    * Autopilot section.
    */
   autopilotRows?: 'apart' | 'only';
+  /** Draw a worker's folder although no chat is listed in it (`leaveOutWorkerFolders`): a lookup of its own header. */
+  keepWorkerFolders?: boolean;
 };
 
 /**
@@ -1097,7 +1225,10 @@ function mergeRepositoryCopyBuckets(
   }
   const mergeable = order
     .map((projectId) => projectById.get(projectId)!)
-    .filter((project) => project.isHome !== true && project.worktreeParentProjectId.length === 0);
+    .filter(
+      (project) =>
+        project.isHome !== true && project.gbotsBot === undefined && project.worktreeParentProjectId.length === 0,
+    );
   const identityOf = (project: GhostexProject) =>
     repoIdentity(project.gitRemoteOriginUrl, project.path ?? '', null, projectDisplayName(project));
   const canonical = mergeRepoIdentities(mergeable.map(identityOf));
@@ -1123,6 +1254,36 @@ function mergeRepositoryCopyBuckets(
   }
   for (const [entry, copies] of copiesOf) if (copies.length < 2) copiesOf.delete(entry);
   return copiesOf;
+}
+
+/**
+ * Drops the projects that are one only because an agent's worker started in their folder, while no chat is listed in
+ * them. Runs after the folds, so what counts is the chats left once each worker moved under the chat that started it.
+ *
+ * CDXC:Projects 2026-12-30 SEE-ALSO: the user's decision in packages/gx-core/src/sidebar_view/assemble.rs
+ * (`is_empty_worker_folder`).
+ */
+function leaveOutWorkerFolders(
+  summary: GhostexMobileSummary,
+  sessionsByProjectKey: Map<string, GhostexSession[]>,
+  worktreeOf: ReadonlyMap<string, { project: GhostexProject }>,
+  copiesOf: ReadonlyMap<string, GhostexProject[]>,
+): void {
+  if (!summary.projects.some((project) => project.addedByAgent === true)) return;
+  // A project the user added stands in this entry too: a folded worktree, or another copy of the repository.
+  const usersOwn = new Set(
+    [...worktreeOf.values()]
+      .filter(({ project }) => project.addedByAgent !== true)
+      .map(({ project }) => `id:${project.worktreeParentProjectId}`),
+  );
+  for (const [key, copies] of copiesOf) {
+    if (copies.some((copy) => copy.addedByAgent !== true || usersOwn.has(`id:${copy.projectId}`))) usersOwn.add(key);
+  }
+  for (const project of summary.projects) {
+    const key = `id:${project.projectId}`;
+    if (project.addedByAgent !== true || usersOwn.has(key)) continue;
+    if (sessionsByProjectKey.get(key)?.length === 0) sessionsByProjectKey.delete(key);
+  }
 }
 
 /**
@@ -1273,7 +1434,6 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
     activeSessionId = null,
     autopilotRows,
   } = input;
-  // A GBot's folder and chats are drawn under Main Hub (contract/gbots.ts), never as a project (contract/gbotsFilter.ts).
   // Autopilot's supervisor projects are never drawn as projects either; their sessions are lifted into Main Hub's
   // Autopilot section.
   const autopilotProjects = new Map<string, GhostexProject>();
@@ -1289,8 +1449,9 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
     autopilotRows === undefined
       ? new Set<string>()
       : autopilotRowKeys(visibleSessions(input.summary.sessions), autopilotIds);
-  const summary = withoutGbots(input.summary);
+  const summary = withListedGbots(input.summary);
   const isActive = (session: GhostexSession): boolean => session.sessionId === activeSessionId;
+  const crews = workingCrews(summary);
   const badges = coordinatorBadges(summary.sessions, summary.capabilities, nowMs);
 
   const projectById = new Map<string, GhostexProject>();
@@ -1329,6 +1490,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
   const worktreeOf = foldWorktreeBuckets(summary, projectById, sessionsByProjectKey);
   const copiesOf = mergeRepositoryCopyBuckets(summary, projectById, sessionsByProjectKey);
   const movedThreads = foldCrossProjectThreads(summary, sessionsByProjectKey);
+  if (input.keepWorkerFolders !== true) leaveOutWorkerFolders(summary, sessionsByProjectKey, worktreeOf, copiesOf);
 
   // Desktop display layout: the wire order (server sortOrder) is the stable
   // manual base; browser-first/pinned-first/autopilot/draft-first/activity sorting is applied on top
@@ -1366,8 +1528,14 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
       orderedProjectKeys.push(key);
     }
   };
-  for (const projectId of summary.workspaceGroups?.projectOrder ?? []) pushKey(`id:${projectId}`);
-  for (const project of summary.projects) pushKey(`id:${project.projectId}`);
+  // The GBots go among them, each where the user dropped it (spaces/homeSpace.ts).
+  const saved = summary.workspaceGroups?.projectOrder ?? [];
+  const bots = summary.projects.filter((project) => project.gbotsBot !== undefined);
+  const isBot = new Set(bots.map((project) => project.projectId));
+  const own = [...new Set([...saved, ...summary.projects.map((project) => project.projectId)])].flatMap(
+    (projectId) => (isBot.has(projectId) ? [] : (projectById.get(projectId) ?? [])),
+  );
+  for (const project of amongProjects(own, bots, placesOf(saved, summary.projects))) pushKey(`id:${project.projectId}`);
   for (const key of sessionsByProjectKey.keys()) pushKey(key);
 
   const items: DrawerItem[] = [];
@@ -1376,6 +1544,8 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
     const bucketSessions = sessionsByProjectKey.get(projectKey);
     if (bucketSessions === undefined) return;
     const project = projectKey.startsWith('id:') ? (projectById.get(projectKey.slice(3)) ?? null) : null;
+    // The list leaves this project out, and its coordinators' threads all moved under them (`foldCrossProjectThreads`).
+    if (project === null && bucketSessions.length === 0) return;
     // The Autopilot list draws Ghostex AI's card alone; Autopilot's rows were lifted (and its threads folded) into it.
     if (autopilotRows === 'only' && project?.isHome !== true) return;
     // Ghostex Help's chats stand in Chats, so its own project shows only where the computer has no Chats.
@@ -1393,13 +1563,13 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
       project?.isNoProject === true
         ? CHATS_LABEL
         : project !== null
-          ? projectDisplayName(project)
+          ? (project.gbotsBot?.name ?? projectDisplayName(project))
           : first === null
             ? 'Project'
             : displayProjectName(first);
     const projectPath = project !== null ? (project.path ?? '') : first === null ? '' : first.projectPath;
     const legacyGroupId = first === null ? '' : first.groupId;
-    const counts = countSessions(allProjectSessions, summary.capabilities, ownRows);
+    const counts = countSessions(allProjectSessions, summary.capabilities, crews, ownRows);
     const icon = project !== null ? project.icon : NO_PROJECT_ICON;
 
     const namedGroups = withMovedThreads(groupsForProject(summary, projectId), allProjectSessions, movedThreads);
@@ -1434,6 +1604,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
       expandedCoordinatorOlderKeys,
       nowMs,
       isActive,
+      input.expandedCoordinatorKeys === undefined ? null : `${input.machineId}\n${projectKey}`,
     );
     const nesting = new Map(tree.nesting);
     const sectionOf = (session: GhostexSession): SessionKindSection =>
@@ -1443,8 +1614,13 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
     const snoozedSessions = tree.sessions.filter((session) => sectionOf(session) === 'snoozed');
     const draftSessions = tree.sessions.filter((session) => sectionOf(session) === 'drafts');
     const workingSessions = tree.sessions.filter((session) => sectionOf(session) === 'working');
+    const ordinarySessions = tree.sessions.filter(
+      (session) => ![...SECTIONS_APART, 'working'].includes(sectionOf(session)),
+    );
     const projectSessions = [
-      ...tree.sessions.filter((session) => ![...SECTIONS_APART, 'working'].includes(sectionOf(session))),
+      ...ordinarySessions.filter((session) => sectionOf(session) !== 'terminals'),
+      // Right below Sessions, as gx-core's section order.
+      ...ordinarySessions.filter((session) => sectionOf(session) === 'terminals'),
       ...allProjectSessions.filter(inNamedGroup),
     ];
     /*
@@ -1475,6 +1651,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
       muted: project?.muted === true || project?.mutedBySpace === true,
       legacyGroupId,
       title: projectTitle,
+      ...(project?.gbotsBot === undefined ? {} : { gbot: project.gbotsBot }),
       projectPath,
       collapsed,
       sessionCount: ownRowCount(allProjectSessions, ownRows),
@@ -1547,7 +1724,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
     };
     // A chat of the home project listed in Chats, and Ghostex AI's own, still open and act in their own project.
     const actsAtHome = (session: GhostexSession): boolean =>
-      session.projectId !== projectId && (session.isChief || homeChats.projectIds.has(session.projectId));
+      session.projectId !== projectId && (session.isChief || session.movingTo !== undefined || homeChats.projectIds.has(session.projectId));
     const sessionItemOf = (session: GhostexSession, groupId: string): SessionItem => ({
       type: 'SESSION',
       key: `session:${projectKey}:${session.sessionId}`,
@@ -1572,7 +1749,12 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
     const threadProjectOf = (session: GhostexSession): { threadProject?: string } => {
       if (session.projectId === projectId || !movedThreads.has(coordinatorRowKey(session))) return {};
       const own = projectById.get(session.projectId);
-      if (own === undefined || own.isNoProject === true || own.isHome === true) return {};
+      // Active projects may leave out the project the thread works in; its session still names it.
+      if (own === undefined) {
+        const unlisted = homeChats.projectIds.has(session.projectId) ? '' : session.projectName.trim();
+        return unlisted.length > 0 && unlisted !== 'No project' ? { threadProject: unlisted } : {};
+      }
+      if (own.isNoProject === true || own.isHome === true) return {};
       const name = projectDisplayName(own).trim();
       return name.length > 0 ? { threadProject: name } : {};
     };
@@ -1611,7 +1793,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
       const labelledSections = new Set<SessionKindSection>();
       for (const session of sessions) {
         const section = sectionOf(session);
-        if (section === 'sessions') emitDraftSection();
+        if (section === 'sessions' || section === 'terminals') emitDraftSection();
         const kindCollapseKey = sessionKindCollapseKey(projectKey, section);
         const unlabelled = section === 'sessions' && loneSessionsSection;
         // Drafts, Working, Parked and Snoozed start folded (gx-core sidebar_view/inputs.rs). The Autopilot list has no
@@ -1638,6 +1820,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
             status: countSectionSessions(
               sectionPool.filter((candidate) => sectionOf(candidate) === section),
               summary.capabilities,
+              crews,
               ownRows,
             ),
             collectionColor,
@@ -1695,6 +1878,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
         (left, right) =>
           sessionKindRank(left) - sessionKindRank(right) ||
           pinnedRank(left) - pinnedRank(right) ||
+          terminalRank(left) - terminalRank(right) ||
           (isNewSidebarSession(left, nowMs) || isNewSidebarSession(right, nowMs)
             ? compareForSidebarOrder(left, right, nowMs)
             : 0),
@@ -1707,6 +1891,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
         expandedCoordinatorOlderKeys,
         nowMs,
         isActive,
+        input.expandedCoordinatorKeys === undefined ? null : `${input.machineId}\n${projectKey}`,
       );
       for (const [key, value] of groupTree.nesting) nesting.set(key, value);
       const collapseKey = groupCollapseKey(projectKey, group.groupId);
@@ -1723,7 +1908,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
         count: ownRowCount(groupSessions, ownRows),
         collapsed: groupCollapsed,
         containsActive: groupCollapsed && groupSessions.some(isActive),
-        status: headerStatusCounts(countSessions(groupSessions, summary.capabilities, ownRows)),
+        status: headerStatusCounts(countSessions(groupSessions, summary.capabilities, crews, ownRows)),
         collectionColor,
       });
       if (groupCollapsed) continue;
@@ -1746,7 +1931,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
   const emittedProjectKeys = new Set<string>();
 
   const projectSessions = orderedProjectKeys.flatMap((projectKey) => sessionsByProjectKey.get(projectKey) ?? []);
-  const projectCounts = countSessions(projectSessions, summary.capabilities, ownRows);
+  const projectCounts = countSessions(projectSessions, summary.capabilities, crews, ownRows);
   /*
    * Projects is the page itself, not a disclosure: collapsing it would leave
    * the drawer empty, so the header carries no caret and this section is
@@ -1769,11 +1954,16 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
 
   /*
    * CDXC:Chief 2026-11-08 SEE-ALSO: the DECISIONs in packages/gx-core/src/sidebar_view/chief.rs and assemble.rs. The
-   * home project leads the list, outside any collection, as Ghostex AI's row.
+   * home project leads the list, outside any collection, as Ghostex AI's row, and the chats without a project stand
+   * under it, in Active projects too.
    */
-  for (const project of summary.projects) {
+  const leading = [
+    ...summary.projects.filter((project) => project.isHome === true),
+    ...summary.projects.filter((project) => project.isHome !== true && standsAtHome(project)),
+  ];
+  for (const project of leading) {
     const key = `id:${project.projectId}`;
-    if (project.isHome !== true || !sessionsByProjectKey.has(key)) continue;
+    if (!sessionsByProjectKey.has(key)) continue;
     emittedProjectKeys.add(key);
     emitProject(key);
   }
@@ -1787,7 +1977,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
     for (const key of memberKeys) {
       collectionSessions.push(...(sessionsByProjectKey.get(key) ?? []));
     }
-    const counts = countSessions(collectionSessions, summary.capabilities, ownRows);
+    const counts = countSessions(collectionSessions, summary.capabilities, crews, ownRows);
     const collectionCollapsed = !expandedCollectionIds.has(collection.collectionId);
     items.push({
       type: 'COLLECTION_HEADER',
@@ -1828,7 +2018,8 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
  * is open, as the Project list draws it; `throughCollections` opens the project's collections for the lookup, so the
  * header does not depend on how the collection is folded (Actions… and the agent pickers use it). The project's own
  * folder is looked up with copies of a repository unmerged, since the Project list folds every copy but the first into
- * one entry and a picked copy (New session, the agent menu's project row, a Unified group) would have no header.
+ * one entry and a picked copy (New session, the agent menu's project row, a Unified group) would have no header. A
+ * folder only a worker made a project has one too, though the list leaves it out: the worker's menus act in it.
  */
 export function projectHeaderOf(
   machineId: string,
@@ -1841,6 +2032,7 @@ export function projectHeaderOf(
     // A worktree's own header, which the Project list may fold into its parent's (grouping.ts), and a repository
     // copy's own, which Merge copies of the same repository folds into the first copy's.
     summary: { ...summary, worktreeSessionsInProject: false, mergeRepositoryCopies: false },
+    keepWorkerFolders: true,
     nowMs: Date.now(),
     expandedProjectKeys: new Set([`id:${projectId}`]),
     expandedCollectionIds: new Set(

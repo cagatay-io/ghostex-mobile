@@ -14,7 +14,7 @@ export type HomeChats = {
   /** The projects whose chats go to the No project group: the home project's and Ghostex Help's. */
   projectIds: ReadonlySet<string>;
   /** The id of the project `session` is listed in. */
-  placeOf: (session: Pick<GhostexSession, 'projectId' | 'isChief'>) => string;
+  placeOf: (session: Pick<GhostexSession, 'projectId' | 'isChief' | 'movingTo'>) => string;
   /** An earlier Ghostex AI chat only Earlier Chats lists. Awake, it is in the list too, so a running chat always shows. */
   onlyInEarlierChats: (session: Pick<GhostexSession, 'chiefEarlier' | 'isSleeping'>) => boolean;
 };
@@ -32,6 +32,7 @@ export function homeChatsOf(summary: Pick<GhostexMobileSummary, 'projects' | 'ho
     projectIds,
     placeOf: (session) => {
       if (session.isChief && home !== undefined) return home;
+      if (session.movingTo !== undefined) return session.movingTo;
       return noProject !== undefined && projectIds.has(session.projectId) ? noProject : session.projectId;
     },
     onlyInEarlierChats: (session) =>

@@ -7,13 +7,14 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { CHIEF_LABEL, chiefCounts, chiefHasDot as hasDot, type ChiefRowModel } from '../../contract/chief';
+import { GHOSTEX_AI_STATUS_WORDS, type GhostexAiStatus } from '../../contract/ghostexAiElsewhere';
 import type { GhostexSession } from '../../contract/mobileSummary';
 import { SessionsMenuCopy } from '../../copy/sessionsMenu';
 import { FlowerGlyph } from './icons';
-import { AwayDim, useAway, useAwayValue } from './AwayMark';
+import { AwayDim, useAway, useAwayValue, withAwayWords } from './AwayMark';
 import { CHAT_ROW_HEIGHT, LIST_ARROW, LIST_GAP, LIST_ICON, LIST_MARGIN } from './ChatRow';
-import { inkStyleSheets, inkWash, useSidebarInk } from './rows';
-import StatusDotStack from './StatusDotStack';
+import { ds, inkStyleSheets, inkWash, STATUS_DOT_SIZE, useSidebarInk } from './rows';
+import StatusDotStack, { GhostexAiDot } from './StatusDotStack';
 
 export { CHIEF_LABEL, CHIEF_NAME } from '../../contract/chief';
 
@@ -41,8 +42,7 @@ export default function ChiefRow({
       <AwayDim machineId={row.machineId}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={CHIEF_LABEL}
-          accessibilityValue={away}
+          accessibilityLabel={withAwayWords(CHIEF_LABEL, away)}
           onPress={() => (session === null ? onPickAgent(row.machineId) : onOpen({ ...row, session }))}
           onLongPress={() => onMenu(row)}
           style={({ pressed }) => [styles.header, pressed ? styles.pressed : null]}
@@ -84,13 +84,26 @@ const chiefStyles = inkStyleSheets((ink) =>
 );
 
 /** The list's Ghostex AI row before its first open: a tap starts it on the computer's default agent. */
-export function ChiefPlaceholderRow({ onPress, onLongPress }: { onPress: () => void; onLongPress: () => void }) {
+export function ChiefPlaceholderRow({
+  elsewhere = null,
+  onPress,
+  onLongPress,
+}: {
+  /** The dot of another computer's Ghostex AI. */
+  elsewhere?: GhostexAiStatus | null;
+  onPress: () => void;
+  onLongPress: () => void;
+}) {
   const ink = useSidebarInk();
   const styles = chiefStyles(ink);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${CHIEF_LABEL}: ask anything`}
+      accessibilityLabel={
+        elsewhere === null
+          ? `${CHIEF_LABEL}: ask anything`
+          : `${CHIEF_LABEL}: ask anything, ${GHOSTEX_AI_STATUS_WORDS[elsewhere]} on another computer`
+      }
       onPress={onPress}
       onLongPress={onLongPress}
       style={({ pressed }) => [styles.header, pressed ? styles.pressed : null]}
@@ -102,6 +115,7 @@ export function ChiefPlaceholderRow({ onPress, onLongPress }: { onPress: () => v
         {CHIEF_LABEL}
       </Text>
       <Text style={styles.hint}>{SessionsMenuCopy.askAnything}</Text>
+      {elsewhere !== null ? <GhostexAiDot status={elsewhere} size={ds(STATUS_DOT_SIZE)} /> : null}
     </Pressable>
   );
 }

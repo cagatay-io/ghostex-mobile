@@ -14,6 +14,7 @@
 import {
   buildDrawerItems,
   countTileStatus,
+  workingCrews,
   isAutopilotRowOf,
   NO_TILE_STATUS,
   stateCardItem,
@@ -25,6 +26,7 @@ import {
   type TileStatusCounts,
 } from '../../contract/grouping';
 import { chiefComputer, chiefSessionIn } from '../../contract/chief';
+import { elsewhereDot, ghostexAiStatus, mostUrgent, type GhostexAiStatus } from '../../contract/ghostexAiElsewhere';
 import { computerShortName } from '../../machines/computerShortNames';
 import { chiefCrew, coordinatorRowKey } from '../../contract/coordinatorTree';
 import { homeChatsOf } from '../../contract/homeChats';
@@ -295,6 +297,7 @@ function machineBlocks(
     leadMachineId: machine.id,
     mainMachineId: null,
     summaryOf: () => inventory.summary,
+    statusOn: () => null,
     merged: null,
     nowMs,
   });
@@ -398,8 +401,9 @@ export function hideProjectsWithoutSessions(
 ): { blocks: DrawerBlock[]; emptyProjects: number } {
   const shown = withoutEmptyNoProject(blocks);
   if (!hide) return { blocks: shown, emptyProjects: 0 };
-  // Ghostex AI's row stays without sessions.
-  const hasSessions = (card: ProjectCardBlock): boolean => card.header.isHome === true || card.header.sessionCount > 0;
+  // Ghostex AI's row and a GBot stay without sessions.
+  const hasSessions = (card: ProjectCardBlock): boolean =>
+    card.header.isHome === true || card.header.gbot !== undefined || card.header.sessionCount > 0;
   let emptyProjects = 0;
   const kept: DrawerBlock[] = [];
   for (const block of shown) {
@@ -712,6 +716,7 @@ function mergedBlocks(input: DrawerListInput, selected: MachineRecord, merged: M
     leadMachineId: selected.id,
     mainMachineId: connected ? main : null,
     summaryOf: (machineId) => input.inventoriesByMachineId[machineId]?.summary ?? null,
+    statusOn: (machineId) => ghostexAiStatus(input.inventoriesByMachineId[machineId]),
     merged,
     nowMs,
   });
@@ -729,6 +734,8 @@ function withOneChiefRow(
     /** The main computer while it is connected; `null` where the row is the lead's. */
     mainMachineId: string | null;
     summaryOf: (machineId: string) => GhostexMobileSummary | null;
+    /** What that computer's Ghostex AI wants. */
+    statusOn: (machineId: string) => GhostexAiStatus | null;
     merged: MergedComputers | null;
     nowMs: number;
   },
@@ -748,10 +755,14 @@ function withOneChiefRow(
       withChat: chiefs.map((item) => item.machineId),
     });
     const item = chatOn(machineId);
-    if (item === undefined) return { machineId, item: null };
+    // What the chats left out here want shows on the one that stays.
+    const others = mostUrgent(
+      chiefs.filter((chief) => chief.machineId !== machineId).map((chief) => list.statusOn(chief.machineId)),
+    );
+    if (item === undefined) return { machineId, item: null, elsewhere: others };
     const { session, capabilities } = item;
     // A thread on another computer is linked to it only in the merged list (contract/mergedComputers.ts).
-    const elsewhere = (list.merged?.summary.sessions ?? [])
+    const threadsElsewhere = (list.merged?.summary.sessions ?? [])
       .filter(
         (thread) =>
           thread.coordinatorSessionId === session.sessionId && list.merged?.origins.get(thread)?.machineId !== machineId,
@@ -759,11 +770,12 @@ function withOneChiefRow(
       .map((thread) => ({ ...thread, coordinatorProjectId: session.projectId }));
     const crew = chiefCrew(
       session,
-      visibleSessions([...(list.summaryOf(machineId)?.sessions ?? []), ...elsewhere]),
+      visibleSessions([...(list.summaryOf(machineId)?.sessions ?? []), ...threadsElsewhere]),
       capabilities,
       list.nowMs,
     );
-    return { machineId, item: { ...item, nesting: crew.nesting, coordinatorBadge: crew.badge } };
+    const elsewhere = elsewhereDot(others, session, capabilities, crew.nesting?.teamStatus);
+    return { machineId, item: { ...item, nesting: crew.nesting, coordinatorBadge: crew.badge }, elsewhere };
   };
   return blocks.map((block) => {
     if (block.kind !== 'project' || block.card.header.isHome !== true) return block;
@@ -941,7 +953,7 @@ export function autopilotEntryStatus(
   for (const summary of autopilotComputers(input, selectedId)) {
     const rows = visibleSessions(summary.sessions).filter(isAutopilotRowOf(summary));
     if (rows.length === 0) continue;
-    const counts = countTileStatus(rows, summary.capabilities);
+    const counts = countTileStatus(rows, summary.capabilities, workingCrews(summary));
     const sum: TileStatusCounts = total ?? { ...NO_TILE_STATUS };
     total = {
       ...sum,

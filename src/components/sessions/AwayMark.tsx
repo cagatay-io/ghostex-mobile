@@ -67,6 +67,13 @@ export function useAwayValue(machineId: string | undefined, away: boolean): { te
   return away ? { text } : undefined;
 }
 
+/**
+ * `label` with those words after it, for a row whose label is never empty. Not as its value: React Native keeps an old
+ * value in Android's spoken text once it is gone, so a computer that is back was still read as out of reach.
+ */
+export const withAwayWords = (label: string, value: { text: string } | undefined): string =>
+  value === undefined ? label : `${label}, ${value.text}`;
+
 /** Whether every one of these computers can't be reached: those a project's chats run on. */
 export const useAllAway = (machineIds: readonly string[]): boolean =>
   useAwayComputersStore(

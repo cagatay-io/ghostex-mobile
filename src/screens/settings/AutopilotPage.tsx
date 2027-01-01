@@ -21,6 +21,7 @@ import { Masked } from '../../broadcast/Masked';
 import { useWasmMaskedTexts } from '../../broadcast/wasmMask';
 import ActionSheet from '../../components/common/ActionSheet';
 import { useAppearance } from '../../theme/useAppearance';
+import { clockTime, useHour24 } from '../../time/clock';
 import { AutopilotSupervisorRows, type SupervisorLabels } from './AutopilotSupervisorRows';
 import { SettingsSection } from './SectionBoundary';
 import { useSettingsSearchFocus } from './search/SettingsSearchAnchor';
@@ -86,7 +87,7 @@ type LogEntry = {
   saw: string;
   did: string;
   rule: string;
-  outcome: 'done' | 'failed' | 'parked';
+  outcome: 'done' | 'fine' | 'failed' | 'parked' | 'stale' | 'waited';
 };
 
 type View_ = {
@@ -97,7 +98,7 @@ type View_ = {
   log: LogEntry[];
   watching: { covered: number };
   /** The supervisor (`supervisor_view`, server/src/server/autopilot_judge.rs); its session once one exists. */
-  supervisor?: { projectId?: string; sessionId?: string } | null;
+  supervisor?: { projectId?: string; sessionId?: string; standIn?: string | null } | null;
   /** The two supervisor rows' picks; absent on a computer whose Ghostex predates any-model picks (#765). */
   supervisorLabels?: SupervisorLabels;
   /**
@@ -323,13 +324,13 @@ async function call(
   }
 }
 
-/** "14:02" today, "Mon 14:02" this week, else the date. */
+/** The clock time today, the weekday and time this week, else the date and time. */
 function when(at: string | null | undefined): string {
   if (!at) return 'now';
   const date = new Date(at);
   if (Number.isNaN(date.getTime())) return 'now';
   const now = new Date();
-  const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const time = clockTime(date);
   if (date.toDateString() === now.toDateString()) return time;
   if (now.getTime() - date.getTime() < 6 * 24 * 3600_000)
     return `${date.toLocaleDateString([], { weekday: 'short' })} ${time}`;
@@ -337,6 +338,7 @@ function when(at: string | null | undefined): string {
 }
 
 export default function AutopilotPage() {
+  useHour24();
   const { machine } = useSettingsComputer();
   const [view, setView] = useState<View_ | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -879,6 +881,7 @@ function AutopilotBody({
                     <AutopilotSupervisorRows
                       machine={machine}
                       labels={view.supervisorLabels}
+                      standIn={view.supervisor?.standIn}
                       limit={logLimit}
                       onView={onView}
                       onError={onError}
@@ -996,7 +999,7 @@ function LogRow({ entry }: { entry: LogEntry }) {
               width: 7,
               height: 7,
               borderRadius: 4,
-              backgroundColor: entry.outcome === 'done' ? '#22c55e' : '#f59e0b',
+              backgroundColor: entry.outcome === 'done' || entry.outcome === 'fine' ? '#22c55e' : '#f59e0b',
             }}
           />
           <Text style={styles.linkTitle}>{entry.title.length > 0 ? <Masked text={entry.title} /> : 'A session'}</Text>

@@ -46,6 +46,8 @@ export type GhostexSession = {
   /** projectName || groupTitle fallback chain. */
   projectName: string;
   projectPath: string;
+  /** The folder its own computer has the project in, set by the list of every computer (mergedComputers.ts). */
+  ownProjectPath?: string;
   /** Normalized (lowercase, `-` separators, alias map applied): activity || activityState || activityStatus. */
   activity: string;
   /** Normalized: status || lifecycleState. */
@@ -61,7 +63,6 @@ export type GhostexSession = {
   kind: string;
   surface: string;
   createdAt: string;
-  forkedFromSessionId?: string;
   isDraft?: true;
   /**
    * The agentbox box the session's agent runs in (`PresentationAgentbox`). `pending` is a draft
@@ -153,8 +154,12 @@ export type GhostexSession = {
   sessionNote: string;
   /** The session is a coordinator: its row draws the coordinator's crown instead of its agent logo. */
   isCoordinator: boolean;
-  /** The coordinator is its project's main one on its computer: the row's "Main" tag. */
+  /** The coordinator is its project's one main one, on whichever computers the project is: the gold crown (contract/oneMainCoordinator.ts). */
   isMainCoordinator: boolean;
+  /** Its own computer calls it the main one, also while another computer's leads the project. */
+  isComputersMain?: boolean;
+  /** When the user made it main (`mainCoordinatorPickedAt` on the wire); absent when Ghostex filled it in. */
+  mainCoordinatorPickedAt?: string;
   /** The computer's Chief: drawn as the Chief row under the Spaces tabs (contract/chief.ts). */
   isChief: boolean;
   /** One of Ghostex AI's earlier chats, which Earlier Chats lists (contract/homeChats.ts). */
@@ -180,6 +185,16 @@ export type GhostexSession = {
    */
   coordinatorProjectId: string;
   coordinatorSessionId: string;
+  /**
+   * That coordinator stands in for the thread's own one, which is closed: the row goes under it, but Sleep Inactive
+   * Threads leaves it alone (gx-core `is_thread_of`). Absent otherwise and from an older computer.
+   */
+  coordinatorStandsIn?: true;
+  /**
+   * Set by the phone alone, on the workers left behind by a coordinator it is closing: the lists leave them out until
+   * the computer says which coordinator takes them (inventory/optimistic.ts `awaitNextPlace`).
+   */
+  waitsForPlace?: true;
   /**
    * Started as a coordinator's thread, also by a coordinator on another computer (which leaves the
    * coordinator fields above empty here). Absent otherwise and from an older computer.
@@ -252,6 +267,8 @@ export type GhostexSession = {
    * after its turn ('' when none, or from a computer that predates the field).
    */
   backgroundWorkDetectedAt: string;
+  /** Since when a coordinator has news in its chat the user has not seen; '' or absent when none. */
+  unseenNewsAt?: string;
   /**
    * The line the program running in the session reported about itself (OSC 7501), shown in the
    * session's long-press menu: '' when its reports do not drive the session's status, or when it
@@ -286,6 +303,8 @@ export type GhostexSession = {
   quotaWaitState?: GhostexQuotaWaitState;
   /** When a snoozed session wakes ('' when it is not snoozed): the Unified list's Snoozed shelf. */
   snoozedUntil?: string;
+  /** The project a chat is being moved to from this phone, where it is listed meanwhile (`inventory/optimistic.ts`). */
+  movingTo?: string;
   /** Normalized so a live session is never marked sleeping (isSleeping && !isLive). */
   isSleeping: boolean;
   isLive: boolean;
@@ -308,6 +327,13 @@ export type GhostexSession = {
    * which cannot tell a finished turn from a wait for the user).
    */
   attentionKind: GhostexAttentionKind;
+  /**
+   * Set by the phone's drawn list (`holdFinishedTurns` in contract/grouping.ts), never by the computer: a coordinator's
+   * finished turn the user has not seen, which no dot says while a worker under it works. What leaves sessions with news
+   * alone (Close Inactive, Sleep Inactive, folding finished threads) leaves this one alone too, and
+   * one that waits on the user keeps its place in Needs you.
+   */
+  finishedTurnHeld?: boolean;
   /**
    * A finished turn whose handover ends with a Blocked or Needs you section (`attention.handoverNeedsYou`; false
    * outside attention and from a computer that does not send it).
@@ -349,6 +375,8 @@ export type GhostexSummaryCapabilities = {
   projectSessionOrder: boolean;
   /** The computer hides a muted project's dots and can mute a Space (server/src/inbox_list/mutes.rs). */
   mutes: boolean;
+  /** The computer says when the user made a coordinator main (contract/oneMainCoordinator.ts). */
+  oneMainCoordinator: boolean;
 };
 
 /** The capabilities of a computer whose summary the phone does not hold (yet): it announces nothing. */
@@ -357,6 +385,7 @@ export const NO_SUMMARY_CAPABILITIES: GhostexSummaryCapabilities = {
   attentionNotificationId: false,
   projectSessionOrder: false,
   mutes: false,
+  oneMainCoordinator: false,
 };
 
 /** An open question card or a counted question; callers gate the card field by the computer's capability. */
@@ -495,6 +524,8 @@ export type GhostexMobileSummary = {
   enableSessionParking?: boolean;
   /** The computer's Active projects star (`sidebarActiveProjects`); on unless the computer sends `false`. */
   sidebarActiveProjects?: boolean;
+  /** The computer's rail keeps Autopilot's icon in view (gx-core `rail_item_in_view`); an older computer never says so. */
+  sidebarAutopilotInView?: boolean;
   /**
    * The computer's Advanced > Worktree sessions show in their project: the Project list draws a
    * worktree's sessions under its parent project (contract/grouping.ts). On unless the computer sends `false`.
@@ -555,6 +586,7 @@ export type GhostexMobileSummary = {
 export function visibleSessions<
   T extends {
     sideChatParentSessionId?: string;
+    waitsForPlace?: true;
     isSubworker?: true;
     coordinatorSessionId?: string;
     leadSessionId?: string;
@@ -563,6 +595,7 @@ export function visibleSessions<
   return sessions.filter(
     (session) =>
       !session.sideChatParentSessionId &&
+      !session.waitsForPlace &&
       !(session.isSubworker && !session.coordinatorSessionId && !session.leadSessionId),
   );
 }
