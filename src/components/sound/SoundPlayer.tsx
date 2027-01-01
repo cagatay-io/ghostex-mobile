@@ -1,6 +1,6 @@
 /**
  * The one player of a sound on the phone, for a sound an agent made or links and wherever else a sound shows: Play, the
- * name over the line to drag, the position and the length. Desktop: apps/desktop/src/app/sound_player/look.rs.
+ * name over the line to drag, the position, the length and Download. Desktop: apps/desktop/src/app/sound_player/look.rs.
  */
 
 import { useMemo, useRef, useState } from 'react';
@@ -8,6 +8,8 @@ import { ActivityIndicator, PanResponder, Pressable, StyleSheet, Text, View } fr
 import { Path, Svg } from 'react-native-svg';
 
 import { SoundCopy } from '../../copy/player';
+import { DownloadButton } from '../common/DownloadButton';
+import { colorWithOpacity } from '../../theme/palette';
 import { pressSound, seekSound, useSoundStage, type SoundSource } from './soundStage';
 
 /** The player's colours, from the surface it is on. */
@@ -23,6 +25,9 @@ export type SoundLook = {
   /** Off where the name already stands beside the player. */
   showsName?: boolean;
 };
+
+/** How much of `muted` the not yet played part of the line shows, in percent. */
+const UNPLAYED = 45;
 
 /** `0:07`, `12:30`, `1:02:03`. */
 export function soundClock(seconds: number): string {
@@ -135,7 +140,7 @@ export function SoundPlayer({ source, look }: { source: SoundSource; look: Sound
             }}
             {...drag.panHandlers}
           >
-            <View pointerEvents="none" style={[styles.line, { backgroundColor: look.border }]}>
+            <View pointerEvents="none" style={[styles.line, { backgroundColor: colorWithOpacity(look.muted, UNPLAYED) }]}>
               <View style={[styles.line, { width: `${done * 100}%`, backgroundColor: look.accent }]} />
             </View>
             {phase !== 'still' || dragged !== null ? (
@@ -143,6 +148,7 @@ export function SoundPlayer({ source, look }: { source: SoundSource; look: Sound
             ) : null}
           </View>
         </View>
+        {source.download !== undefined ? <DownloadButton download={source.download} color={look.muted} /> : null}
       </View>
       {failure !== undefined ? (
         <Text style={[styles.failure, { color: look.error }]}>

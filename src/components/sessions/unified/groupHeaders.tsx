@@ -12,7 +12,8 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useWasmMaskedText } from '../../../broadcast/wasmMask';
-import type { GhostexCustomSessionTags, GhostexProjectIcon } from '../../../contract/mobileSummary';
+import type { GhostexCustomSessionTags } from '../../../contract/mobileSummary';
+import type { RepoIcon } from '../../../contract/unified/fromSummary';
 import type { GroupColorToken, SessionGroupHeader as Header } from '../../../contract/unified/sessionGroups';
 import { resolveSessionTag } from '../../../contract/sessionTags';
 import { SessionGroupsCopy } from '../../../copy';
@@ -98,7 +99,7 @@ export function SessionGroupHeader({
   );
 }
 
-/** A project's heading inside a group: its tile, name and "+" for a new session there, and its share of the count. */
+/** A project's heading inside a group: its tile, name and "+" for a new session there. */
 export function SessionGroupProjectHeading({
   label,
   icon,
@@ -107,7 +108,8 @@ export function SessionGroupProjectHeading({
   onMenu,
 }: {
   label: string;
-  icon: GhostexProjectIcon | null;
+  icon: RepoIcon | null;
+  /** Its share of the group's count, for screen readers. */
   count: number;
   onNew: () => void;
   /** A long press: the heading's menu (Close Project); absent for a project that has none. */
@@ -141,7 +143,6 @@ export function SessionGroupProjectHeading({
       >
         <PlusGlyph size={ds(14)} color={ink.muted} />
       </Pressable>
-      <Text style={styles.projectCount}>{count}</Text>
     </View>
   );
 }
@@ -176,6 +177,5 @@ const groupStyles = inkStyleSheets((ink) =>
     projectLabel: { flex: 1, minWidth: 0, color: ink.muted, fontSize: ds(13), fontWeight: '400' },
     projectNew: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
     projectNewPressed: { backgroundColor: inkWash(ink, 0.06) },
-    projectCount: { color: ink.muted, fontSize: ds(13), fontWeight: '300', paddingRight: ds(6) },
   }),
 );

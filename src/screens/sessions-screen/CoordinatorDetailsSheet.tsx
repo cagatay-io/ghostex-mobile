@@ -863,7 +863,7 @@ export default function CoordinatorDetailsSheet({
 }
 
 const createStyles = (appearance: Appearance) => StyleSheet.create({
-  // The same card as the New Orchestrator sheet (NewCoordinatorSheet.tsx).
+  // The same card as the New Orchestrator sheet (PromptDialog.tsx).
   keyboardFill: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.6)',
@@ -994,7 +994,8 @@ const createStyles = (appearance: Appearance) => StyleSheet.create({
   noteNumber: {
     color: appearance.muted,
     fontSize: 13,
-    width: 20,
+    minWidth: 20,
+    flexShrink: 0,
   },
   noteText: {
     flex: 1,

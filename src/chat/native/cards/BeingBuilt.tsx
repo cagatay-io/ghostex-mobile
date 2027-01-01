@@ -55,10 +55,18 @@ import {
 } from './sentCardActions';
 import { ToneButton } from './ToneCard';
 import { openWorkReply } from './workItemParts';
+import { shortAge } from './questionAge';
 
 /** The dock's Being built value, or null when nothing is being built. */
 export function dockBeingBuilt(document: ChatDocument | null): JsonRecord | null {
   return obj(obj(document?.workDock)?.beingBuilt);
+}
+
+/** The group's rows. */
+export function beingBuiltEntries(value: JsonRecord | null): JsonRecord[] {
+  return arr(obj(value?.panel)?.entries)
+    .map(obj)
+    .filter((entry): entry is JsonRecord => entry !== null);
 }
 
 /** A row's icon and the gap after it: where a page's lines start, under its title. */
@@ -98,9 +106,7 @@ export function BeingBuiltGroup({
   const open = openOverride ?? isTrue(value, 'open');
   const panel = obj(value.panel);
   const reading = obj(panel?.reading);
-  const entries = arr(panel?.entries)
-    .map(obj)
-    .filter((entry): entry is JsonRecord => entry !== null);
+  const entries = beingBuiltEntries(value);
   const send = (command: JsonRecord | null) => {
     if (command !== null) dispatch(command as never);
   };
@@ -131,7 +137,7 @@ export function BeingBuiltGroup({
   const body = (
     <>
       <ReadingSheet reading={reading} chat={chat} scope={scope} />
-      {open ? entries.map((entry) => <Entry key={str(entry, 'id')} entry={entry} send={send} />) : null}
+      {open ? entries.map((entry) => <BeingBuiltEntry key={str(entry, 'id')} entry={entry} send={send} />) : null}
     </>
   );
   if (part === 'header') return header;
@@ -153,7 +159,7 @@ export function BeingBuiltGroup({
  * the main repo's packages/gx-chat-core/src/extras/being_built.rs; the desktop draws the same row in
  * apps/desktop/src/app/native_chat/being_built.rs.
  */
-function Entry({ entry, send }: { entry: JsonRecord; send: (command: JsonRecord | null) => void }) {
+export function BeingBuiltEntry({ entry, send }: { entry: JsonRecord; send: (command: JsonRecord | null) => void }) {
   const P = useTranscriptTheme();
   const styles = useStyles();
   // A core from before `dot` sends none: the row keeps its icon and its Read message button.
@@ -169,8 +175,10 @@ function Entry({ entry, send }: { entry: JsonRecord; send: (command: JsonRecord 
     (button): button is JsonRecord => button !== null,
   );
   const agent = str(entry, 'agent');
+  // Its worker has a Claude cloud subworker open: the orange cloud beside the worker's icon.
+  const claudeCloud = entry.claudeCloud === true;
   // A core from before `age` sends none: the old grey line (who · asked · why) shows, as it did.
-  const age = typeof entry.age === 'string' ? entry.age : null;
+  const age = typeof entry.age === 'string' ? shortAge(entry.age) : null;
   const meta = [str(entry, 'who'), str(entry, 'asked'), str(entry, 'why')].filter((part) => part.length > 0);
   // A core from before `stateShown` sends none: the state shows, as it did.
   const stateShown = entry.stateShown !== false;
@@ -210,9 +218,10 @@ function Entry({ entry, send }: { entry: JsonRecord; send: (command: JsonRecord 
             <Text style={styles.stateLabel}>{str(entry, 'stateLabel')}</Text>
           </View>
         ) : null}
-        {age !== null && (age.length > 0 || agent.length > 0) ? (
+        {age !== null && (age.length > 0 || agent.length > 0 || claudeCloud) ? (
           <View style={styles.age}>
             {agent.length > 0 ? <AgentMark icon={agent} size={12} /> : null}
+            {claudeCloud ? <AgentMark icon="claude-cloud" size={12} /> : null}
             {age.length > 0 ? <Text style={styles.ageText}>{age}</Text> : null}
           </View>
         ) : null}
@@ -228,6 +237,7 @@ function Entry({ entry, send }: { entry: JsonRecord; send: (command: JsonRecord 
       {age === null ? (
         <View style={styles.meta}>
           {agent.length > 0 ? <AgentMark icon={agent} size={12} /> : null}
+          {claudeCloud ? <AgentMark icon="claude-cloud" size={12} /> : null}
           <Text style={styles.metaText}>{meta.join(' · ')}</Text>
         </View>
       ) : null}
@@ -320,7 +330,7 @@ function ReadingSheet({
         run?.();
       }}
       title={str(value, 'title')}
-      subtitle={str(value, 'age')}
+      subtitle={shortAge(str(value, 'age'))}
       maxHeight="85%"
     >
       {value !== null ? (

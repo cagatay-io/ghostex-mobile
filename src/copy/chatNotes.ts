@@ -49,6 +49,24 @@ export const CHAT_NOTE_SENTENCES = [
   "{agent}'s service had a problem. Ghostex tried again {count} times.",
   "{agent} couldn't answer. Ghostex tried again once.",
   "{agent} couldn't answer. Ghostex tried again {count} times.",
+  // The cards of an agent that did not start (server/src/acp/startup_error.rs).
+  "{agent} didn't answer",
+  'Ghostex stopped waiting for it. Your message is still here and goes out when {agent} starts.',
+  'Ghostex stopped waiting for it. Messages you send wait until {agent} starts.',
+  '{agent} stopped right away',
+  "{agent} couldn't start",
+  'It closed with an error before it could answer. Details shows what it said. Your message goes out when it starts.',
+  'It closed with an error before it could answer. Details shows what it said. Messages you send wait until it starts.',
+  'It closed with an error before it could answer. Your message goes out when it starts.',
+  'It closed with an error before it could answer. Messages you send wait until it starts.',
+  'Details shows why. Your message goes out when it starts.',
+  'Details shows why. Messages you send wait until it starts.',
+  // The card of a chat whose saved account was removed from Ghostex (server/src/accounts/removed_account.rs).
+  '{account} was removed',
+  "This chat's {agent} account was removed from Ghostex. Use this computer's login, or switch to another account. Waiting messages stay queued until then.",
+  "This chat's {agent} account was removed from Ghostex. Use this computer's login to continue. Waiting messages stay queued until then.",
+  "This chat's {agent} account was removed from Ghostex. It keeps running for now; use this computer's login, or switch to another account, before it signs out or restarts.",
+  "This chat's {agent} account was removed from Ghostex. It keeps running for now; use this computer's login before it signs out or restarts.",
 ];
 
 export function chatNoteWords(text: string): string {

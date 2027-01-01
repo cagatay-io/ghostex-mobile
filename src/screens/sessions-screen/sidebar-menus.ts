@@ -49,7 +49,7 @@ import { sessionNotesOnIn } from '../../sessions/sessionNotesSwitch';
 import { closeAfterDoneOnIn, delayedSendOnIn } from '../../sessions/delayedActionsSwitch';
 import { sessionTagsOnIn } from '../../sessions/sessionTagsSwitch';
 import { beadsOnIn } from '../../beads/featureSwitch';
-import { hasBusyThreads } from './inactive-sessions';
+import { hasBusyThreads, isThreadOf } from './inactive-sessions';
 import type { PinnedMove } from './pinned-move';
 import {
   assembleSessionMenu,
@@ -76,7 +76,6 @@ export type SidebarMenuMessage =
   | { type: 'setSessionsSleeping'; sessionIds: string[]; sleeping: true; source: 'sleepBelow' }
   | { type: 'toggleCloseAfterDone'; sessionId: string }
   | { type: 'forkSession'; sessionId: string }
-  | { type: 'bringBackFork'; sessionId: string }
   | { type: 'fullReloadSession'; sessionId: string }
   | { type: 'makeCoordinator'; sessionId: string }
   | { type: 'sleepInactiveCoordinatorThreads'; sessionId: string }
@@ -263,6 +262,7 @@ export function isInactiveSession(session: GhostexSession): boolean {
     isRunningSession(session) &&
     status !== 'working' &&
     status !== 'attention' &&
+    session.finishedTurnHeld !== true &&
     !hasQuestion(session.pendingQuestionCount, session.awaitingAnswer) &&
     !session.awaitingApproval &&
     !hasBackgroundWork(session) &&
@@ -406,11 +406,13 @@ function sessionCapabilities(session: GhostexSession): SessionCapabilities {
     canFullReload: terminal && !draft && supportsFullReload(session, agentIcon),
     // gx-core `full_menu` shows Make Coordinator on the same sessions gxserver can promote: an
     // orchestrator agent (`isCoordinatorAgent`), not a draft, not in a box, and not already a coordinator or a coordinator's thread.
+    // Nor a side chat, as on the desktop: no session list shows one, so its crown and its threads would be nowhere to see.
     canMakeCoordinator:
       terminal &&
       !draft &&
       hasProject &&
       session.agentbox === undefined &&
+      session.sideChatParentSessionId.length === 0 &&
       !session.isCoordinator &&
       (session.coordinatorSessionId ?? '').length === 0 &&
       isCoordinatorAgent(agentIcon),
@@ -587,10 +589,7 @@ export function sessionMenuInputFromSummary(
     customTags: summary?.customSessionTags ?? EMPTY_CUSTOM_SESSION_TAGS,
     below: [],
     threads: session.isCoordinator
-      ? (summary?.sessions ?? []).filter(
-          (thread) =>
-            thread.coordinatorProjectId === session.projectId && thread.coordinatorSessionId === session.sessionId,
-        )
+      ? (summary?.sessions ?? []).filter((thread) => isThreadOf(thread, session))
       : [],
     project: summary?.projects.find((project) => project.projectId === session.projectId) ?? null,
     sessionNotes: sessionNotesOnIn(summary),
@@ -894,7 +893,7 @@ function coordinatorPlaceRows(
       row('View Playbook', 'book', coordinatorAction(session, 'viewPlaybook')),
     ];
     // CDXC:Coordinators 2026-11-10 (gx-core `coordinator_rows`): gives this coordinator its project's
-    // main-coordinator label on its computer; hidden on the main one and on Chief of Staff.
+    // main-coordinator label; hidden on the main one and on Chief of Staff.
     if (!session.isMainCoordinator && !session.isChief) {
       children.push(row('Make Main Coordinator', 'coordinator-crown-points', coordinatorAction(session, 'makeMain')));
     }
@@ -1050,6 +1049,7 @@ export function sessionMenuPlaces(
       case 'markUnread':
         return !caps.isBrowser &&
           session.isDraft !== true &&
+          session.finishedTurnHeld !== true &&
           displayStatus(session) !== 'working' &&
           displayStatus(session) !== 'attention'
           ? [layoutRow(layout, 'markUnread', command({ type: 'markSessionUnread', sessionId: id }))]
@@ -1154,13 +1154,6 @@ export function sessionMenuPlaces(
       }
       case 'fork':
         return caps.canFork ? [layoutRow(layout, 'fork', command({ type: 'forkSession', sessionId: id }))] : [];
-      case 'bringBackToParent':
-        return (session.forkedFromSessionId ?? '').length > 0 &&
-          session.isDraft !== true &&
-          session.agentbox === undefined &&
-          session.claudeCloud === undefined
-          ? [layoutRow(layout, 'bringBackToParent', command({ type: 'bringBackFork', sessionId: id }))]
-          : [];
       case 'fullReload':
         return caps.canFullReload
           ? [layoutRow(layout, 'fullReload', command({ type: 'fullReloadSession', sessionId: id }))]

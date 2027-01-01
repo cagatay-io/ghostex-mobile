@@ -216,6 +216,12 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "options": [],
     "keywords": []
   },
+  "chatComposerMinLines": {
+    "title": "Lines in the chat box",
+    "subtitle": "How many lines of text the chat box shows while it is empty. It still grows with a longer message, up to a third of the chat. The phone has its own in its Settings > Chat.",
+    "options": [],
+    "keywords": []
+  },
   "chatComposerTerminalButton": {
     "title": "Terminal button in the chat box",
     "subtitle": "Show the Terminal View button in the chat box. Off, Terminal View is in the ••• menu, and the ••• button turns red with the reason when the terminal has a problem.",
@@ -249,18 +255,6 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "steer",
       "next turn"
     ]
-  },
-  "chatQuietViewCalm": {
-    "title": "Calm Quiet View",
-    "subtitle": "Keep the turn that is running as one line that counts its time (Working · 1m 12s), and have each line name only its reports; open a line to see the tool calls and messages sent inside it.",
-    "options": [],
-    "keywords": []
-  },
-  "chatToolCallLines": {
-    "title": "Tool call lines",
-    "subtitle": "Draw each run of an agent's tool calls as one quiet line that says what it is doing or did, with the calls as rows under it. Detailed view opens the lines, Normal keeps them shut. Off keeps the tool rows. Beta, off by default.",
-    "options": [],
-    "keywords": []
   },
   "chatUnsend": {
     "title": "Unsend",
@@ -317,7 +311,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "claudeIdleCompactAbove": {
     "title": "Compact chats above",
-    "subtitle": "The size at and above which a chat counts as long, for every agent: an idle chat is compacted, and Ghostex compacts before carrying a session on after a restart or a usage-limit reset. An agent's row can set its own size for its idle compaction; Inherit there follows this one. A coordinator this big is compacted at its next quiet moment, without a long idle wait.",
+    "subtitle": "The size at and above which a chat counts as long, for every agent: an idle chat is compacted, and Ghostex compacts before carrying a session on after a restart or a usage-limit reset. An agent's row can set its own size for idle compaction. Coordinators, leads and chats with a standing role can compact at a quiet moment. For Claude Code in those roles, the default is 250K unless you saved a size.",
     "options": [
       "100K",
       "100000",
@@ -538,19 +532,19 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "coordinatorWork-focused": {
     "title": "Hard, focused work",
-    "subtitle": "The agent, model and effort for hard, focused work, the usual kind. Also ghostex coordinator start-thread --work focused.",
+    "subtitle": "The agent, model and effort for hard, focused work, the usual kind. Add more models and the first with room gets it. Also ghostex coordinator start-thread --work focused.",
     "options": [],
     "keywords": []
   },
   "coordinatorWork-large": {
     "title": "Large and complex work",
-    "subtitle": "The agent, model and effort a coordinator starts a thread on for large work. Also ghostex coordinator start-thread --work large.",
+    "subtitle": "The agent, model and effort a coordinator starts a thread on for large work. Add more models and the first with room gets it. Also ghostex coordinator start-thread --work large.",
     "options": [],
     "keywords": []
   },
   "coordinatorWork-simple": {
     "title": "Simple work",
-    "subtitle": "The agent, model and effort for simple work. Also ghostex coordinator start-thread --work simple.",
+    "subtitle": "The agent, model and effort for simple work. Add more models and the first with room gets it. Also ghostex coordinator start-thread --work simple.",
     "options": [],
     "keywords": []
   },
@@ -941,7 +935,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "keywords": []
   },
   "mediaGenConfirmAbove": {
-    "title": "Ask me before a picture or video costs more than",
+    "title": "Ask me before a picture, video or sound costs more than",
     "subtitle": "Your agents ask you in the chat before they make one that costs more than this, $0.25 at first.",
     "options": [],
     "keywords": [
@@ -953,7 +947,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "mediaGenDailyCap": {
     "title": "Today",
-    "subtitle": "What your agents may spend on pictures and videos in a day, $5 at first. At the limit they ask you before each paid one, until midnight. What your plans make doesn't count.",
+    "subtitle": "What your agents may spend on pictures, videos and sounds in a day, $5 at first. At the limit they ask you before each paid one, until midnight. What your plans make doesn't count.",
     "options": [],
     "keywords": [
       "daily spending cap",
@@ -1076,8 +1070,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     ]
   },
   "remoteScreenEnabled": {
-    "title": "Allow remote screen",
-    "subtitle": "Let your other computers and phone view and control this screen. Off by default; each new device asks first.",
+    "title": "Show this screen on my other devices",
+    "subtitle": "Allow remote screen: your other computers and phone can view and control this screen. It turns on by itself when one of your computers connects to this one, unless you turned it off. A new phone asks first.",
     "options": [],
     "keywords": [
       "remote desktop",
@@ -1114,8 +1108,15 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "sessionChatDetailedView": {
     "title": "New chats open in",
-    "subtitle": "Normal view, or Detailed view: Quiet View with every line open, so all the work between replies shows. More actions > View in a chat picks Summary, Normal or Detailed for that chat.",
-    "options": [],
+    "subtitle": "Summary shuts older replies to one line each. Normal shows every reply. Detailed also shows all the work between replies. More actions > View in a chat picks the view for that chat.",
+    "options": [
+      "Summary",
+      "summary",
+      "Normal",
+      "normal",
+      "Detailed",
+      "detailed"
+    ],
     "keywords": []
   },
   "sessionChatFileEditPreviews": {
@@ -2447,6 +2448,27 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "options": [],
     "keywords": [
       "interface"
+    ]
+  },
+  "timeFormat": {
+    "title": "Time format",
+    "subtitle": "How Ghostex and your agents write the time of day, on all your computers and your phone.",
+    "options": [
+      "1:30 PM",
+      "12h",
+      "13:30",
+      "24h"
+    ],
+    "keywords": [
+      "am",
+      "pm",
+      "am/pm",
+      "clock",
+      "12-hour",
+      "12 hour",
+      "24-hour",
+      "24 hour",
+      "military time"
     ]
   },
   "unifiedGroupByProject": {

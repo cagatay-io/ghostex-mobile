@@ -183,6 +183,7 @@ function offerUndo(from: MachineConnectionTarget, chat: Place, moved: Place, res
   const notice = showToast(`Moved to ${answer.projectName}`, {
     action: {
       label: 'Undo',
+      countsDown: true,
       onPress: () => {
         clearToast(notice);
         void undo();
@@ -349,7 +350,26 @@ export async function moveChat(
   request: ChatMoveRequest,
   onMoved?: () => void,
 ): Promise<void> {
-  const { place, answer } = await carry(from, chat, request);
+  // It stands under its new project at once, and is back when it could not go.
+  const inventory = useInventoryStore.getState();
+  const stays = request.askFirst || request.machineId !== from.id;
+  const early = inventory
+    .beginOptimisticMutations(
+      from.id,
+      stays
+        ? []
+        : [{ kind: 'sessionMove', sessionId: chat.sessionId, projectId: chat.projectId, toProjectId: request.projectId }],
+    )
+    .filter((id): id is string => id !== null);
+  let carried: Moved;
+  try {
+    carried = await carry(from, chat, request);
+    inventory.commitOptimisticMutations(from.id, early);
+  } catch (error) {
+    inventory.rollbackOptimisticMutations(from.id, early);
+    throw error;
+  }
+  const { place, answer } = carried;
   onMoved?.();
   await openMoved(from, chat, machineTargetFor(request.machineId) ?? from, place);
   offerUndo(from, chat, place, answer);

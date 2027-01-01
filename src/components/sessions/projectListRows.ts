@@ -5,6 +5,7 @@
  * `bun test`.
  */
 
+import type { GhostexAiStatus } from '../../contract/ghostexAiElsewhere';
 import type {
   CollectionHeaderItem,
   DrawerItem,
@@ -26,7 +27,7 @@ export type ProjectListRow = Place &
     | { kind: 'collection'; header: CollectionHeaderItem }
     | { kind: 'project'; header: ProjectHeaderItem }
     /** Ghostex AI's one row, on the computer it stands for; without a chat before its first open. */
-    | { kind: 'chief'; item: SessionItem | null }
+    | { kind: 'chief'; item: SessionItem | null; elsewhere: GhostexAiStatus | null }
     /** A project's unfolded folders: what stands right under a header. */
     | { kind: 'underHeader'; header: ProjectHeaderItem }
     | { kind: 'group'; header: ProjectHeaderItem; item: GroupHeaderItem }
@@ -41,24 +42,6 @@ export type ProjectListRow = Place &
 const sessionsOf = (card: ProjectCardBlock): SessionItem[] =>
   card.children.filter((child): child is SessionItem => child.type === 'SESSION');
 
-/** The computer most of these chats run on; null without chats. */
-export function usualComputer(items: readonly SessionItem[]): string | null {
-  const counts = new Map<string, number>();
-  for (const { machineId } of items) counts.set(machineId, (counts.get(machineId) ?? 0) + 1);
-  let usual: string | null = null;
-  for (const [machineId, count] of counts) if (usual === null || count > counts.get(usual)!) usual = machineId;
-  return usual;
-}
-
-/** The cards of every project in the list, those of a closed project group aside. */
-export const cardsShown = (blocks: readonly DrawerBlock[]): ProjectCardBlock[] =>
-  blocks.flatMap((block) =>
-    block.kind === 'project' ? [block.card] : block.kind === 'collection' ? block.projects : [],
-  );
-
-/** The chats of every open project, on whichever computer. */
-export const chatsShown = (blocks: readonly DrawerBlock[]): SessionItem[] => cardsShown(blocks).flatMap(sessionsOf);
-
 function projectRows(
   machineId: string,
   card: ProjectCardBlock,
@@ -70,7 +53,16 @@ function projectRows(
   const chief = header.isHome === true ? (header.chiefRow ?? { machineId, item: null }) : null;
   const out: ProjectListRow[] =
     chief !== null
-      ? [{ key: `chief:${header.key}`, machineId: chief.machineId, rail, kind: 'chief', item: chief.item }]
+      ? [
+          {
+            key: `chief:${header.key}`,
+            machineId: chief.machineId,
+            rail,
+            kind: 'chief',
+            item: chief.item,
+            elsewhere: chief.elsewhere ?? null,
+          },
+        ]
       : [{ ...place(`p:${header.key}`), kind: 'project', header }];
   if (header.collapsed) return out;
   if (chief === null && (header.extraFolders ?? []).length > 0) {

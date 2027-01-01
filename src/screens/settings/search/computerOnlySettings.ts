@@ -63,6 +63,7 @@ export const COMPUTER_ONLY_ROWS = [
   'chatAnswersWaitForIdle',
   'chatPageOpenTarget',
   'sessionChatConfirmEscapeInterrupt',
+  'chatTabIndents',
   'chatTabQueues',
   'chatAutoList',
   'chatBranchChangedCard',
@@ -116,7 +117,6 @@ export const COMPUTER_ONLY_ROWS = [
   'coordinatorKeepMemoryFree',
   'coordinatorKeepStorageFree',
   'coordinatorAccounts',
-  'coordinatorBoardView',
   // Dictation
   'dictateHotkey',
   'dictateHotkeyMode',

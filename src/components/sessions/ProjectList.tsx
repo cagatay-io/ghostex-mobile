@@ -15,6 +15,9 @@
  * CDXC:Sessions 2026-12-29 DECISION: The headings lost their arrow: "for the words 'pinned sessions parked' (like these
  * labels), remove the chevron for them. We don't need the chevron there." A tap on the word still folds what is under it.
  *
+ * CDXC:Sessions 2026-12-29 DECISION: A closed project or project group says how its chats are, not how many it has:
+ * "same for number of sessions on the right for project", of a number called useless under the page's title.
+ *
  * CDXC:Sessions 2026-12-27 DECISION: An open project's header has two buttons, ⋯ and a + with everything that can be
  * started in it. The user picked "Terminal button in the + menu", which supersedes the header's own terminal button
  * (2026-10-20) and the agent button beside its menu (2026-10-08) for the phone's project list.
@@ -45,7 +48,7 @@ import { useSettingsStore, useWordsInUse } from '../../settings/store';
 import { colorWithOpacity } from '../../theme/palette';
 import type { SidebarAppearance } from '../../theme/sidebarAppearance';
 import { NoticeCard } from '../common/NoticeCard';
-import { useAllAway, useAwayOpacity, useAwayValue } from './AwayMark';
+import { useAllAway, useAwayOpacity, useAwayValue, withAwayWords } from './AwayMark';
 import ChatRow, {
   CHAT_ROW_HEIGHT,
   FoldArrow,
@@ -66,6 +69,7 @@ import {
   MoreGlyph,
   PlusGlyph,
 } from './icons';
+import { GbotTile } from './GbotFace';
 import { ListLoading } from './ListLoading';
 import { noteLongPress } from './longPressHint';
 import { ProjectFolderRows, ProjectFoldersChip } from './ProjectFolders';
@@ -96,6 +100,10 @@ export type ProjectListActions = {
   agentMenu: (machineId: string, header: ProjectHeaderItem) => void;
   /** The slashed computer of a project whose folder is missing: its sheet (contract/folderProblem.ts). */
   folderMark: (machineId: string, header: ProjectHeaderItem) => void;
+  /** A GBot's name: its main chat, made when it has none. */
+  openGbot: (machineId: string, header: ProjectHeaderItem) => void;
+  /** A GBot's +: another chat with it. */
+  newGbotChat: (machineId: string, header: ProjectHeaderItem) => void;
   /** A press on one of a project's folder rows (ProjectFolders.tsx): its menu; null is the main folder. */
   folderMenu: (machineId: string, header: ProjectHeaderItem, folder: string | null) => void;
   /** Ghostex AI's "Ask anything" row: starts the computer's Ghostex AI on its default agent. */
@@ -175,9 +183,11 @@ export function useProjectList(input: ProjectListInput): {
           case 'chief':
           case 'chat': {
             const { item } = row;
+            const elsewhere = row.kind === 'chief' ? row.elsewhere : null;
             if (item === null) {
               return (
                 <ChiefPlaceholderRow
+                  elsewhere={elsewhere}
                   onPress={() => actions.openHomeChief(row.machineId)}
                   onLongPress={() => actions.openHomeChiefMenu(row.machineId)}
                 />
@@ -188,6 +198,7 @@ export function useProjectList(input: ProjectListInput): {
             return (
               <ChatRow
                 item={item}
+                elsewhere={elsewhere}
                 active={selectedSessionKey === key || item.nesting?.containsActive === true}
                 listMachineId={row.machineId}
                 // Ghostex AI stands where a project's name does, so its flower is under the projects' icons.
@@ -233,6 +244,10 @@ export function useProjectList(input: ProjectListInput): {
           case 'empty': {
             const { header } = row;
             if (header === null) return <QuietRow text={row.text} indent={LIST_MARGIN} />;
+            if (header.gbot !== undefined) {
+              const open = (): void => actions.openGbot(...acting(row.machineId, header));
+              return <QuietRow text={SessionsPageCopy.sayHi} indent={edge} onPress={open} />;
+            }
             // The project's remembered agent (GitHub #1426); a terminal only when no agent is offered.
             const agent = latest.current.primaryAgent(header);
             const [machineId, target] = acting(row.machineId, header);
@@ -328,7 +343,6 @@ function HeaderRow({
   collapsed,
   containsActive,
   counts,
-  count,
   surface,
   first = false,
   small = false,
@@ -336,6 +350,7 @@ function HeaderRow({
   away = false,
   value,
   onToggle,
+  onOpen,
   onMenu,
   beside,
   buttons,
@@ -348,8 +363,6 @@ function HeaderRow({
   /** Closed with the open session inside. */
   containsActive: boolean;
   counts: TileCounts;
-  /** How many chats a closed one holds. */
-  count: number | null;
   surface: string;
   first?: boolean;
   /** A group inside a project. */
@@ -359,6 +372,8 @@ function HeaderRow({
   away?: boolean;
   value?: { text: string };
   onToggle: () => void;
+  /** What a tap on the name opens, which leaves folding to the arrow. */
+  onOpen?: () => void;
   onMenu: () => void;
   beside?: ReactNode;
   buttons?: ReactNode;
@@ -370,10 +385,9 @@ function HeaderRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={spoken ?? shownTitle}
-      accessibilityValue={value}
+      accessibilityLabel={withAwayWords(spoken ?? shownTitle, value)}
       accessibilityState={{ expanded: !collapsed }}
-      onPress={onToggle}
+      onPress={onOpen ?? onToggle}
       onLongPress={() => {
         noteLongPress();
         onMenu();
@@ -385,9 +399,21 @@ function HeaderRow({
         containsActive ? inkStyle.active : pressed ? inkStyle.pressed : null,
       ]}
     >
-      <View style={small ? styles.lead : null}>
-        <FoldArrow collapsed={collapsed} />
-      </View>
+      {onOpen === undefined ? (
+        <View style={small ? styles.lead : null}>
+          <FoldArrow collapsed={collapsed} />
+        </View>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={collapsed ? SessionsPageCopy.showChats : SessionsPageCopy.hideChats}
+          accessibilityState={{ expanded: !collapsed }}
+          hitSlop={{ top: 12, bottom: 12, left: LIST_EDGE, right: 6 }}
+          onPress={onToggle}
+        >
+          <FoldArrow collapsed={collapsed} />
+        </Pressable>
+      )}
       {lead === null ? null : <View style={[styles.lead, muted ? styles.muted : null]}>{lead}</View>}
       <Text
         style={[
@@ -405,7 +431,6 @@ function HeaderRow({
       {collapsed ? (
         <Animated.View style={[styles.end, styles.headerEnd, { opacity: endOpacity }]}>
           {anyOf(counts) ? <StatusDotStack {...countsOf(counts)} ringColor={surface} /> : null}
-          {count === null ? null : <Text style={[styles.count, { color: ink.muted }]}>{count}</Text>}
         </Animated.View>
       ) : (
         <View style={styles.buttons}>{buttons}</View>
@@ -426,6 +451,7 @@ function ProjectHeader({
   const ink = useSidebarInk();
   const showIcons = useSettingsStore((state) => state.settings.sessionsShowProjectIcons);
   const chats = header.isNoProject === true;
+  const bot = header.gbot;
   const title = chats ? t(CHATS_LABEL) : header.title;
   const shownTitle = useWasmMaskedText(title);
   const menu = (): void => actions.projectMenu(...acting(machineId, header));
@@ -434,7 +460,10 @@ function ProjectHeader({
   const computers = header.chatsOn ?? header.machineIds ?? [acting(machineId, header)[0]];
   const away = useAllAway(computers) && (header.collapsed || header.sessionCount === 0);
   const awayValue = useAwayValue(computers[0], away);
-  const lead = hideProjectIcons ? null : chats ? (
+  // A GBot's face always shows: it is what tells a bot from a project.
+  const lead = bot !== undefined ? (
+    <GbotTile bot={bot} size={LIST_ICON} />
+  ) : hideProjectIcons ? null : chats ? (
     <MessageGlyph size={LIST_ICON} color={ink.muted} />
   ) : showIcons ? (
     <ProjectIcon icon={header.icon} title={shownTitle} size={LIST_ICON} />
@@ -451,14 +480,14 @@ function ProjectHeader({
       collapsed={header.collapsed}
       containsActive={header.containsActive}
       counts={header}
-      count={header.sessionCount}
       surface={appearance.background}
       first={firstBlock?.kind === 'project' && firstBlock.card.header.key === header.key}
       onToggle={() => actions.toggleProject(machineId, header)}
+      onOpen={bot === undefined ? undefined : () => actions.openGbot(...acting(machineId, header))}
       onMenu={menu}
       beside={
         <>
-          {chats ? null : <ProjectFoldersChip machineId={machineId} header={header} />}
+          {chats || bot !== undefined ? null : <ProjectFoldersChip machineId={machineId} header={header} />}
           {problem === undefined ? null : (
             <View style={styles.besideButton}>
               <HeaderButton
@@ -478,8 +507,8 @@ function ProjectHeader({
             <MoreGlyph size={18} color={ink.muted} />
           </HeaderButton>
           <HeaderButton
-            label={SessionsPageCopy.startIn(shownTitle)}
-            onPress={() => actions.agentMenu(...acting(machineId, header))}
+            label={bot === undefined ? SessionsPageCopy.startIn(shownTitle) : SessionsPageCopy.newChat}
+            onPress={() => (bot === undefined ? actions.agentMenu : actions.newGbotChat)(...acting(machineId, header))}
           >
             <PlusGlyph size={20} color={ink.text} />
           </HeaderButton>
@@ -510,7 +539,6 @@ function GroupHeader({
       collapsed={item.collapsed}
       containsActive={item.containsActive}
       counts={item.status}
-      count={null}
       surface={surface}
       onToggle={() => actions.toggleGroup(machineId, item)}
       onMenu={menu}
@@ -548,7 +576,6 @@ function CollectionHeader({
       collapsed={header.collapsed}
       containsActive={header.containsActive}
       counts={header}
-      count={header.sessionCount}
       surface={appearance.background}
       first
       onToggle={() => actions.toggleCollection(machineId, header)}
