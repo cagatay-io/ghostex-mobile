@@ -1321,7 +1321,8 @@ export default function SessionsScreen({ navigation }: Props) {
     attach: (target, session) => attach(target, session),
     launchAgent,
     resolvePrimaryAgent,
-    runCreationFlow: (target, command, message) => runCreationFlow(target, command, message),
+    runCreationFlow: (target, command, message, beforeOpen) =>
+      runCreationFlow(target, command, message, undefined, beforeOpen === undefined ? undefined : { beforeOpen }),
     openSessionMenu: (target, item) => {
       if (item.session.isCoordinator || item.session.isChief) {
         prefetchCoordinatorDetails(target, {
