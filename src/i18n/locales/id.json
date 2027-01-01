@@ -5572,5 +5572,10 @@
  "• The main way Ghostex itself is built": "• Cara utama Ghostex sendiri dibuat",
  "• You talk to one agent and the work gets done": "• Anda berbicara dengan satu agen dan pekerjaan selesai",
  "• It keeps improving as it saves memories about your project": "• Terus membaik karena menyimpan memori tentang proyek Anda",
- "• Needs a very good model, e.g. Opus 5.6 at high or xhigh": "• Membutuhkan model yang sangat bagus, mis. Opus 5.6 pada high atau xhigh"
+ "• Needs a very good model, e.g. Opus 5.6 at high or xhigh": "• Membutuhkan model yang sangat bagus, mis. Opus 5.6 pada high atau xhigh",
+ "Time format": "Format waktu",
+ "12-hour": "12 jam",
+ "24-hour": "24 jam",
+ "How Ghostex and your agents write the time of day, on all your computers and your phone.": "Cara Ghostex dan agen Anda menulis jam, di semua komputer dan ponsel Anda.",
+ "1:30 PM": "1:30 PM"
 }

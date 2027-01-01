@@ -186,7 +186,7 @@ export type ChatCoreContext = {
   randomUnits?: [number, number];
   /** Two UUID strings (or 32-hex-digit strings). Omit to let the core draw them. */
   randomIds?: [string, string];
-  /** The device's date order and 24-hour clock for chat times; omit for the old day/month, 12-hour look. */
+  /** The device's date order, and Settings' Time format, for chat times; omit for the old day/month, 12-hour look. */
   clockFormat?: ChatCoreClockFormat;
   /** How long an answer from the Inbox, Catch up or a notice waits behind its Undo; 0 while Unsend is off. */
   undoMs?: number;

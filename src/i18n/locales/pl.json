@@ -5572,5 +5572,10 @@
  "• The main way Ghostex itself is built": "• Główny sposób, w jaki powstaje sam Ghostex",
  "• You talk to one agent and the work gets done": "• Rozmawiasz z jednym agentem, a praca zostaje wykonana",
  "• It keeps improving as it saves memories about your project": "• Ciągle się poprawia, bo zapisuje wspomnienia o Twoim projekcie",
- "• Needs a very good model, e.g. Opus 5.6 at high or xhigh": "• Wymaga bardzo dobrego modelu, np. Opus 5.6 na high lub xhigh"
+ "• Needs a very good model, e.g. Opus 5.6 at high or xhigh": "• Wymaga bardzo dobrego modelu, np. Opus 5.6 na high lub xhigh",
+ "Time format": "Format godziny",
+ "12-hour": "12-godzinny",
+ "24-hour": "24-godzinny",
+ "How Ghostex and your agents write the time of day, on all your computers and your phone.": "Jak Ghostex i Twoi agenci zapisują godzinę, na wszystkich Twoich komputerach i telefonie.",
+ "1:30 PM": "1:30 PM"
 }
