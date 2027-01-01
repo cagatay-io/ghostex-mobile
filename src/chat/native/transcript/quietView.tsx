@@ -20,6 +20,7 @@ import { Pressable, Text, View } from 'react-native';
 import type { Json, ProjectedMessage, QuietAnswers, QuietStretch, TranscriptItem } from '../../rust/document';
 import { QuestionExchangeCards } from '../cards';
 import { WorkCardStack } from '../cards/WorkCards';
+import { StatusMark } from '../cards/WorkingCard';
 import { SentAgentMessageCards } from './AgentMessageCards';
 import { useNativeChatUi, useTranscriptEnv } from './context';
 import { DisclosureBody, FoldPlaceProvider } from './Disclosure';
@@ -29,7 +30,7 @@ import { PlanCards } from './PlanCard';
 import { WorkflowCards } from './WorkflowCard';
 import { foldPart, keptParts, lineCards, type QuietLines } from './quietLines';
 import { QuietTurnContext } from './quietTurn';
-import { QuietLine, QuietStatusMark, quietDim, type QuietSegment } from './quietWork';
+import { QuietLine, quietDim, type QuietSegment } from './quietWork';
 import { SINGLE_LINE_CARD } from './singleLineCard';
 import { RAIL_ROW_GAP, useRowGap } from './messageSpacing';
 import { AnswersUnderQuietLine } from './PageAnswersCard';
@@ -259,11 +260,15 @@ function StretchLine({ line, open, onPress }: { line: QuietStretch; open: boolea
   // The running turn's calls so far, at the column's right end: the words are cut before them
   // (gx-chat-core `running_words`, CDXC:SessionChat 2026-12-28).
   const calls = open ? '' : (line.calls ?? '');
+  // The chat's one sign of life: on this line while it is the chat's last, else on the status row
+  // under it (`StatusTail` in `cards/WorkingCard.tsx`, desktop `running_line_carries_status`).
+  const lines = useContext(QuietLinesContext);
+  const carriesStatus = !open && lines?.runningAtEnd === line.key;
   return (
     <QuietLine
       icons={(tone) =>
-        line.running === true ? (
-          <QuietStatusMark mark="running" />
+        carriesStatus ? (
+          <StatusMark />
         ) : (
           <Glyph name={time.length > 0 ? 'messages' : 'clock'} size={13} color={tone} />
         )

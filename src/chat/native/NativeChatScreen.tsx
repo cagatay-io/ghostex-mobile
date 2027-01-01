@@ -117,7 +117,8 @@ import { GbotDeskBar } from './cards/GbotDesk';
 import { SideChatBar } from './cards/SideChats';
 import { useTerminalStore } from '../../terminal/sessions';
 import { ScreenArtBackdrop } from '../../theme/ScreenArtBackdrop';
-import { LoneScrollBottom, WorkingCard, cardGap, dockStatusCard, useWorkedLineSpent } from './cards/WorkingCard';
+import { LoneScrollBottom } from './cards/WorkingCard';
+import { statusShown } from './transcript/quietLines';
 import {
   COMPOSER_TOP_PADDING,
   NativeChatErrorCards,
@@ -985,23 +986,12 @@ export default function NativeChatScreen({
   const dockSpace = columnFrame.height - columnFrame.transcriptTop - Math.max(0, columnFrame.composerHeight);
   const dockCap =
     columnFrame.height < 0 ? undefined : Math.min(dockHeightCap(dockSpace, keyboardUp), dockSpace - passingHeight);
-  // The working status has a line above the dock while the dock shows (`ActivityLine`; with a dock
-  // the status has no card of its own); a finished turn's Worked line goes after its minute.
-  const workedLineSpent = useWorkedLineSpent(document?.workingCard);
-  const dockStatus = document === null ? null : dockStatusCard(document, workedLineSpent);
-  const dockShown = document !== null && workDockShown(document, dockStatus);
+  const dockShown = document !== null && workDockShown(document);
   const connectionLostShown = useConnectionLostNoticeShown(machine, visible, document);
   const errorCardsShown = document !== null && chatErrorCardsShown(document);
   const errorBannerShown = connectionLostShown || errorCardsShown;
-  const workingBarShown =
-    document !== null &&
-    !dockShown &&
-    !workedLineSpent &&
-    document.workingCard?.inTranscript !== true &&
-    document.workingCard?.visible === true &&
-    document.workingCard?.label !== null;
   const belowErrorsPresent =
-    dockShown || workingBarShown || (document !== null && chatCardsShown(document, dockShown));
+    dockShown || (document !== null && chatCardsShown(document, dockShown));
 
   // A prompt's or a reply's Fork from here, where this screen forks (More actions' Fork).
   const forkFromMessage = useMemo(
@@ -1084,7 +1074,7 @@ export default function NativeChatScreen({
                   <TabSwipeView swipe={tabSwipe} shown={!parked}>
                     <NativeTranscript chat={chat} active={visible} sessionKey={attachSessionKey(machine.id, sessionId)} />
                     {/* Scroll-to-bottom, floating over the transcript's bottom edge. */}
-                    {document === null ? null : <LoneScrollBottom />}
+                    {document === null ? null : <LoneScrollBottom working={statusShown(document)} />}
                     {/* "Loading", in the middle at the same height; an interrupt toast takes its place. */}
                     {composerShown && !composerExpanded && document?.savedCopy && !document.interruptToast ? (
                       <SavedCopyLine notice={document.savedCopy} dispatch={chat.dispatch} />
@@ -1150,14 +1140,8 @@ export default function NativeChatScreen({
                     onHeight={setPassingHeight}
                   />
                 ) : null}
-                {/* The dock: what needs the reader, under any error banners and over the working card
-                  (`WorkCards.tsx`).
-
-                  CDXC:Coordinators 2026-11-12 DECISION:
-                  User, of the phone's stack over the chat box: "Worked for 24s: that card needs to be
-                  below. That bar needs to be right above the composer. The Needs You part needs to be
-                  above it." The gaps are the desktop's stack (`composer.rs` footer: 8 between members,
-                  8 above the dock; `WORKING_CARD_GAP` 9 from the working card to the box). */}
+                {/* The dock: what needs the reader, under any error banners (`WorkCards.tsx`). The gaps are the desktop's
+                  stack (`composer.rs` footer: 8 between members, 8 above the dock). */}
                 <PageHostContext.Provider value={pageHost}>
                   <WorkDock
                     document={document}
@@ -1165,7 +1149,6 @@ export default function NativeChatScreen({
                     onHostAction={hostAction}
                     projectId={projectId}
                     sessionId={sessionId}
-                    status={dockStatus}
                     onOpenWork={openWorkSheet}
                     panelKey={chatKey}
                     panelShown={visible && !parked && selectedChat === chatKey}
@@ -1179,17 +1162,12 @@ export default function NativeChatScreen({
                     gapBelow={
                       document === null
                         ? STACK_GAP - COMPOSER_TOP_PADDING
-                        : dockStatus !== null
-                          ? // In the working card's place: its gap to what is under it.
-                            cardGap(document, true)
-                          : chatCardsShown(document, true)
-                            ? 0
-                            : STACK_GAP - COMPOSER_TOP_PADDING
+                        : chatCardsShown(document, true)
+                          ? 0
+                          : STACK_GAP - COMPOSER_TOP_PADDING
                     }
                   />
                 </PageHostContext.Provider>
-                {/* The working card in its own row right above the cards and the composer. */}
-                {document === null ? null : <WorkingCard document={document} hidden={dockShown || workedLineSpent} />}
                 <NativeChatCards chat={chat} onHostAction={hostAction} inboxShown={dockShown} />
                 {switchingToTerminal && !dockShown ? (
                   <SpinnerNotice title="Switching to Terminal-based" gapBelow={STACK_GAP - COMPOSER_TOP_PADDING} />
