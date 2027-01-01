@@ -181,6 +181,8 @@ export type InboxProject = {
   key: string;
   machineId: string;
   projectId: string;
+  /** The same text for the same project on several computers; absent for one that is only itself. */
+  same?: string;
   name: string;
   muted: boolean;
   leftOut: boolean;
@@ -533,6 +535,8 @@ export type MachineInbox = {
   projects: readonly InboxProject[] | undefined;
   /** Its project ids in the list's order; undefined before its session list was read, and its Inbox waits for that. */
   order: readonly string[] | undefined;
+  /** What each project shares with its copies on other computers (`sameProjectKeys`), by `InboxProject.key`. */
+  same?: ReadonlyMap<string, string>;
 };
 
 /** What was just answered on this phone (`gone.ts`), and what of that did not go through. */
@@ -543,6 +547,23 @@ export type Answered = {
   notSent: Readonly<Record<string, { line: string; unsent?: string; picks?: string[]; comment?: true }>>;
 };
 
+/**
+ * The Projects menu's lines for `projects`: the copies of one project on several computers are one line, where its first
+ * copy stands.
+ *
+ * CDXC:Inbox 2027-01-01 SEE-ALSO: the DECISION at gx-core inbox_list.rs `InboxList::lines`: the same repository, or every
+ * computer's Ghostex AI or Chats, never only the same name. A line acts on all of its copies.
+ */
+export function projectLines(projects: readonly InboxProject[]): InboxProject[][] {
+  const lines: InboxProject[][] = [];
+  for (const project of projects) {
+    const line = project.same === undefined ? undefined : lines.find(([first]) => first?.same === project.same);
+    if (line === undefined) lines.push([project]);
+    else line.push(project);
+  }
+  return lines;
+}
+
 /** Joins every computer's list, each in its own project order. An offline computer's rows leave until it is back. */
 export function joinedInbox(machines: readonly MachineInbox[], answered: Answered): InboxList {
   const projects: InboxProject[] = [];
@@ -551,7 +572,10 @@ export function joinedInbox(machines: readonly MachineInbox[], answered: Answere
   for (const machine of machines) {
     const { order } = machine;
     if (machine.projects === undefined || order === undefined) continue;
-    const listed = machine.projects.map((project) => withoutAnswered(project, answered));
+    const listed = machine.projects.map((project) => {
+      const same = machine.same?.get(project.key);
+      return withoutAnswered(same === undefined ? project : { ...project, same }, answered);
+    });
     if (!machine.online) {
       if (listed.some((project) => !project.muted && !project.leftOut && open(project))) offline.push(machine.name);
       continue;
