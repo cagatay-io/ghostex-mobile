@@ -1,5 +1,3 @@
-import { describe, expect, test } from 'bun:test';
-
 import {
   EMPTY_SLACK_MEMORY,
   parseSlackLink,
@@ -8,6 +6,9 @@ import {
   slackAppAddress,
   type SlackMemory,
 } from './slackLink';
+
+declare const require: (name: string) => any;
+const { describe, expect, test } = require('bun:test');
 
 const MESSAGE = 'https://acme.slack.com/archives/C0123ABCD/p1700000000123456';
 const CLIENT = 'https://app.slack.com/client/T0123ABCD/C0123ABCD';
